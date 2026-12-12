@@ -1,0 +1,30 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/
+..\FrameXML\UI.xsd">
+	<!-- Bigwigs-k5 options window: the XML parts.
+	     XML is used here because the attributes autoFocus="false" and multiLine="true" are proven on
+	     1.12.1 (FrameXML\FriendsFrame.xml GuildInfoEditBox) and on 1.14.2 (sharedxml\sharedbasiccontrols.xml). -->
+
+	<!-- Single line input box for "text" options. Never grabs the keyboard when shown. -->
+	<EditBox name="BigWigsK5EditBoxTemplate" virtual="true" autoFocus="false">
+		<Size>
+			<AbsDimension x="180" y="22"/>
+		</Size>
+		<FontString inherits="GameFontHighlightSmall"/>
+	</EditBox>
+
+	<!-- Text box for settings import and export (Profiles page). UIPanelScrollFrameTemplate exists in
+	     1.12.1 FrameXML\UIPanelTemplates.xml:166 and 1.14.2 sharedxml\secureuipaneltemplates.xml:96. -->
+	<ScrollFrame name="BigWigsK5ProfileScroll" parent="UIParent" hidden="true" inherits="UIPanelScrollFrameTemplate">
+		<Size>
+			<AbsDimension x="480" y="220"/>
+		</Size>
+		<ScrollChild>
+			<EditBox name="BigWigsK5ProfileEditBox" multiLine="true" autoFocus="false">
+				<Size>
+					<AbsDimension x="480" y="220"/>
+				</Size>
+				<FontString inherits="GameFontHighlightSmall"/>
+			</EditBox>
+		</ScrollChild>
+	</ScrollFrame>
+</Ui>

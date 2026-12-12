@@ -1,0 +1,745 @@
+--[[
+Backport from later versions by Dorann
+https://github.com/xorann/BigWigs
+
+This is a small plugin to show which raid members are in close range. This is useful for encounters like C'Thun.
+Boss modules can override the following properties:
+module.proximityCheck = function(unit) return CheckInteractDistance(unit, 3) end
+module.proximitySilent = true
+
+module.proximityCheck defines the function to use for the range check. The CheckInteractDistance function has four possible input values for different ranges: 1=10(?) yards; 2=11.11 yards; 3=9.9 yards; 4=28 yards
+module.proximitySilent allows you to configure whether a warning sound should be played, whenever a raid member is too close
+--]]
+
+
+assert( BigWigs, "BigWigs not found!")
+
+-----------------------------------------------------------------------
+--      Are you local?
+-----------------------------------------------------------------------
+
+local L = AceLibrary("AceLocale-2.2"):new("BigWigsProximity")
+
+local active = false
+local activeModule = nil -- The module we're currently tracking proximity for.
+local anchor = nil
+local lastplayed = 0 -- When we last played an alarm sound for proximity.
+local tooClose = {} -- List of players who are too close.
+local hasDebuff = {} -- List of players who have the debuff.
+local debuffTexture = nil
+local debuffActive = false -- tracking a debuff instead of distance (StartDebuffTrack)
+local sectionShown, sectionRows = false, 0 -- Frost Blast section (Plugins\FrostBlast.lua)
+
+-- Panel layout, in panel units (the panel scale applies on top). The panel has two sections that
+-- show on their own: the list (close players, or players with a tracked debuff) and the Frost Blast
+-- section with up to 4 health rows. The panel is shown while either is, and its height follows them.
+local PAD = 10 -- side padding
+local TITLE_H = 32 -- title bar; content starts this far below the top
+local LIST_H = 80 -- list text: 5 lines of 12 pt names
+local EMPTY_H = 20 -- one "Nobody" line
+local SECTION_HEAD = 28 -- divider, icon and label above the Frost Blast rows
+local ROW_H, ROW_GAP = 20, 2
+local BOTTOM = 8
+local GROW_SPEED = 14 -- height easing per second; settles in about 0.2 s
+
+local OnOptionToggled = nil -- Function invoked when the proximity option is toggled on a module.
+
+local hexColors = {}
+
+-- Function decToHex (renamed, updated): http://lua-users.org/lists/lua-l/2004-09/msg00054.html
+local function decToHex(IN)
+	local B,K,OUT,I,D=16,"0123456789ABCDEF","",0
+	while IN>0 do
+		I=I+1
+		IN,D=math.floor(IN/B),(math.mod or math.fmod)(IN,B)+1
+		OUT=string.sub(K,D,D)..OUT
+	end
+	return OUT
+end
+-- Function rgbToHex: http://gameon365.net/index.php
+local function rgbToHex(r,g,b)
+	local output = decToHex(r) .. decToHex(g) .. decToHex(b);
+	return output
+end
+
+for k, v in pairs(RAID_CLASS_COLORS) do
+	--hexColors[k] = "|cff" .. rgbToHex(v.r * 256, v.g * 256, v.b * 256)
+	hexColors[k] = string.format("|cff%02x%02x%02x ", v.r * 255, v.g * 255, v.b * 255)
+	--BigWigs:Print(hexColors[k] .. k .. " " .. v.r .. " " .. v.g .. " " .. v.b)
+	--hexColors[k] = ("|cff%02x%02x%02x"):format(v.r * 255, v.g * 255, v.b * 255)
+end
+
+-- Helper table to cache colored player names.
+local coloredNames = setmetatable({}, {__index =
+	function(self, unit)
+		if type(unit) == "nil" then return nil end
+		local _, class = UnitClass(unit)
+		local name, _ = UnitName(unit)
+		if class then
+			self[name] = hexColors[class] .. name .. "|r"
+			return self[name]
+		else
+			return name
+		end
+	end
+})
+
+-----------------------------------------------------------------------
+--      Localization
+-----------------------------------------------------------------------
+
+L:RegisterTranslations("enUS", function() return {
+	["Proximity"] = true,
+	["Close Players"] = true,
+	["Options for the Proximity Display."] = true,
+	["|cff777777Nobody|r"] = true,
+	["Lock frame"] = true,
+	["Lock the proximity frame."] = true,
+	["Sound"] = true,
+	["Play sound on proximity."] = true,
+	["Disabled"] = true,
+	["Disable the proximity display for all modules that use it."] = true,
+	["The proximity display has been disabled for %s, please use the boss modules options to enable it again."] = true,
+
+	["Has Debuff"] = true,
+	["Frost Blast"] = true,
+
+	proximity = "Proximity display",
+	proximity_desc = "Show the proximity window when appropriate for this encounter, listing players who are standing too close to you.",
+
+	font = "Fonts\\FRIZQT__.TTF",
+
+	["Test"] = true,
+	["Perform a Proximity test."] = true,
+
+	["Reset position"] = true,
+	["Reset the anchor position, moving it to the center of your screen."] = true,
+} end)
+
+L:RegisterTranslations("deDE", function() return {
+	["Proximity"] = "Nähe",
+	["Close Players"] = "Zu nahe Spieler",
+	["Options for the Proximity Display."] = "Optionen für die Nähe Anzeige.",
+	["|cff777777Nobody|r"] = "|cff777777Niemand|r",
+	["Sound"] = "Sound",
+	["Play sound on proximity."] = "Spielt einen Sound bei Nähe ab.",
+	["Disabled"] = "Deaktivieren",
+	["Disable the proximity display for all modules that use it."] = "Deaktiviert die Nähe Anzeige für alle Module die sie benutzen.",
+	["The proximity display has been disabled for %s, please use the boss modules options to enable it again."] = "Die Nähe Anzeige wurde deaktiviert für %s, bitte benutze die Boss Modul Optionen um sie wieder zu aktivieren.",
+
+	proximity = "Nähe Anzeige",
+	proximity_desc = "Zeigt das Nähe Fenster wenn benötigt passsend zu diesem Encounter an, auflistend die Spieler die dir zu Nahe stehn.",
+
+	font = "Fonts\\FRIZQT__.TTF",
+
+	["Test"] = "Test",
+	["Perform a Proximity test."] = "Führe einen Nähe Test durch.",
+
+	["Reset position"] = "Position zurücksetzen",
+	["Reset the anchor position, moving it to the center of your screen."] = "Die Verankerungsposition zurücksetzen (bewegt das Fenster zur Ursprungsposition).",
+} end)
+
+-----------------------------------------------------------------------
+--      Module Declaration
+-----------------------------------------------------------------------
+
+BigWigsProximity = BigWigs:NewModule("Proximity")
+BigWigsProximity.revision = tonumber(string.sub("$Revision: 4744 $", 12, -3))
+BigWigsProximity.defaultDB = {
+	posx = nil,
+	posy = nil,
+	sound = true,
+	disabled = nil,
+	lock = false,
+	scale = 1.0, -- section scale (mouse wheel in config mode), times the global scale
+}
+--BigWigsProximity.external = true
+
+BigWigsProximity.consoleCmd = L["Proximity"]
+BigWigsProximity.consoleOptions = {
+	type = "group",
+	name = L["Proximity"],
+	desc = L["Options for the Proximity Display."],
+	--[[handler = BigWigsProximity,
+	pass = true,]]
+	get = function(key)
+		return BigWigsProximity.db.profile[key]
+	end,
+	set = function(key, value)
+		BigWigsProximity.db.profile[key] = value
+		if key == "disabled" then
+			if value then
+				BigWigsProximity:CloseProximity()
+			else
+				BigWigsProximity:OpenProximity()
+			end
+		end
+	end,
+	args = {
+		lock = {
+			type = "toggle",
+			name = L["Lock frame"],
+			desc = L["Lock the proximity frame."],
+			order = 99,
+			get = function()
+				return BigWigsProximity.db.profile.lock
+			end,
+			set = function(v)
+				BigWigsProximity.db.profile.lock = v
+				if v then
+					BigWigsProximity:Lock()
+				else
+					BigWigsProximity:Unlock()
+				end
+			end,
+		},
+		sound = {
+			type = "toggle",
+			name = L["Sound"],
+			desc = L["Play sound on proximity."],
+			order = 100,
+			get = function() return BigWigsProximity.db.profile.sound end,
+			set = function(v) BigWigsProximity.db.profile.sound = v end,
+		},
+		disabled = {
+			type = "toggle",
+			name = L["Disabled"],
+			desc = L["Disable the proximity display for all modules that use it."],
+			order = 101,
+			get = function() return BigWigsProximity.db.profile.disabled end,
+			set = function(v)
+				BigWigsProximity.db.profile.disabled = v
+				if BigWigsProximity.db.profile.disabled then
+					BigWigsProximity:CloseAndDisableProximity()
+				end
+			end,
+		},
+		reset = {
+			type = "execute",
+			name = L["Reset position"],
+			desc = L["Reset the anchor position, moving it to the center of your screen."],
+			order = 102,
+			func = function() BigWigsProximity:ResetAnchor() end,
+		},
+		spacer = {
+			type = "header",
+			name = " ",
+			order = 103,
+		},
+		[L["Test"]] = {
+			type = "execute",
+			name = L["Test"],
+			desc = L["Perform a Proximity test."],
+			order = 104,
+			handler = BigWigsProximity,
+			func = "TestProximity",
+		},
+	}
+}
+
+-- The Frost Blast list is a section of this panel, so its options (Plugins\FrostBlast.lua, loaded
+-- before this file by the .toc) are shown on this page under their own header.
+if BigWigsFrostBlast and BigWigsFrostBlast.panelOptions then
+	for k, v in pairs(BigWigsFrostBlast.panelOptions) do
+		BigWigsProximity.consoleOptions.args[k] = v
+	end
+end
+
+-- Row size of the Frost Blast section; Plugins\FrostBlast.lua builds its rows with these.
+BigWigsProximity.SECTION_WIDTH = 200 - 2 * PAD
+BigWigsProximity.SECTION_ROW_H = ROW_H
+BigWigsProximity.SECTION_ROW_GAP = ROW_GAP
+
+-----------------------------------------------------------------------
+--      Initialization
+-----------------------------------------------------------------------
+
+function BigWigsProximity:OnRegister()
+--BigWigs:RegisterBossOption("proximity", L["proximity"], L["proximity_desc"], OnOptionToggled)
+end
+
+function BigWigsProximity:OnEnable()
+	self:RegisterEvent("Ace2_AddonDisabled")
+	self:RegisterEvent("BigWigs_ShowProximity")
+	self:RegisterEvent("BigWigs_HideProximity")
+	self:RegisterEvent("BigWigs_StartDebuffTrack")
+	self:RegisterEvent("BigWigs_StopDebuffTrack")
+end
+
+function BigWigsProximity:OnDisable()
+	self:CloseProximity()
+end
+
+-----------------------------------------------------------------------
+--      Event Handlers
+-----------------------------------------------------------------------
+function BigWigsProximity:Lock()
+	if anchor then
+		anchor:EnableMouse(false)
+		anchor:SetMovable(false)
+	end
+end
+
+function BigWigsProximity:Unlock()
+	if anchor then
+		anchor:EnableMouse(true)
+		anchor:SetMovable(true)
+	end
+end
+
+function BigWigsProximity:BigWigs_ShowProximity(moduleName)
+	--[[if active then
+	error("The proximity module is already running for another boss module.")
+	end]]
+	if moduleName and BigWigs:HasModule(moduleName) then
+		local module = BigWigs:GetModule(moduleName)
+		self:OpenProximity(module)
+	else
+		self:OpenProximity()
+	end
+end
+
+function BigWigsProximity:BigWigs_HideProximity()
+	self:CloseProximity()
+end
+
+function BigWigsProximity:Ace2_AddonDisabled()
+	self:BigWigs_HideProximity()
+end
+
+function BigWigsProximity:BigWigs_StartDebuffTrack(moduleName, debuff, title)
+	if moduleName and debuff and BigWigs:HasModule(moduleName) then
+		local module = BigWigs:GetModule(moduleName)
+		self:StartDebuffTrack(module, debuff, title)
+	end
+end
+
+function BigWigsProximity:BigWigs_StopDebuffTrack()
+	self:StopDebuffTrack()
+end
+
+-----------------------------------------------------------------------
+--      Util
+-----------------------------------------------------------------------
+
+function BigWigsProximity:CloseAndDisableProximity()
+	self:CloseProximity()
+
+	if activeModule then
+		activeModule.db.profile.proximity = nil
+		BigWigs:Print(string.format(L["The proximity display has been disabled for %s, please use the boss modules options to enable it again."], activeModule:ToString()))
+	end
+end
+
+function BigWigsProximity:CloseProximity()
+	active = false
+	self:CancelScheduledEvent("bwproximityupdate")
+	self:Layout()
+end
+
+function BigWigsProximity:OpenProximity(module)
+	--if self.db.profile.disabled or not active or type(active.proximityCheck) ~= "function" or not active.db.profile.proximity then return end
+	if self.db.profile.disabled then return end
+	if module and not module.db.profile.proximity then return end
+
+	active = true
+
+	if module then
+		activeModule = module
+	end
+
+	self:SetupFrames()
+
+	for k in pairs(tooClose) do tooClose[k] = nil end
+	anchor.text:SetText(L["|cff777777Nobody|r"])
+
+	anchor.cheader:SetText(L["Close Players"])
+	anchor:SetBackdropBorderColor(0.0, 1.0, 0.0)
+	self:Layout()
+	if not self:IsEventScheduled("bwproximityupdate") then
+		self:ScheduleRepeatingEvent("bwproximityupdate", self.UpdateProximity, .1, self)
+	end
+end
+
+function BigWigsProximity:TestProximity()
+	--[[self:SetupFrames()
+
+	anchor.text:SetText(L["|cff777777Nobody|r"])
+	anchor.cheader:SetText(L["Close Players"])
+	anchor:Show()]]
+	self:BigWigs_ShowProximity()
+end
+
+local function tablelength(T)
+	local count = 0
+	for _ in pairs(T) do count = count + 1 end
+	return count
+end
+local function proximityCheck(unit)
+	return CheckInteractDistance(unit, 3)
+end
+function BigWigsProximity:UpdateProximity()
+	--mod.proximityCheck = function( unit ) return CheckInteractDistance( unit, 3 ) end
+
+	if not active then return end
+
+	for k in pairs(tooClose) do tooClose[k] = nil end
+	tooClose = {}
+
+	local num = BigWigsK5Compat:GetRaidCount()
+	local func = function(unit) return CheckInteractDistance(unit, 2) end -- 1=10(?) yards; 2=11.11 yards; 3=9.9 yards; 4=28 yards
+	if activeModule and type(activeModule.proximityCheck) == "function" then
+		func = activeModule.proximityCheck
+	end
+
+	for i = 1, num do
+		local name = GetRaidRosterInfo(i)
+		local unit = "raid"..i
+		if UnitExists(unit) and not UnitIsDeadOrGhost(unit) and not UnitIsUnit(unit, "player") then
+			--if CheckInteractDistance(unit, 2) then -- 1=28 yards; 2=11.11 yards; 3=9.9 yards
+			if func(unit) then
+				table.insert(tooClose, tostring(coloredNames[unit]))
+			end
+		end
+		if tablelength(tooClose) > 4 then break end
+	end
+
+	if tablelength(tooClose) == 0 then
+		anchor:SetBackdropBorderColor(0.0,1.0,0.0) --- green
+		anchor.text:SetText(L["|cff777777Nobody|r"])
+	else
+		anchor:SetBackdropBorderColor(1.0,0.0,0.0) --- red
+		local test = table.concat(tooClose, "\n");
+		anchor.text:SetText(table.concat(tooClose, "\n"))
+		--for k in pairs(tooClose) do tooClose[k] = nil end
+		local t = time()
+		if t > lastplayed + 1 then
+			lastplayed = t
+			if self.db.profile.sound and UnitAffectingCombat("player") then
+				if activeModule then
+					if not activeModule.proximitySilent then
+						self:TriggerEvent("BigWigs_Sound", "Alarm")
+					end
+				else
+					self:TriggerEvent("BigWigs_Sound", "Alarm")
+				end
+			end
+		end
+	end
+end
+
+------------------------------
+--    Create the Anchor     --
+------------------------------
+
+function BigWigsProximity:SetupFrames()
+	if anchor then return end
+
+	-- Flat panel in the options window style (Gui\ConfigWindow.lua C.Panel). The state color
+	-- (green nobody close, red someone close, white debuff tracking) goes on the accent line;
+	-- SetBackdropBorderColor is kept as the name so the existing calls stay unchanged.
+	local S = BigWigsK5Config
+	local frame = CreateFrame("Frame", "BigWigsProximityAnchor", UIParent)
+	frame:Hide()
+
+	frame:SetWidth(200)
+	frame:SetHeight(120)
+	frame:ClearAllPoints()
+	frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+	frame:EnableMouse(true)
+	frame:SetClampedToScreen(true)
+	frame:RegisterForDrag("LeftButton")
+	frame:SetMovable(true)
+	if self.db.profile.lock then
+		frame:EnableMouse(false)
+		frame:SetMovable(false)
+	end
+	frame:SetScript("OnDragStart", function(frame) frame = frame or this frame:StartMoving() end)
+	frame:SetScript("OnDragStop", function(frame)
+		frame = frame or this
+		frame:StopMovingOrSizing()
+		self:SavePosition()
+		-- Keep the top left corner as the anchor point, so the panel grows and shrinks downwards.
+		local left, top = frame:GetLeft(), frame:GetTop()
+		if left and top then
+			frame:ClearAllPoints()
+			frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+		end
+	end)
+	-- Eases the panel height to the height Layout asked for.
+	frame:SetScript("OnUpdate", function(a1, a2)
+		local target = frame.targetHeight
+		if not target then return end
+		local cur = frame:GetHeight()
+		local d = target - cur
+		if d < 0.5 and d > -0.5 then
+			if d ~= 0 then frame:SetHeight(target) end
+			return
+		end
+		local k = (a2 or arg1 or 0) * GROW_SPEED
+		if k > 1 then k = 1 end
+		frame:SetHeight(cur + d * k)
+	end)
+
+	local cheader = S.Panel(frame, L["Proximity"])
+	frame.cheader = cheader
+	frame.SetBackdropBorderColor = function(f, r, g, b)
+		if r == 1 and g == 1 and b == 1 then
+			f:SetAccent(S.COLOR.accent[1], S.COLOR.accent[2], S.COLOR.accent[3])
+		else
+			f:SetAccent(r, g, b)
+		end
+	end
+
+	local text = frame:CreateFontString(nil, "OVERLAY")
+	text:ClearAllPoints()
+	text:SetWidth( 200 - 2 * PAD )
+	text:SetHeight( LIST_H )
+	text:SetPoint( "TOP", frame, "TOP", 0, -TITLE_H )
+	text:SetJustifyH("CENTER")
+	text:SetJustifyV("TOP")
+	text:SetFont(L["font"], 12)
+	frame.text = text
+
+	-- Frost Blast section: a hairline divider, the Frost Blast icon and a muted label, then the body
+	-- that holds the rows (Plugins\FrostBlast.lua SetupRows). Layout places it and shows or hides it.
+	local section = CreateFrame("Frame", nil, frame)
+	section:SetWidth(200 - 2 * PAD)
+	section:SetHeight(SECTION_HEAD)
+	section:Hide()
+	local head = CreateFrame("Frame", nil, section)
+	head:SetPoint("TOPLEFT", section, "TOPLEFT", 0, 0)
+	head:SetWidth(200 - 2 * PAD)
+	head:SetHeight(SECTION_HEAD)
+	local divider = S.Tex(head, "ARTWORK", S.COLOR.line, 0.12)
+	divider:SetPoint("TOPLEFT", head, "TOPLEFT", 0, -4)
+	divider:SetPoint("TOPRIGHT", head, "TOPRIGHT", 0, -4)
+	divider:SetHeight(1)
+	local icon = head:CreateTexture(nil, "ARTWORK")
+	icon:SetTexture("Interface\\Icons\\Spell_Frost_FreezingBreath")
+	icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	icon:SetWidth(12)
+	icon:SetHeight(12)
+	icon:SetPoint("TOPLEFT", head, "TOPLEFT", 0, -11)
+	local label = S.Text(head, GameFontNormalSmall)
+	label:SetPoint("LEFT", icon, "RIGHT", 5, 0)
+	label:SetTextColor(S.COLOR.muted[1], S.COLOR.muted[2], S.COLOR.muted[3])
+	label:SetText(L["Frost Blast"])
+	section.head = head
+	local body = CreateFrame("Frame", nil, section)
+	body:SetPoint("TOPLEFT", section, "TOPLEFT", 0, -SECTION_HEAD)
+	body:SetWidth(200 - 2 * PAD)
+	body:SetHeight(1)
+	section.body = body
+	frame.section = section
+
+	-- Closes the whole panel: the list (and, as before, the proximity option of the boss module) and
+	-- the Frost Blast section.
+	S.CloseButton(frame, function()
+		if BigWigsFrostBlast and BigWigsFrostBlast.FBClose then BigWigsFrostBlast:FBClose() end
+		if debuffActive then self:StopDebuffTrack() end
+		if active then self:CloseAndDisableProximity() end
+	end)
+	-- In config mode the mouse wheel over the panel scales it; the badge left of the close button
+	-- shows the scale (Gui/ConfigWindow.lua C.ScaleWheel).
+	frame.scalebadge = S.ScaleWheel(frame,
+		function() return self.db.profile.scale or 1 end,
+		function(v) self.db.profile.scale = v self:ApplyScale() end, 28, true)
+	-- The panel can always be dragged; in config mode a drag grip left of the scale badge says so.
+	-- Parented to the badge, so it shows and hides with it.
+	frame.grip = S.DragGrip(frame)
+	frame.grip:SetParent(frame.scalebadge)
+	frame.grip:SetPoint("RIGHT", frame.scalebadge, "LEFT", -6, 0)
+
+	anchor = frame
+
+	self:ScaleFrames(self:CurrentScale())
+
+	local x = self.db.profile.posx
+	local y = self.db.profile.posy
+	if x and y then
+		local s = anchor:GetEffectiveScale()
+		anchor:ClearAllPoints()
+		anchor:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / s, y / s)
+	else
+		self:ResetAnchor()
+	end
+end
+
+-- Section scale x global scale (Gui\ConfigWindow.lua C.GlobalScale).
+function BigWigsProximity:CurrentScale()
+	return (self.db.profile.scale or 1) * BigWigsK5Config.GlobalScale()
+end
+
+function BigWigsProximity:ScaleFrames(scale)
+	if not anchor then return end
+	anchor:SetScale(scale)
+end
+
+-- Applies a changed scale and keeps the panel's top left corner where it is on screen.
+function BigWigsProximity:ApplyScale()
+	if not anchor then return end
+	local scale = self:CurrentScale()
+	BigWigsK5Config.SetScaleKeepTopLeft(anchor, scale)
+	self:ScaleFrames(scale)
+	if self.db.profile.posx and self.db.profile.posy then self:SavePosition() end
+end
+
+function BigWigsProximity:ResetAnchor()
+	if not anchor then self:SetupFrames() end
+	anchor:ClearAllPoints()
+	--anchor:SetPoint("CENTER", UIParent, "CENTER")
+	anchor:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 300, 500)
+	self.db.profile.posx = nil
+	self.db.profile.posy = nil
+end
+
+function BigWigsProximity:SavePosition()
+	if not anchor then self:SetupFrames() end
+
+	local s = anchor:GetEffectiveScale()
+	self.db.profile.posx = anchor:GetLeft() * s
+	self.db.profile.posy = anchor:GetTop() * s
+end
+
+-- Body frame of the Frost Blast section; Plugins\FrostBlast.lua parents its rows to it.
+function BigWigsProximity:GetSectionBody()
+	self:SetupFrames()
+	return anchor.section.body
+end
+
+-- Plugins\FrostBlast.lua: the section is open (shown) and shows this many rows.
+function BigWigsProximity:SetSectionRows(shown, n)
+	sectionShown = shown and true or false
+	sectionRows = n or 0
+	self:Layout()
+end
+
+local function RowsHeight(n)
+	return n * ROW_H + (n - 1) * ROW_GAP
+end
+
+-- Shows the sections that are active and sets the panel height for them. A panel that was hidden
+-- opens at its height; one already on screen eases to it (OnUpdate in SetupFrames).
+function BigWigsProximity:Layout()
+	if not anchor then return end
+	local list = active or debuffActive
+	if not list and not sectionShown then
+		anchor.targetHeight = nil
+		anchor:Hide()
+		return
+	end
+	local rows = sectionShown and sectionRows or 0
+	local section = anchor.section
+	local h, sectionTop
+	if list then
+		anchor.text:SetHeight(LIST_H)
+		anchor.text:Show()
+		h = TITLE_H + LIST_H
+		if rows > 0 then
+			section.head:Show()
+			sectionTop = h
+			h = h + SECTION_HEAD + RowsHeight(rows)
+		end
+	else
+		-- Frost Blast only (the list is off or disabled): the panel is the Frost Blast list.
+		anchor.cheader:SetText(L["Frost Blast"])
+		anchor:SetBackdropBorderColor(1.0, 1.0, 1.0)
+		if rows > 0 then
+			anchor.text:Hide()
+			section.head:Hide()
+			sectionTop = TITLE_H - SECTION_HEAD -- the body lands right under the title bar
+			h = TITLE_H + RowsHeight(rows)
+		else
+			anchor.text:SetText(L["|cff777777Nobody|r"])
+			anchor.text:SetHeight(EMPTY_H)
+			anchor.text:Show()
+			h = TITLE_H + EMPTY_H
+		end
+	end
+	h = h + BOTTOM
+	if sectionTop then
+		section:ClearAllPoints()
+		section:SetPoint("TOPLEFT", anchor, "TOPLEFT", PAD, -sectionTop)
+		section:Show()
+	else
+		section:Hide()
+	end
+	anchor.targetHeight = h
+	if not anchor:IsShown() then
+		anchor:SetHeight(h)
+		anchor:Show()
+	end
+end
+
+function BigWigsProximity:StopDebuffTrack()
+	debuffActive = false
+	debuffTexture = nil
+	self:CancelScheduledEvent("bwdebuffupdate")
+	self:Layout()
+end
+
+function BigWigsProximity:StartDebuffTrack(module, debuff, title)
+	if self.db.profile.disabled then return end
+	if module and not module.db.profile.proximity then return end
+
+	if module then
+		activeModule = module
+	end
+
+	if not title then title = L["Has Debuff"] end
+
+	active = false
+	debuffActive = true
+	debuffTexture = debuff
+	self:CancelScheduledEvent("bwproximityupdate")
+
+	self:SetupFrames()
+
+	for k in pairs(hasDebuff) do hasDebuff[k] = nil end
+	anchor.text:SetText(L["|cff777777Nobody|r"])
+
+	anchor.cheader:SetText(title)
+	anchor:SetBackdropBorderColor(1.0,1.0,1.0)
+	self:Layout()
+
+	if not self:IsEventScheduled("bwdebuffupdate") then
+		self:ScheduleRepeatingEvent("bwdebuffupdate", self.UpdateDebuff, .1, self)
+	end
+end
+
+function BigWigsProximity:UpdateDebuff()
+	--mod.proximityCheck = function( unit ) return CheckInteractDistance( unit, 3 ) end
+
+	if not debuffActive then return end
+
+	for k in pairs(hasDebuff) do hasDebuff[k] = nil end
+	hasDebuff = {}
+
+	local num = BigWigsK5Compat:GetRaidCount()
+
+	for i = 1, num do
+		local name = GetRaidRosterInfo(i)
+		local unit = "raid"..i
+		if UnitExists(unit) and not UnitIsDeadOrGhost(unit) and not UnitIsUnit(unit, "player") then
+			for a=1,16 do
+				local t,c = BigWigsK5Compat:AuraIcon(unit, a, true);
+				if(t == nil) then break; end;
+				if(BigWigsK5Compat:SameIcon(t, debuffTexture))
+				then
+					table.insert(hasDebuff, tostring(coloredNames[unit]))
+					break;
+				end
+			end
+		end
+		if tablelength(hasDebuff) > 4 then break end
+	end
+
+	if tablelength(hasDebuff) == 0 then
+		anchor.text:SetText(L["|cff777777Nobody|r"])
+	else
+		local test = table.concat(hasDebuff, "\n");
+		anchor.text:SetText(table.concat(hasDebuff, "\n"))
+		local t = time()
+	end
+end
