@@ -38,3 +38,19 @@ Notes:
 - A pull starts at the first line that names a boss and ends after `--gap` seconds of quiet.
 - 1.12 abilities show by name, 1.14 abilities by name and spell ID.
 - 1.12 debuffs have no caster in the log, so they appear as `(debuff): Name`, unless the boss's own cast of that name is already logged.
+
+## Submit your timer data
+
+Your logs help tune the timers for everyone. Sharing takes two minutes:
+
+1. Run the tool with a CSV file:
+   ```
+   python timerlog.py WoWCombatLog.txt --csv casts.csv
+   ```
+2. Open a [Timer data issue](https://github.com/Smopraq/Bigwigs-k5/issues/new?template=timer-data.md).
+3. Drag `casts.csv` into it, and paste the table the tool printed if you like.
+4. Fill in your client (1.12.1 or 1.14.2), raid and boss, the date, and whether it was a kill or a wipe.
+
+Please don't post personal info. Raw combat logs contain player names, so share the CSV, not the log itself.
+
+Thanks for helping!
