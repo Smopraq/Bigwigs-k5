@@ -1,5 +1,7 @@
 # Big Wigs K5
 
+## Self-adjusting timers.
+
 **Boss timers for Kronos V that adjust themselves, every fight.**
 
 Big Wigs K5 is a boss mod for Kronos V on the 1.12.1 and 1.14.2 clients. Its core feature is timers that actively adjust to the real fight: every bar re-syncs to the boss's actual casts, early or late timers are caught and logged, and the boss timers are tuned for Kronos.
