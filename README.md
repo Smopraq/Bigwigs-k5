@@ -1,6 +1,21 @@
 # Big Wigs K5
 
-Boss mods with timer bars for the vanilla 1.12.1 server **KronosV** (Twinstar).
+**Boss timers built for KronosV (Twinstar), that keep themselves in line with the server.**
+
+Big Wigs K5 shows timer bars for boss abilities, with the timers adjusted for Kronos by the BigWigs-Kronos authors (see Credits).
+
+## Timers that adjust themselves
+
+- **Every timer restarts from the real cast.** Each time the boss actually casts an ability, its bar starts over from that moment. A timer that drifts never piles up: it is back in line at the next cast.
+- **Off-timers are caught automatically.** When a bar starts again during a fight, Big Wigs K5 compares the real time since the last cast with the length the bar expected. If it is 2 seconds (the default threshold) or more early or late, the new bar turns orange, so you see at a glance that this timer just ran off. A sound can play as well.
+- **Window timers.** Abilities without a fixed timer get an interval bar: it runs to the earliest moment and then fades out over the window in which the cast can come. A cast anywhere inside that window counts as on time.
+- **Every deviation is logged.** Boss, bar, expected time, real time and the difference are saved (last 200) and shown on the **Timer deviations** page of the options window. This is the record used to correct the default timers.
+- **Quiet during play.** The deviation numbers stay out of your chat and screen. Turn on Debug mode on the Timer deviations page if you want to see them live.
+- **Boss timer logger.** Every boss attempt records the time of each hostile cast and aura since the pull (the last 50 attempts), so timers can be checked and corrected from real fights. On 1.14.2 this uses the combat log with spell IDs, on 1.12.1 the combat text.
+
+All of it is adjustable on the Timer deviations page: on or off, the threshold (0.5 to 15 seconds), only report late timers, sound and sound choice, recolor and the color.
+
+## One addon, two clients
 
 One addon folder that runs on two clients:
 
