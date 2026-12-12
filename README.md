@@ -6,6 +6,8 @@ Big Wigs K5 shows timer bars for boss abilities, with the timers adjusted for Kr
 
 ## Timers that adjust themselves
 
+This is why Big Wigs K5 exists. Boss timers on Kronos don't always match the classic values, so the addon actively adjusts its timers during every fight: it re-syncs each bar to the boss's real casts, catches timers that run early or late, and logs every deviation so the timers keep getting more accurate.
+
 - **Every timer restarts from the real cast.** Each time the boss actually casts an ability, its bar starts over from that moment. A timer that drifts never piles up: it is back in line at the next cast.
 - **Off-timers are caught automatically.** When a bar starts again during a fight, Big Wigs K5 compares the real time since the last cast with the length the bar expected. If it is 2 seconds (the default threshold) or more early or late, the new bar turns orange, so you see at a glance that this timer just ran off. A sound can play as well.
 - **Window timers.** Abilities without a fixed timer get an interval bar: it runs to the earliest moment and then fades out over the window in which the cast can come. A cast anywhere inside that window counts as on time.
