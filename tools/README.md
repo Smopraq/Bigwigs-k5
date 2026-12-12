@@ -39,18 +39,11 @@ Notes:
 - 1.12 abilities show by name, 1.14 abilities by name and spell ID.
 - 1.12 debuffs have no caster in the log, so they appear as `(debuff): Name`, unless the boss's own cast of that name is already logged.
 
-## Submit your timer data
+## Send logs
 
-Your logs help tune the timers for everyone. Sharing takes two minutes:
+Your combat logs tune the timers for everyone. No tools, no forms:
 
-1. Run the tool with a CSV file:
-   ```
-   python timerlog.py WoWCombatLog.txt --csv casts.csv
-   ```
-2. Open a [Timer data issue](https://github.com/Smopraq/Bigwigs-k5/issues/new?template=timer-data.md).
-3. Drag `casts.csv` into it, and paste the table the tool printed if you like.
-4. Fill in your client (1.12.1 or 1.14.2), raid and boss, the date, and whether it was a kill or a wipe.
+1. Find `WoWCombatLog.txt` in your `Logs` folder (turn on logging with `/combatlog` before the pull).
+2. Open a [new log issue](https://github.com/Smopraq/Bigwigs-k5/issues/new?template=timer-data.md) and drag the file in. Too big? Zip it first.
 
-Please don't post personal info. Raw combat logs contain player names, so share the CSV, not the log itself.
-
-Thanks for helping!
+That's it. Logs contain player names, so only send what you're fine sharing.

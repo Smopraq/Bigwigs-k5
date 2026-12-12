@@ -1,23 +1,10 @@
 ---
-name: Timer data
-about: Share boss timer results from timerlog.py
-title: "Timer data: <raid> - <boss>"
+name: Combat log
+about: Drop a raw combat log to help tune the timers
+title: "Combat log"
 labels: timer-data
 ---
 
-**Client:** 1.12.1 / 1.14.2
-**Raid and boss:**
-**Date of the log:**
-**Kill or wipe:**
+Drag your `WoWCombatLog.txt` here (zip it if it's too big). A note on raid or client is welcome but optional.
 
-**CSV:** drag your `casts.csv` file here.
-
-**Table output (optional):** paste what `timerlog.py` printed between the lines below.
-
-```
-
-```
-
-**Anything odd you noticed (optional):**
-
-Please don't post personal info. Raw combat logs contain player names, so share the CSV, not the log.
+Logs contain player names.
