@@ -35,7 +35,8 @@ python timerlog.py WoWCombatLog.txt --csv casts.csv
 
 Notes:
 
-- A pull starts at the first line that names a boss and ends after `--gap` seconds of quiet.
+- A pull starts at the first line that names a boss (or at `ENCOUNTER_START` in 1.14 logs) and ends when every boss in it dies, at `ENCOUNTER_END`, or after `--gap` seconds without a boss line. Trash and raid events never keep a pull open, so a full clear splits into one pull per boss.
+- The same pull found in several files (copied or split logs) is counted once.
 - 1.12 abilities show by name, 1.14 abilities by name and spell ID.
 - 1.12 debuffs have no caster in the log, so they appear as `(debuff): Name`, unless the boss's own cast of that name is already logged.
 

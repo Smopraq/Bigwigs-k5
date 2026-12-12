@@ -10,7 +10,8 @@ Usage:
 
 Options:
   --csv FILE      also write every cast (one row each) to FILE
-  --gap SEC       seconds without boss activity that end a pull (default 30)
+  --gap SEC       seconds without boss activity that end a pull (default 30); a pull
+                  also ends when its bosses die or at ENCOUNTER_END (1.14)
   --merge SEC     events of one ability closer than this count as one cast (default 2.5)
   --boss NAME     add a boss name (repeatable); the built-in list covers vanilla raids
   --only NAME     report only this boss (repeatable, case-insensitive substring)
@@ -111,7 +112,11 @@ def cleu(t, body, bosses, a):
     except (StopIteration, csv.Error):
         return
     ev = f[0]
-    if ev in ("ENCOUNTER_START", "ENCOUNTER_END", "COMBAT_LOG_VERSION", "ZONE_CHANGE", "MAP_CHANGE") or len(f) < 9:
+    if ev in ("ENCOUNTER_START", "ENCOUNTER_END"):
+        # exact pull start/end when the client logs them: (t, marker, encounter name, ...)
+        yield t, ev, f[2] if len(f) > 2 else "", None, set(), None
+        return
+    if ev in ("COMBAT_LOG_VERSION", "ZONE_CHANGE", "MAP_CHANGE") or len(f) < 9:
         return
     sg, sn, dg, dn = f[1], f[2], f[5], f[6]
     isboss = lambda g, n: n in bosses or (a.all_npcs and g.startswith(("Creature-", "Vehicle-")))
@@ -144,22 +149,65 @@ def text112(t, body, bosses, a):
 
 
 def build_pulls(args, bosses):
-    pulls, cur = [], None
+    """Split events into per-boss pulls.
+
+    A pull starts at the first event that involves a boss and ends when every boss in
+    it has died, when ENCOUNTER_END is logged, or after --gap seconds without any
+    boss event. Events that involve no boss (trash, buffs, the rest of the raid) never
+    keep a pull alive. Bosses that died stay dead for the file (6 h), so their
+    leftover events (auras, pets) cannot start or stretch a pull. Pulls copied into
+    several files (same start, same boss) are counted once.
+    """
+    pulls, seen = [], set()
     for path in files(args.paths):
-        cur = None
+        cur, dead_at, enc = None, {}, False
+        def close():
+            nonlocal cur
+            if cur is not None:
+                key = (round(cur.t0, 1), frozenset(cur.bosses))
+                if key in seen or not cur.bosses:
+                    pulls.remove(cur)
+                else:
+                    seen.add(key)
+            cur = None
         for t, kind, src, ab, inv, dead in events(path, bosses, args):
-            if cur is None or t - cur.last > args.gap or t < cur.last - 60:
+            if kind == "ENCOUNTER_START":
+                close()
+                cur = Pull(len(pulls) + 1, t, os.path.basename(path))
+                pulls.append(cur)
+                enc = True
+                continue
+            if kind == "ENCOUNTER_END":
+                if cur is not None:
+                    cur.last = max(cur.last, t)
+                close()
+                enc = False
+                continue
+            for b in [b for b, td in dead_at.items() if t - td > 6 * 3600]:
+                del dead_at[b]
+            live = {b for b in inv if b not in dead_at}
+            if not live and not dead:
+                continue
+            if cur is not None and not enc and (t - cur.last > args.gap or t < cur.last - 60):
+                close()
+            if cur is None:
                 cur = Pull(len(pulls) + 1, t, os.path.basename(path))
                 pulls.append(cur)
             cur.last = max(cur.last, t)
-            cur.bosses |= inv
+            cur.bosses |= live
             if dead:
                 cur.dead.add(dead)
-            if ab:
+                dead_at[dead] = t
+            if ab and src not in dead_at:
                 cur.casts.append((t, src, ab, kind))
+            if not enc and cur.bosses and cur.bosses <= cur.dead:
+                close()
+        close()
         # 1.12 debuffs (sourceless) are added in a second pass so they never start a pull
         if not args.no_debuffs:
             add_debuffs(path, pulls, args)
+    for i, p in enumerate(pulls, 1):
+        p.n = i
     return pulls
 
 
