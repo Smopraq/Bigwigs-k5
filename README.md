@@ -6,6 +6,29 @@
 
 Big Wigs K5 is a boss mod for Kronos V on the 1.12.1 and 1.14.2 clients. Kronos V's boss AI behaves differently from original vanilla, so boss timers are wonky and unpredictable and fixed timers don't hold up. Its core feature is timers that actively adjust to the real fight: every bar re-syncs to the boss's actual casts, early or late timers are caught and logged, and the boss timers are tuned for Kronos.
 
+## What K5 adds
+
+Everything on top of BigWigs-Kronos:
+
+- **Self-adjusting timers.** Bars re-sync to every real cast, TimerCheck flags and logs early or late timers, TimerLog records every cast per attempt. Boss timers are tuned for Kronos, and now also from real combat logs.
+- **One folder, two clients.** 1.12.1 and 1.14.2 from a single `Bigwigs-k5` folder with two TOC files.
+- **New options window.** A sleek standalone window (minimap click or `/bw`) replaces the dropdown menu, with config mode: all bars visible, scale per anchor and globally.
+- **Better bars.** WeakAuras-style bars with smooth emphasize, warning sign, messages at the screen edge, Proximity panel with Frost Blast merged in.
+- **PvP and world timers.** Battleground timers (WSG flags and power-ups, AV capture, AB end, queue pop), world buff timers and a PvP bars section.
+- **timerlog.py.** An offline tool (in `tools/`) that turns your WoWCombatLog into per-boss cast and interval stats, so timers can be corrected from real fights. Just drop a log in a GitHub issue to submit data.
+
+## Why timers must adjust
+
+Real logs of Molten Core and Blackwing Lair on Kronos V show that boss timing is not one thing. It falls into three groups, with no slow drift: the spread within a single pull is about the same as across all nights.
+
+| Group | Spread | Examples |
+|---|---|---|
+| **Strict** | within ~1 s | Majordomo Blast Wave (10.0 s), Sulfuron Inspire (10.0 s), Magmadar Lava Bomb (12.0 s) and Frenzy (15.0 s), Lucifron Doom (20.2 s), Ragnaros Wrath (25.0 s), Gehennas Rain of Fire (8.5 to 10 s) |
+| **Loose** | a fixed minimum plus 2 to 5 s | Magmadar Panic 30.5 to 35 s, Shazzrah Counterspell 15 to 20 s, Garr Antimagic Pulse 15 to 19 s, Lucifron curse 20 to 23.5 s |
+| **Wonky** | 8 to 20 s wide, even within one pull | Onyxia Flame Breath 11 to 19 s, Wing Buffet 17 to 28 s, Bellowing Roar 13 to 34 s; Geddon Living Bomb 11.5 to 23.5 s, Inferno 21.5 to 32.5 s, Ignite Mana 25.5 to 33 s |
+
+A fixed number is often several seconds off on the wonky ones. That is why every bar re-syncs to the real cast, and why off-timers are flagged and logged.
+
 ## How it works
 
 - **Every timer restarts from the real cast.** Each time the boss actually casts an ability, its bar starts over from that moment. A timer that drifts never piles up: it is back in line at the next cast.
