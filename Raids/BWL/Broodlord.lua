@@ -3,7 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Broodlord Lashlayer", "Blackwing La
 
 module.revision = 20041
 module.enabletrigger = module.translatedName
-module.toggleoptions = {"sounds", "ms", "bw", "knock", "bosskill"}
+module.toggleoptions = {"sounds", "ms", "bw", "knock", "cleave", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Broodlord",
@@ -15,6 +15,12 @@ L:RegisterTranslations("enUS", function() return {
 	knock_cmd = "knock",
 	knock_name = "Knock Away",
 	knock_desc = "Shows a bar with the possible Knock Away cooldown.",
+
+	cleave_cmd = "cleave",
+	cleave_name = "Cleave",
+	cleave_desc = "Shows a bar with the Cleave cooldown (from real log data, about 7 s).",
+	cleave_trigger = "Lashlayer's Cleave",
+	cleave_bar = "Cleave CD",
 
 	bw_cmd = "bw",
 	bw_name = "Blast Wave",
@@ -44,21 +50,24 @@ L:RegisterTranslations("enUS", function() return {
 } end )
 
 local timer = {
-	firstBlastWave = 10,
+	firstBlastWave = 14,
 	earliestBlastWave = 11,
 	latestBlastWave = 20,
 	mortalStrike = 5,
 	firstMortal = 8,
 	earliestMortalStrike = 7,
 	latestMortalStrike = 18,
-	firstKnockAway = 12,
-	knockAwayInterval = 13,
+	firstKnockAway = 15,
+	knockAwayInterval = 18,
+	firstCleave = 8,
+	cleave = 7,
 }
 
 local icon = {
 	blastWave = "Spell_Holy_Excorcism_02",
 	mortalStrike = "Ability_Warrior_SavageBlow",
-	knockAway = "INV_Gauntlets_05"
+	knockAway = "INV_Gauntlets_05",
+	cleave = "Ability_Warrior_Cleave"
 }
 
 local syncName = {}
@@ -67,6 +76,7 @@ local lastBlastWave = 0
 local lastMS = 0
 local MS = ""
 local lastKnock = 0
+local lastCleave = 0
 
 module:RegisterYellEngage(L["engage_trigger"])
 
@@ -86,6 +96,7 @@ function module:OnSetup()
 	lastBlastWave = 0
 	lastMS = 0
 	lastKnock = 0
+	lastCleave = 0
 	MS = ""
 end
 
@@ -98,6 +109,9 @@ function module:OnEngage()
 	end
 	if self.db.profile.knock then
 		self:Bar(L["knock_bar"], timer.firstKnockAway, icon.knockAway)
+	end
+	if self.db.profile.cleave then
+		self:Bar(L["cleave_bar"], timer.firstCleave, icon.cleave, true, "Orange")
 	end
 end
 
@@ -140,6 +154,12 @@ function module:Event(msg)
 			end
 		end
 		lastBlastWave = GetTime()
+	end
+	if string.find(msg, L["cleave_trigger"]) and self.db.profile.cleave then
+		if GetTime() - lastCleave > 3 then
+			self:Bar(L["cleave_bar"], timer.cleave, icon.cleave, true, "Orange")
+		end
+		lastCleave = GetTime()
 	end
 	if string.find(msg, L["knock_trigger"]) and self.db.profile.knock then
 		if GetTime() - lastKnock > 5 then
