@@ -4,10 +4,16 @@ local victor = AceLibrary("Babble-Boss-2.2")["Lord Victor Nefarius"]
 
 module.revision = 20042
 module.enabletrigger = {boss, victor}
-module.toggleoptions = {"bigicon", "sounds", "curse", "mc", "icon", "shadowflame", "fear", "classcall", "otherwarn", "bosskill"}
+module.toggleoptions = {"bigicon", "sounds", "curse", "mc", "icon", "shadowflame", "tail", "fear", "classcall", "otherwarn", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Nefarian",
+
+	tail_cmd = "tail",
+	tail_name = "Tail Lash",
+	tail_desc = "Shows a bar with the Tail Lash cooldown (log data, about 10 s).",
+	tail_trigger = "Nefarian's Tail Lash",
+	tail_bar = "Tail Lash CD",
 
 	shadowflame_cmd = "shadowflame",
 	shadowflame_name = "Shadow Flame alert",
@@ -134,6 +140,8 @@ local timer = {
 	firstCurse = 21,
 	curseInterval = 15,
 	sheep = 0.7,
+	firstTail = 18,
+	tail = 10,
 }
 
 local icon = {
@@ -161,6 +169,7 @@ local syncName = {
 local _, playerClass = UnitClass("player")
 local warnpairs = nil
 local nefCounter = nil
+local lastTail = 0
 local nefCounterMax = 42
 
 module:RegisterYellEngage(L["engage_trigger"])
@@ -308,6 +317,12 @@ function module:Event(msg)
 	if string.find(msg, L["shadowflame_trigger"]) then
 		self:Sync(syncName.shadowflame)
 	end
+	if self.db.profile.tail and string.find(msg, L["tail_trigger"]) then
+		if GetTime() - lastTail > 3 then
+			self:Bar(L["tail_bar"], timer.tail, icon.shadowflame, true, "Orange")
+		end
+		lastTail = GetTime()
+	end
 end
 
 function module:UNIT_HEALTH(msg)
@@ -397,6 +412,10 @@ function module:Fear()
 end
 
 function module:Landed()
+	lastTail = 0
+	if self.db.profile.tail then
+		self:Bar(L["tail_bar"], timer.firstTail, icon.shadowflame, true, "Orange")
+	end
 	self:Bar(L["classcall_bar"], timer.firstClasscall, icon.classcall, true, "white")
 	self:Bar(L["fear_bar"], timer.fear, icon.fear, true, "blue")
 	self:DelayedBar(timer.fear, L["fearsoon_bar"], timer.fearsoon, icon.fear, true, "blue")

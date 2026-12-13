@@ -3,7 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Flamegor", "Blackwing Lair")
 
 module.revision = 20046
 module.enabletrigger = module.translatedName
-module.toggleoptions = {"taunt", "wingbuffet", "shadowflame", "frenzy", "bosskill"}
+module.toggleoptions = {"taunt", "wingbuffet", "shadowflame", "frenzy", "firenova", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Flamegor",
@@ -15,6 +15,12 @@ L:RegisterTranslations("enUS", function() return {
 	shadowflame_cmd = "shadowflame",
 	shadowflame_name = "Shadow Flame alert",
 	shadowflame_desc = "Warn when Flamegor casts Shadow Flame.",
+
+	firenova_cmd = "firenova",
+	firenova_name = "Fire Nova",
+	firenova_desc = "Shows a bar with the Fire Nova cooldown after each cast (log data, about 9.5 s, varies).",
+	firenova_trigger = "Flamegor's Fire Nova",
+	firenova_bar = "Fire Nova CD",
 
 	frenzy_cmd = "frenzy",
 	frenzy_name = "Frenzy alert",
@@ -55,6 +61,7 @@ local timer = {
 	shadowflameCast = 2,
 	firstFrenzy = 3,
 	frenzy = 10,
+	firenova = 9.5,
 }
 
 local icon = {
@@ -63,6 +70,7 @@ local icon = {
 	frenzy = "Ability_Druid_ChallangingRoar",
 	tranquil = "Spell_Nature_Drowsy",
 	taunt = "spell_nature_reincarnation",
+	firenova = "Spell_Fire_SelfDestruct",
 }
 
 local syncName = {
@@ -73,6 +81,7 @@ local syncName = {
 }
 
 local lastFrenzy = 0
+local lastFireNova = 0
 local _, playerClass = UnitClass("player")
 
 function module:OnEnable()
@@ -91,6 +100,7 @@ end
 
 function module:OnSetup()
 	lastFrenzy = 0
+	lastFireNova = 0
 end
 
 function module:OnEngage()
@@ -121,6 +131,12 @@ function module:Event(msg)
 	end
 	if string.find(msg, L["taunt_trigger"]) then
 		self:RemoveWarningSign(icon.taunt)
+	end
+	if string.find(msg, L["firenova_trigger"]) and self.db.profile.firenova then
+		if GetTime() - lastFireNova > 3 then
+			self:Bar(L["firenova_bar"], timer.firenova, icon.firenova, true, "Orange")
+		end
+		lastFireNova = GetTime()
 	end
 	if msg == L["wingbuffet_trigger"] then
 		self:Sync(syncName.wingbuffet)
