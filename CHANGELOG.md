@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Vaelastrasz: the player who gets Burning Adrenaline now announces it themselves in /say (new "Say Bomb" option, on by default); the existing Whisper option still whispers the bomb (untested in game).
 - README: new "What K5 adds" overview and a "Why timers must adjust" section with spread data from real Molten Core and BWL logs.
 
 ## 3.0.1
