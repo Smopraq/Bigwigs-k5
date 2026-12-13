@@ -44,15 +44,15 @@ L:RegisterTranslations("enUS", function() return {
 } end )
 
 local timer = {
-	firstBlastWave = 10,
+	firstBlastWave = 14,
 	earliestBlastWave = 11,
 	latestBlastWave = 20,
 	mortalStrike = 5,
 	firstMortal = 8,
 	earliestMortalStrike = 7,
 	latestMortalStrike = 18,
-	firstKnockAway = 12,
-	knockAwayInterval = 13,
+	firstKnockAway = 15,
+	knockAwayInterval = 18,
 }
 
 local icon = {

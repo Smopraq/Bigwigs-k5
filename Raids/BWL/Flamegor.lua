@@ -53,7 +53,7 @@ local timer = {
 	earliestShadowflame = 10.5,
 	latestShadowflame = 14.5,
 	shadowflameCast = 2,
-	firstFrenzy = 9,
+	firstFrenzy = 3,
 	frenzy = 10,
 }
 
