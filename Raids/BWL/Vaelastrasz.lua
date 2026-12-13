@@ -3,7 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Vaelastrasz the Corrupt", "Blackwin
 
 module.revision = 20041
 module.enabletrigger = module.translatedName
-module.toggleoptions = {"tankwarnings", "start", "flamebreath", "adrenaline", "whisper", "tankburn", "icon", "bosskill"}
+module.toggleoptions = {"tankwarnings", "start", "flamebreath", "adrenaline", "whisper", "tankburn", "cleave", "tailsweep", "firenova", "icon", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Vaelastrasz",
@@ -27,6 +27,22 @@ L:RegisterTranslations("enUS", function() return {
 	tankburn_cmd = "tankburn",
 	tankburn_name = "Tank Burn",
 	tankburn_desc = "Shows a bar for the Burning Adrenaline that will be applied on boss' target.",
+
+	cleave_cmd = "cleave",
+	cleave_name = "Cleave",
+	cleave_desc = "Shows a bar with the Cleave cooldown (log data).",
+	tailsweep_cmd = "tailsweep",
+	tailsweep_name = "Tail Sweep",
+	tailsweep_desc = "Shows a bar with the Tail Sweep cooldown (log data).",
+	firenova_cmd = "firenova",
+	firenova_name = "Fire Nova",
+	firenova_desc = "Shows a bar with the Fire Nova cooldown (log data, about 4 s).",
+	cleave_trigger = "Vaelastrasz the Corrupt's Cleave",
+	tailsweep_trigger = "Vaelastrasz the Corrupt's Tail Sweep",
+	firenova_trigger = "Vaelastrasz the Corrupt's Fire Nova",
+	cleave_bar = "Cleave CD",
+	tailsweep_bar = "Tail Sweep CD",
+	firenova_bar = "Fire Nova CD",
 
 	icon_cmd = "icon",
 	icon_name = "Raid Icon",
@@ -67,6 +83,12 @@ local timer = {
 	start1 = 36,
 	start2 = 27,
 	start3 = 15,
+	firstCleave = 8,
+	cleave = 14,
+	firstTailSweep = 20,
+	tailSweep = 21,
+	firstFireNova = 5,
+	fireNova = 4,
 }
 
 local icon = {
@@ -76,6 +98,9 @@ local icon = {
 	start = "Spell_Holy_PrayerOfHealing",
 	laststand = "spell_holy_ashestoashes",
 	shieldwall = "ability_warrior_shieldwall",
+	cleave = "Ability_Warrior_Cleave",
+	tailsweep = "Ability_Rogue_Sprint",
+	firenova = "Spell_Fire_SelfDestruct",
 }
 
 local syncName = {
@@ -85,6 +110,7 @@ local syncName = {
 }
 
 local _, playerClass = UnitClass("player")
+local lastCleave, lastTail, lastNova = 0, 0, 0
 
 function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_MONSTER_YELL")
@@ -92,6 +118,8 @@ function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_FRIENDLYPLAYER_DAMAGE", "Event")
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_PARTY_DAMAGE", "Event")
 	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_SELF_DAMAGE", "Abilities")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_PARTY_DAMAGE", "Abilities")
 
 	self:ThrottleSync(2, syncName.adrenaline)
 	self:ThrottleSync(3, syncName.flamebreath)
@@ -105,7 +133,11 @@ function module:OnSetup()
 end
 
 function module:OnEngage()
+	lastCleave, lastTail, lastNova = 0, 0, 0
 	self:Tankburn()
+	if self.db.profile.cleave then self:Bar(L["cleave_bar"], timer.firstCleave, icon.cleave, true, "Orange") end
+	if self.db.profile.tailsweep then self:Bar(L["tailsweep_bar"], timer.firstTailSweep, icon.tailsweep, true, "Yellow") end
+	if self.db.profile.firenova then self:Bar(L["firenova_bar"], timer.firstFireNova, icon.firenova, true, "Red") end
 end
 
 function module:OnDisengage()
@@ -133,6 +165,21 @@ end
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE(msg)
 	if msg == L["flamebreath_trigger"] then
 		self:Sync(syncName.flamebreath)
+	end
+	self:Abilities(msg)
+end
+
+function module:Abilities(msg)
+	local now = GetTime()
+	if self.db.profile.cleave and string.find(msg, L["cleave_trigger"]) then
+		if now - lastCleave > 3 then self:Bar(L["cleave_bar"], timer.cleave, icon.cleave, true, "Orange") end
+		lastCleave = now
+	elseif self.db.profile.tailsweep and string.find(msg, L["tailsweep_trigger"]) then
+		if now - lastTail > 3 then self:Bar(L["tailsweep_bar"], timer.tailSweep, icon.tailsweep, true, "Yellow") end
+		lastTail = now
+	elseif self.db.profile.firenova and string.find(msg, L["firenova_trigger"]) then
+		if now - lastNova > 2 then self:Bar(L["firenova_bar"], timer.fireNova, icon.firenova, true, "Red") end
+		lastNova = now
 	end
 end
 
