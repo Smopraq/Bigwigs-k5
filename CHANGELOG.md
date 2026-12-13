@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Chromaggus: the next-breath countdown no longer disappears when a breath cast is missed. It keeps predicting the next two cycles until a real cast re-syncs it, and the leftover "First/Second Breath" bars are now removed on the first real cast. Untested in game.
 - README: new "What K5 adds" overview and a "Why timers must adjust" section with spread data from real Molten Core and BWL logs.
 
 ## 3.0.1

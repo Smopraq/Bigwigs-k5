@@ -399,11 +399,25 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 			breathCache[table.getn(breathCache)+1] = spellName
 		end
 		local b = "breath"..rest
-		self:RemoveBar(L["icon"..rest])
+		for i = 1, 2 do
+			self:CancelScheduledEvent("BigWigsChromaggusBreathFB"..rest..i)
+		end
+		-- the unknown first/second placeholder bars were never removed (wrong key)
+		self:RemoveBar(L["first_bar"])
+		self:RemoveBar(L["second_bar"])
+		-- drop the predicted next-breath bar of this breath; the real cast re-syncs it
+		self:RemoveBar(spellName)
 		self:Bar(string.format( L["castingbar"], spellName), timer.breathCast, L["icon"..rest])
 		self:Message(string.format(L["breath_message"], spellName), "Important")
 		self:DelayedMessage(timer.breathInterval - 10, string.format(L["breath_warning"], spellName), "Important")
 		self:DelayedBar(timer.breathCast, spellName, timer.breathInterval, L["icon"..rest], true, L["breathcolor"..rest])
+		-- Fallback: if a cast is missed (not seen/synced), keep predicting the next
+		-- breath bar so the countdown never disappears. A real cast cancels and
+		-- replaces these (re-sync). Two cycles ahead.
+		local cycle = timer.breathInterval + timer.breathCast
+		for i = 1, 2 do
+			self:ScheduleEvent("BigWigsChromaggusBreathFB"..rest..i, "BigWigs_StartBar", cycle * i, self, spellName, cycle, "Interface\\Icons\\"..L["icon"..rest], true, L["breathcolor"..rest])
+		end
 		if self.db.profile.breathcd then
 			self:DelayedSound(timer.breathInterval+timer.breathCast - 10, "hide", spellName)
 			self:DelayedSound(timer.breathInterval+timer.breathCast - 3, "Three", spellName)
