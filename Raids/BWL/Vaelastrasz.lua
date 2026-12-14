@@ -3,7 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Vaelastrasz the Corrupt", "Blackwin
 
 module.revision = 20041
 module.enabletrigger = module.translatedName
-module.toggleoptions = {"tankwarnings", "start", "flamebreath", "adrenaline", "whisper", "tankburn", "cleave", "tailsweep", "firenova", "icon", "bosskill"}
+module.toggleoptions = {"tankwarnings", "start", "flamebreath", "adrenaline", "whisper", "saychat", "tankburn", "cleave", "tailsweep", "firenova", "icon", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Vaelastrasz",
@@ -23,6 +23,11 @@ L:RegisterTranslations("enUS", function() return {
 	whisper_cmd = "whisper",
 	whisper_name = "Whisper",
 	whisper_desc = "Whispers the players that got Burning Adrenaline, telling them to move away.",
+
+	saychat_cmd = "saychat",
+	saychat_name = "Say Bomb",
+	saychat_desc = "When you get Burning Adrenaline, announces it yourself in /say so people nearby move away.",
+	adrenaline_say = "I'm the bomb (Burning Adrenaline)! Move away from me!",
 
 	tankburn_cmd = "tankburn",
 	tankburn_name = "Tank Burn",
@@ -249,6 +254,9 @@ function module:Adrenaline(name)
 	if name then
 		if self.db.profile.whisper and name ~= UnitName("player") then
 			self:TriggerEvent("BigWigs_SendTell", name, L["adrenaline_message_you"])
+		end
+		if self.db.profile.saychat and name == UnitName("player") then
+			SendChatMessage(L["adrenaline_say"], "SAY")
 		end
 		if self.db.profile.adrenaline then
 			self:Bar(string.format(L["adrenaline_bar"], name), timer.adrenaline, icon.adrenaline, true, "White")
