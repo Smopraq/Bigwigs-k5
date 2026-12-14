@@ -17,6 +17,8 @@ Options:
   --only NAME     report only this boss (repeatable, case-insensitive substring)
   --all-npcs      1.14 logs: treat every creature as a boss (noisy: includes trash)
   --no-debuffs    1.12 logs: skip "X is afflicted by Y" lines (no source in 1.12 text)
+  --raw           print only a raw table: Type (ability number, legend below) | Obs (pull) | Time (s since pull)
+  --raw-csv FILE  same raw table as CSV (type,obs,time,ability,encounter)
   --pulls         also print every pull with its cast times
 Standard library only. Python 3.7+.
 """
@@ -73,6 +75,8 @@ def parse_args():
     p.add_argument("--all-npcs", action="store_true")
     p.add_argument("--no-debuffs", action="store_true")
     p.add_argument("--pulls", action="store_true")
+    p.add_argument("--raw", action="store_true")
+    p.add_argument("--raw-csv", dest="raw_csv")
     return p.parse_args()
 
 
@@ -250,6 +254,37 @@ def fmt(xs):
     return "%.1f" % (sum(xs) / len(xs))
 
 
+def raw_out(a, pulls, rows, stats):
+    """Raw cast table: one row per cast, Type = ability number, Obs = pull, Time = s since pull."""
+    ids = {k: i for i, k in enumerate(sorted(stats), 1)}
+    data = [(ids[(r[2], r[3], r[4])], r[1], float(r[6])) for r in rows]
+    data.sort()
+    def nm(k):
+        return "%s: %s" % (k[1], k[2]) if k[1] != k[0] else k[2]
+    if a.raw_csv:
+        with open(a.raw_csv, "w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(["type", "obs", "time", "ability", "encounter"])
+            for (t, o, tm), r in zip(data, sorted(rows, key=lambda r: (ids[(r[2], r[3], r[4])], r[1], float(r[6])))):
+                w.writerow([t, o, "%g" % tm, r[4], r[2]])
+        print("Raw CSV written: %s (%d casts)" % (a.raw_csv, len(data)))
+    if a.raw:
+        tw = max(4, len(str(len(ids))))
+        ow = max(3, len(str(max(o for _, o, _ in data))))
+        mw = max(4, max(len("%g" % tm) for _, _, tm in data))
+        line = "+-%s-+-%s-+-%s-+" % ("-" * tw, "-" * ow, "-" * mw)
+        print(line)
+        print("| %-*s | %-*s | %-*s |" % (tw, "Type", ow, "Obs", mw, "Time"))
+        print(line)
+        for t, o, tm in data:
+            print("| %*d | %*d | %*s |" % (tw, t, ow, o, mw, "%g" % tm))
+        print(line)
+        print("\nLegend (Type = ability, Obs = pull number, Time = seconds since pull)")
+        for k, i in ids.items():
+            print("  %*d  %s  [%s]" % (tw, i, nm(k), k[0]))
+    return 0
+
+
 def main():
     a = parse_args()
     bosses = {b.strip() for b in BOSSES.replace("\n", "").split("|")} | set(a.boss)
@@ -282,6 +317,8 @@ def main():
                 s["iv"].append(iv)
             rows.append([p.src, p.n, p.label, src, ab, kind, "%.3f" % since, "" if iv is None else "%.3f" % iv])
 
+    if a.raw or a.raw_csv:
+        return raw_out(a, pulls, rows, stats)
     print("%d pull(s)\n" % len(pulls))
     if a.pulls:
         for p in pulls:
