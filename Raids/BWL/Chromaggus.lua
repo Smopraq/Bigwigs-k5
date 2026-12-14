@@ -121,6 +121,7 @@ local syncName = {
 local lastFrenzy = 0
 local _, playerClass = UnitClass("player")
 local breathCache = {}
+local breathsSeen = 0
 
 local vulnerability = nil
 local twenty = nil
@@ -154,6 +155,7 @@ function module:OnSetup()
 end
 
 function module:OnEngage()
+	breathsSeen = 0
 	if self.db.profile.breath then
 		local firstBarName  = L["first_bar"]
 		local firstBarMSG   = L["firstbreaths_warning"]
@@ -407,6 +409,16 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 		self:RemoveBar(L["second_bar"])
 		-- drop the predicted next-breath bar of this breath; the real cast re-syncs it
 		self:RemoveBar(spellName)
+		breathsSeen = breathsSeen + 1
+		if breathsSeen == 1 and self.db.profile.breath then
+			-- Real logs: the two breaths alternate exactly 30 s apart, each repeats every 60 s.
+			-- The first real cast re-syncs the second breath's bar (30 s later).
+			local other = L["second_bar"]
+			for i = 1, table.getn(breathCache) do
+				if breathCache[i] ~= spellName then other = breathCache[i] end
+			end
+			self:Bar(other, 30, icon.unknown, true, "cyan")
+		end
 		self:Bar(string.format( L["castingbar"], spellName), timer.breathCast, L["icon"..rest])
 		self:Message(string.format(L["breath_message"], spellName), "Important")
 		self:DelayedMessage(timer.breathInterval - 10, string.format(L["breath_warning"], spellName), "Important")
