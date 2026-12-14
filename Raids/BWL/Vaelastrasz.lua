@@ -225,7 +225,7 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 	if sync == syncName.flamebreath then
 		self:Flamebreath()
 	elseif sync == syncName.adrenaline and rest and rest ~= "" then
-		self:Adrenaline(rest)
+		self:Adrenaline(rest, nick)
 	elseif sync == syncName.tankburn then
 		self:Tankburn()
 	end
@@ -245,10 +245,12 @@ function module:Flamebreath()
 	end
 end
 
-function module:Adrenaline(name)
+function module:Adrenaline(name, nick)
 	if name then
-		if self.db.profile.whisper and name ~= UnitName("player") then
-			self:TriggerEvent("BigWigs_SendTell", name, L["adrenaline_message_you"])
+		-- Only the client whose sync was accepted whispers (no duplicates), and it works
+		-- for anyone in the raid, not just leader/assist.
+		if self.db.profile.whisper and name ~= UnitName("player") and (not nick or nick == UnitName("player")) then
+			self:TriggerEvent("BigWigs_SendTell", name, L["adrenaline_message_you"], true)
 		end
 		if self.db.profile.adrenaline then
 			self:Bar(string.format(L["adrenaline_bar"], name), timer.adrenaline, icon.adrenaline, true, "White")

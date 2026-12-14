@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Vaelastrasz: Burning Adrenaline whispers now reach the player. The Whisper option no longer depends on the global Raid Warning whisper switch (off by default) or on the sender being leader/assist, and only one client whispers (no duplicates). Untested in game.
 - README: new "What K5 adds" overview and a "Why timers must adjust" section with spread data from real Molten Core and BWL logs.
 
 ## 3.0.1
