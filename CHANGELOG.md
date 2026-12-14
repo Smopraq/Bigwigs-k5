@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- BWL Wyrmguard vulnerability: now announces the vulnerable school on screen (and again when it changes), reads the 1.14.2 combat log directly so resisted/absorbed damage counts, and swaps the bar on change. Untested in game.
 - README: new "What K5 adds" overview and a "Why timers must adjust" section with spread data from real Molten Core and BWL logs.
 
 ## 3.0.1

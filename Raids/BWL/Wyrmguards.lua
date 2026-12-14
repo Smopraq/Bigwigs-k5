@@ -64,14 +64,21 @@ local stompNumber = 1
 local deathCount = 0
 
 function module:OnEnable()
-	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE", "Event")
-	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_PLAYER_DAMAGE", "Event")
-	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_SELF_DAMAGE", "Event")
-	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_CREATURE_DAMAGE")
-	self:RegisterEvent("CHAT_MSG_SPELL_SELF_DAMAGE", "PlayerDamageEvents")
-	self:RegisterEvent("CHAT_MSG_SPELL_PET_DAMAGE", "PlayerDamageEvents")
-	self:RegisterEvent("CHAT_MSG_SPELL_PARTY_DAMAGE", "PlayerDamageEvents")
-	self:RegisterEvent("CHAT_MSG_SPELL_FRIENDLYPLAYER_DAMAGE", "PlayerDamageEvents")
+	if BigWigsK5Compat and not BigWigsK5Compat.isVanilla and BigWigsK5Compat.hasCombatLog then
+		self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED", "CombatLog")
+		self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE", "Event")
+		self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_PLAYER_DAMAGE", "Event")
+		self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_SELF_DAMAGE", "Event")
+	else
+		self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE", "Event")
+		self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_PLAYER_DAMAGE", "Event")
+		self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_SELF_DAMAGE", "Event")
+		self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_CREATURE_DAMAGE")
+		self:RegisterEvent("CHAT_MSG_SPELL_SELF_DAMAGE", "PlayerDamageEvents")
+		self:RegisterEvent("CHAT_MSG_SPELL_PET_DAMAGE", "PlayerDamageEvents")
+		self:RegisterEvent("CHAT_MSG_SPELL_PARTY_DAMAGE", "PlayerDamageEvents")
+		self:RegisterEvent("CHAT_MSG_SPELL_FRIENDLYPLAYER_DAMAGE", "PlayerDamageEvents")
+	end
 	self:ThrottleSync(0.5, syncName.warstomp)
 end
 
@@ -97,63 +104,47 @@ function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 	end
 end
 
+-- Minimum damage (resisted/absorbed added back) that only a vulnerable school reaches.
+-- Values are the Kronos thresholds. {hit, crit}; periodic ticks use hit only.
+local directMin = {
+	Arcane = {600, 1200}, Fire = {1300, 2600}, Frost = {800, 1600}, Nature = {900, 1800}, Shadow = {1700, 3400},
+}
+local periodicMin = { Arcane = 250, Fire = 400, Nature = 300, Shadow = 500 }
+
+-- spell: spell name, total: damage incl. resisted/absorbed, crit: boolean, periodic: boolean
+function module:CheckVulnerability(school, spell, total, crit, periodic)
+	if not self.db.profile.vulnerability or not school or not total then return end
+	local need
+	if periodic then
+		need = periodicMin[school]
+		if school == L["fire"] and string.find(spell, L["ignite"]) then need = nil end
+		if school == L["shadow"] and string.find(spell, L["curseofdoom"]) then need = 3000 end
+	else
+		local t = directMin[school]
+		if t then
+			need = t[1]
+			if crit then need = t[2] end
+			if school == L["arcane"] and string.find(spell, L["starfire"]) then
+				need = 800
+				if crit then need = 1200 end
+			elseif school == L["nature"] and string.find(spell, L["thunderfury"]) then
+				need = 800
+				if crit then need = 1200 end
+			end
+		end
+	end
+	if need and total >= need then
+		self:IdentifyVulnerability(school)
+	end
+end
+
 function module:CHAT_MSG_SPELL_PERIODIC_CREATURE_DAMAGE(msg)
 	if self.db.profile.vulnerability then
 		local _, _, dmg, school, userspell, partial = string.find(msg, L["vulnerability_dots_test"])
 		if dmg and school and userspell then
-			if school == L["arcane"] then
-				if partial and partial ~= "" then
-					if tonumber(dmg)+tonumber(partial) >= 250 then
-						self:IdentifyVulnerability(school)
-					end
-				else
-					if tonumber(dmg) >= 250 then
-						self:IdentifyVulnerability(school)
-					end
-				end
-			elseif school == L["fire"] and not string.find(userspell, L["ignite"]) then
-				if partial and partial ~= "" then
-					if tonumber(dmg)+tonumber(partial) >= 400 then
-						self:IdentifyVulnerability(school)
-					end
-				else
-					if tonumber(dmg) >= 400 then
-						self:IdentifyVulnerability(school)
-					end
-				end
-			elseif school == L["nature"] then
-				if partial and partial ~= "" then
-					if tonumber(dmg)+tonumber(partial) >= 300 then
-						self:IdentifyVulnerability(school)
-					end
-				else
-					if tonumber(dmg) >= 300 then
-						self:IdentifyVulnerability(school)
-					end
-				end
-			elseif school == L["shadow"] then
-				if string.find(userspell, L["curseofdoom"]) then
-					if partial and partial ~= "" then
-						if tonumber(dmg)+tonumber(partial) >= 3000 then
-							self:IdentifyVulnerability(school)
-						end
-					else
-						if tonumber(dmg) >= 3000 then
-							self:IdentifyVulnerability(school)
-						end
-					end
-				else
-					if partial and partial ~= "" then
-						if tonumber(dmg)+tonumber(partial) >= 500 then
-							self:IdentifyVulnerability(school)
-						end
-					else
-						if tonumber(dmg) >= 500 then
-							self:IdentifyVulnerability(school)
-						end
-					end
-				end
-			end
+			local total = tonumber(dmg)
+			if partial and partial ~= "" then total = total + tonumber(partial) end
+			self:CheckVulnerability(school, userspell, total, false, true)
 		end
 	end
 end
@@ -162,81 +153,23 @@ function module:PlayerDamageEvents(msg)
 	if self.db.profile.vulnerability then
 		local _, _, userspell, stype, dmg, school, partial = string.find(msg, L["vulnerability_direct_test"])
 		if stype and dmg and school then
-			if school == L["arcane"] then
-				if string.find(userspell, L["starfire"]) then
-					if partial and partial ~= "" then
-						if (tonumber(dmg)+tonumber(partial) >= 800 and stype == L["hit"]) or (tonumber(dmg)+tonumber(partial) >= 1200 and stype == L["crit"]) then
-							self:IdentifyVulnerability(school)
-						end
-					else
-						if (tonumber(dmg) >= 800 and stype == L["hit"]) or (tonumber(dmg) >= 1200 and stype == L["crit"]) then
-							self:IdentifyVulnerability(school)
-						end
-					end
-				else
-					if partial and partial ~= "" then
-						if (tonumber(dmg)+tonumber(partial) >= 600 and stype == L["hit"]) or (tonumber(dmg)+tonumber(partial) >= 1200 and stype == L["crit"]) then
-							self:IdentifyVulnerability(school)
-						end
-					else
-						if (tonumber(dmg) >= 600 and stype == L["hit"]) or (tonumber(dmg) >= 1200 and stype == L["crit"]) then
-							self:IdentifyVulnerability(school)
-						end
-					end
-				end
-			elseif school == L["fire"] then
-				if partial and partial ~= "" then
-					if (tonumber(dmg)+tonumber(partial) >= 1300 and stype == L["hit"]) or (tonumber(dmg)+tonumber(partial) >= 2600 and stype == L["crit"]) then
-						self:IdentifyVulnerability(school)
-					end
-				else
-					if (tonumber(dmg) >= 1300 and stype == L["hit"]) or (tonumber(dmg) >= 2600 and stype == L["crit"]) then
-						self:IdentifyVulnerability(school)
-					end
-				end
-			elseif school == L["frost"] then
-				if partial and partial ~= "" then
-					if (tonumber(dmg)+tonumber(partial) >= 800 and stype == L["hit"])	or (tonumber(dmg)+tonumber(partial) >= 1600 and stype == L["crit"]) then
-						self:IdentifyVulnerability(school)
-					end
-				else
-					if (tonumber(dmg) >= 800 and stype == L["hit"]) or (tonumber(dmg) >= 1600 and stype == L["crit"]) then
-						self:IdentifyVulnerability(school)
-					end
-				end
-			elseif school == L["nature"] then
-				if string.find(userspell, L["thunderfury"]) then
-					if partial and partial ~= "" then
-						if (tonumber(dmg)+tonumber(partial) >= 800 and stype == L["hit"]) or (tonumber(dmg)+tonumber(partial) >= 1200 and stype == L["crit"]) then
-							self:IdentifyVulnerability(school)
-						end
-					else
-						if (tonumber(dmg) >= 800 and stype == L["hit"]) or (tonumber(dmg) >= 1200 and stype == L["crit"]) then
-							self:IdentifyVulnerability(school)
-						end
-					end
-				else
-					if partial and partial ~= "" then
-						if (tonumber(dmg)+tonumber(partial) >= 900 and stype == L["hit"]) or (tonumber(dmg)+tonumber(partial) >= 1800 and stype == L["crit"]) then
-							self:IdentifyVulnerability(school)
-						end
-					else
-						if (tonumber(dmg) >= 900 and stype == L["hit"]) or (tonumber(dmg)>= 1800 and stype == L["crit"]) then
-							self:IdentifyVulnerability(school)
-						end
-					end
-				end
-			elseif school == L["shadow"] then
-				if partial and partial ~= "" then
-					if (tonumber(dmg)+tonumber(partial) >= 1700 and stype == L["hit"]) or (tonumber(dmg)+tonumber(partial) >= 3400 and stype == L["crit"]) then
-						self:IdentifyVulnerability(school)
-					end
-				else
-					if (tonumber(dmg) >= 1700 and stype == L["hit"]) or (tonumber(dmg) >= 3400 and stype == L["crit"]) then
-						self:IdentifyVulnerability(school)
-					end
-				end
-			end
+			local total = tonumber(dmg)
+			if partial and partial ~= "" then total = total + tonumber(partial) end
+			self:CheckVulnerability(school, userspell, total, stype == L["crit"], false)
+		end
+	end
+end
+
+-- 1.14.2: read the combat log directly so resisted/absorbed amounts count too.
+local schoolByMask = { [4] = "Fire", [8] = "Nature", [16] = "Frost", [32] = "Shadow", [64] = "Arcane" }
+function module:CombatLog()
+	local _, sub, _, _, _, _, _, _, dstName, _, _, p1, p2, p3, p4, p5, p6, p7, p8, p9, p10 = CombatLogGetCurrentEventInfo()
+	if dstName ~= module.translatedName then return end
+	if sub == "SPELL_DAMAGE" or sub == "SPELL_PERIODIC_DAMAGE" then
+		local school = schoolByMask[p6]
+		if school then
+			local total = (p4 or 0) + (p7 or 0) + (p9 or 0)
+			self:CheckVulnerability(school, p2 or "", total, p10 and true or false, sub == "SPELL_PERIODIC_DAMAGE")
 		end
 	end
 end
@@ -262,22 +195,14 @@ function module:WarStomp(number)
 end
 
 function module:IdentifyVulnerability(school)
-	if not self.db.profile.vulnerability or not type(school) == "string" then return end
+	if not self.db.profile.vulnerability or type(school) ~= "string" then return end
+	if vulnerability == school then return end
+	if vulnerability then
+		self:RemoveBar(format(L["vuln_bar"], vulnerability))
+	end
 	vulnerability = school
-	if vulnerability == "Nature" then
-		self:Bar(format(L["vuln_bar"], school), timer.vulnerability, icon.nature, true, "green")
-	end
-	if vulnerability == "Frost" then
-		self:Bar(format(L["vuln_bar"], school), timer.vulnerability, icon.frost, true, "blue")
-	end
-	if vulnerability == "Fire" then
-		self:Bar(format(L["vuln_bar"], school), timer.vulnerability, icon.fire, true, "red")
-	end
-	if vulnerability == "Arcane" then
-		self:Bar(format(L["vuln_bar"], school), timer.vulnerability, icon.arcane, true, "pink")
-	end
-	if vulnerability == "Shadow" then
-		self:Bar(format(L["vuln_bar"], school), timer.vulnerability, icon.shadow, true, "black")
-	end
+	self:Message(format(L["vulnerability_message"], school), "Important", true, "Alarm")
+	local key = string.lower(school)
+	local color = { Nature = "green", Frost = "blue", Fire = "red", Arcane = "pink", Shadow = "black" }
+	self:Bar(format(L["vuln_bar"], school), timer.vulnerability, icon[key], true, color[school])
 end
-
