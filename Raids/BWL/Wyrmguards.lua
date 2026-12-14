@@ -1,5 +1,7 @@
 
-local module, L = BigWigs:ModuleDeclaration("Death Talon Wyrmguard", "Blackwing Lair")
+-- Wyrmguard and Overseer share the same random school vulnerability; one body, set up once per mob.
+local function Setup(mobName, cmdName)
+local module, L = BigWigs:ModuleDeclaration(mobName, "Blackwing Lair")
 
 module.revision = 20041
 module.enabletrigger = module.translatedName
@@ -7,7 +9,7 @@ module.toggleoptions = {"vulnerability", "warstomp"}
 module.trashMod = true
 
 L:RegisterTranslations("enUS", function() return {
-	cmd = "Wyrmguard",
+	cmd = cmdName,
 	
 	warstomp_cmd = "warstomp",
 	warstomp_name = "War Stomp Alert",
@@ -21,11 +23,11 @@ L:RegisterTranslations("enUS", function() return {
 	crit = "crits",
 	vuln_bar = "%s Vulnerability",
 	
-	warstomp_trigger = "Death Talon Wyrmguard's War Stomp",
+	warstomp_trigger = mobName.."'s War Stomp",
 	warstomp_bar = "War Stomp CD",
 	
-	vulnerability_direct_test = "^[%w]+[%s's]* ([%w%s:]+) ([%w]+) Death Talon Wyrmguard for ([%d]+) ([%w]+) damage%.[%s%(]*([%d]*)",
-	vulnerability_dots_test = "^Death Talon Wyrmguard suffers ([%d]+) ([%w]+) damage from [%w]+[%s's]* ([%w%s:]+)%.[%s%(]*([%d]*)",
+	vulnerability_direct_test = "^[%w]+[%s's]* ([%w%s:]+) ([%w]+) "..mobName.." for ([%d]+) ([%w]+) damage%.[%s%(]*([%d]*)",
+	vulnerability_dots_test = "^"..mobName.." suffers ([%d]+) ([%w]+) damage from [%w]+[%s's]* ([%w%s:]+)%.[%s%(]*([%d]*)",
 	vulnerability_message = "Vulnerability: %s!",
 	
 	fire = "Fire",
@@ -56,7 +58,7 @@ local icon = {
 }
 
 local syncName = {
-	warstomp = "WyrmguardWarstomp"..module.revision
+	warstomp = cmdName.."Warstomp"..module.revision
 }
 
 local vulnerability = nil
@@ -98,7 +100,7 @@ end
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 	if msg == string.format(UNITDIESOTHER, module.translatedName) then
 		deathCount = deathCount + 1
-		if deathCount >= 3 then
+		if deathCount >= 3 or mobName ~= "Death Talon Wyrmguard" then
 			BigWigs:CheckForBossDeath(msg, self)
 		end
 	end
@@ -206,3 +208,7 @@ function module:IdentifyVulnerability(school)
 	local color = { Nature = "green", Frost = "blue", Fire = "red", Arcane = "pink", Shadow = "black" }
 	self:Bar(format(L["vuln_bar"], school), timer.vulnerability, icon[key], true, color[school])
 end
+end
+
+Setup("Death Talon Wyrmguard", "Wyrmguard")
+Setup("Death Talon Overseer", "Overseer")
