@@ -126,6 +126,10 @@ local syncName = {
 }
 
 local doCheckForWipe = false
+-- Egg count survives a module reboot (a false wipe detection when the raid briefly drops combat
+-- during phase 1 used to reset the counter to 0 and restart the bar). A real pull (start yell) clears it.
+local eggState = { count = 0, t = 0 }
+local EGG_KEEP = 300
 module:RegisterYellEngage(L["start_trigger"])
 
 function module:OnEnable()
@@ -164,8 +168,11 @@ function module:OnEngage()
 		self:Bar(L["mobs_bar"], timer.mobspawn, icon.mobspawn)
 		self:DelayedMessage(timer.mobspawn - 5, L["mobs_soon"], "Important")
 	end
+	if eggState.count > 0 and GetTime() - eggState.t < EGG_KEEP then
+		self.eggs = eggState.count
+	end
 	self:TriggerEvent("BigWigs_StartCounterBar", self, "Eggs destroyed", 30, "Interface\\Icons\\inv_egg_01")
-	self:TriggerEvent("BigWigs_SetCounterBar", self, "Eggs destroyed", (30 - 0.1))
+	self:TriggerEvent("BigWigs_SetCounterBar", self, "Eggs destroyed", (30 - math.max(self.eggs, 0.1)))
 end
 
 function module:OnDisengage()
@@ -188,6 +195,14 @@ function module:CheckForWipe(event)
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
+	if string.find(msg, L["start_trigger"]) then
+		-- fresh pull: forget any carried-over count
+		eggState.count = 0
+		if self.eggs ~= 0 then
+			self.eggs = 0
+			self:TriggerEvent("BigWigs_SetCounterBar", self, "Eggs destroyed", (30 - 0.1))
+		end
+	end
 	if msg == L["destroyegg_yell1"] or msg == L["destroyegg_yell2"] or msg == L["destroyegg_yell3"] then
 		self:Sync(syncName.egg .. " " .. tostring(self.eggs + 1))
 	end
@@ -278,6 +293,8 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 		self:ThirtyEggs(rest)
 		if rest == (self.eggs + 1) and self.eggs <= 30 then
 			self.eggs = self.eggs + 1
+			eggState.count = self.eggs
+			eggState.t = GetTime()
 			if self.db.profile.eggs then
 				self:Message(string.format(L["egg_message"], self.eggs), "Positive")
 			end
@@ -318,6 +335,7 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 		self:WarningSign(icon.volley, 2)
 	elseif sync == syncName.phase2 and self.phase < 2 then
 		self.phase = 2
+		eggState.count = 0
 		self:CancelScheduledEvent("destroyegg_check")
 		self:CancelScheduledEvent("orbcontrol_check")
 		if self.previousorb ~= nil and self.db.profile.orb then
