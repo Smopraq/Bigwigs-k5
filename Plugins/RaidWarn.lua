@@ -237,8 +237,11 @@ function BigWigsRaidWarn:BigWigs_Message(msg, color, noraidsay)
 	end
 end
 
-function BigWigsRaidWarn:BigWigs_SendTell(player, msg)
-	if not self.db.profile.whisper or not player or not msg or string.find(player,"%s") or not UnitIsInRaidByName(player) or ( not BigWigsK5Compat:IsRaidLeaderOrOfficer() ) then return end
+-- force: the boss module's own whisper option is on; skip the global Raid Warning switch
+-- and the leader/assist requirement so the affected player always gets the whisper.
+function BigWigsRaidWarn:BigWigs_SendTell(player, msg, force)
+	if not player or not msg or string.find(player,"%s") or not UnitIsInRaidByName(player) then return end
+	if not force and (not self.db.profile.whisper or not BigWigsK5Compat:IsRaidLeaderOrOfficer()) then return end
 	sentWhispers[msg] = true
 	SendChatMessage(msg, "WHISPER", nil, player)
 end
