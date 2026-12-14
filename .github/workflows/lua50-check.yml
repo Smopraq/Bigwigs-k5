@@ -1,0 +1,11 @@
+name: Lua 5.0 check
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  lua50:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/lua50-check.sh
