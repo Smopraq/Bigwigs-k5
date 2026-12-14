@@ -17,7 +17,7 @@ L:RegisterTranslations("enUS", function() return {
 	
 	vulnerability_cmd = "vulnerability",
 	vulnerability_name = "Vulnerability",
-	vulnerability_desc = "Warn for Vulnerability changes.",
+	vulnerability_desc = "Announce the mob's vulnerability once; it never changes.",
 	
 	hit = "hits",
 	crit = "crits",
@@ -115,7 +115,7 @@ local periodicMin = { Arcane = 250, Fire = 400, Nature = 300, Shadow = 500 }
 
 -- spell: spell name, total: damage incl. resisted/absorbed, crit: boolean, periodic: boolean
 function module:CheckVulnerability(school, spell, total, crit, periodic)
-	if not self.db.profile.vulnerability or not school or not total then return end
+	if vulnerability or not self.db.profile.vulnerability or not school or not total then return end
 	local need
 	if periodic then
 		need = periodicMin[school]
@@ -198,10 +198,7 @@ end
 
 function module:IdentifyVulnerability(school)
 	if not self.db.profile.vulnerability or type(school) ~= "string" then return end
-	if vulnerability == school then return end
-	if vulnerability then
-		self:RemoveBar(format(L["vuln_bar"], vulnerability))
-	end
+	if vulnerability then return end
 	vulnerability = school
 	self:Message(format(L["vulnerability_message"], school), "Important", true, "Alarm")
 	local key = string.lower(school)
