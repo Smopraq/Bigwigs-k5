@@ -300,14 +300,12 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 			self:Bar(string.format(L["orb_bar"], rest), timer.orb, icon.orb, true, "white")
 			self:SetCandyBarOnClick("BigWigsBar "..string.format(L["orb_bar"], rest), function(name, button, extra) BigWigsK5Compat:TargetByName(extra) end, rest)
 		end
+		self.orbMiss = 0
 		self:ScheduleEvent("orbcontrol_check", self.OrbControlCheck, 1, self)
 		self.previousorb = rest
 	elseif string.find(sync, syncName.orbOver) then
 		self:CancelScheduledEvent("destroyegg_check")
 		self:CancelScheduledEvent("orbcontrol_check")
-		if self.db.profile.orb and self.previousorb then
-			self:Bar(string.format(L["orb_bar"], self.previousorb), timer.orb, icon.orb, true, "white")
-		end
 		if self.db.profile.fireballvolley then
 			self:RemoveBar(L["volley_bar"])
 		end
@@ -348,9 +346,17 @@ function module:OrbControlCheck()
 		end
 	end
 	if bosscontrol then
+		self.orbMiss = 0
 		self:ScheduleEvent("orbcontrol_check", self.OrbControlCheck, 1, self)
-	elseif GetRealZoneText() == "Blackwing Lair" then
-		self:Sync(syncName.orbOver .. self.previousorb)
+	else
+		-- Grace period: the next player needs a few seconds to re-take the orb.
+		-- Ending control at once removed the egg bar and restarted the orb bar.
+		self.orbMiss = (self.orbMiss or 0) + 1
+		if self.orbMiss < 6 then
+			self:ScheduleEvent("orbcontrol_check", self.OrbControlCheck, 1, self)
+		elseif GetRealZoneText() == "Blackwing Lair" then
+			self:Sync(syncName.orbOver .. self.previousorb)
+		end
 	end
 end
 
