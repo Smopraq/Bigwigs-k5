@@ -157,6 +157,7 @@ function module:OnSetup()
 	self.phase          = 0
 	self.previousorb    = nil
 	self.eggs           = 0
+	self.calm           = nil
 	doCheckForWipe = false
 end
 
@@ -190,6 +191,18 @@ end
 
 function module:CheckForWipe(event)
 	if doCheckForWipe then
+		-- phase 1: the raid can drop combat briefly (orb hand-offs, between waves); that is not a wipe.
+		-- Only reboot after 60 s of calm, or at once if we are dead.
+		if self.phase < 2 and self.engaged then
+			if UnitAffectingCombat("player") then
+				self.calm = nil
+			elseif not self.calm then
+				self.calm = GetTime()
+			end
+			if self.calm and GetTime() - self.calm < 60 and not UnitIsDeadOrGhost("player") then
+				return
+			end
+		end
 		BigWigs:CheckForWipe(self)
 	end
 end

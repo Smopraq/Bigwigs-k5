@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Razorgore: the "Eggs destroyed" count no longer resets to 0 (and the counter bar no longer restarts) when the module is rebooted mid-phase-1, e.g. after a false wipe detection while the raid briefly drops combat. The count is kept for 5 minutes and cleared on a fresh pull or phase 2. Untested in game.
+- Razorgore: the "Eggs destroyed" count no longer resets to 0 (and the counter bar no longer restarts) when the module is rebooted mid-phase-1, e.g. after a false wipe detection while the raid briefly drops combat. The count is kept for 5 minutes and cleared on a fresh pull or phase 2. Phase 1 no longer treats a brief raid-wide drop out of combat as a wipe (needs 60 s of calm, or your own death), so the MC and orb bars are no longer cleared mid-fight. Untested in game.
 - Razorgore: re-taking the orb no longer removes the Destroy Egg bar or restarts the Orb control bar; control only counts as lost after about 6 s without the boss being controlled (untested in game).
 - README: new "What K5 adds" overview and a "Why timers must adjust" section with spread data from real Molten Core and BWL logs.
 
