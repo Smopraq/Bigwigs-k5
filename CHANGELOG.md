@@ -1,5 +1,8 @@
 # Changelog
 
+## 3.0.4
+- BWL Suppression Room: the rogue whisper for an armed Suppression Device is now off by default. Turn it on with the "Whisper Rogues" option. Untested in game.
+
 ## 3.0.3
 - Late joiners and reloaders get shortened timers: when you engage a fight that is already running, every OnEngage bar, interval bar and delayed message is shortened by the time already elapsed. Engaged raid members answer a late client with the fight's elapsed time (fallback after 1.5 s if nobody answers). Real-cast bars are unchanged. Untested in game.
 - Non-raid bars now show outside raids: portal bars, battleground, world buff, PvP and queue-pop timers work solo and in a party. The core always enables its non-boss modules and no longer switches off when you leave a group. Boss modules still enable by zone and mob. Untested in game.
