@@ -24,6 +24,8 @@ python timerlog.py WoWCombatLog.txt --csv casts.csv
 
 | Option | What it does |
 | --- | --- |
+| `--raw` | Prints only a raw, column-aligned table: `Type` (ability number, legend printed below) \| `Obs` (pull number) \| `Time` (seconds since pull), one row per cast. |
+| `--raw-csv FILE` | The same raw table as CSV (type, obs, time, plus ability and encounter names). |
 | `--csv FILE` | Also writes every cast as a row (pull, boss, ability, time since pull, interval). |
 | `--pulls` | Prints each pull with its cast times, and whether it was a kill. |
 | `--only NAME` | Only that boss (part of the name is enough). |
