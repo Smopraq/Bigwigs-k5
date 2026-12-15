@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 3.0.3
+- Late joiners and reloaders get shortened timers: when you engage a fight that is already running, every OnEngage bar, interval bar and delayed message is shortened by the time already elapsed. Engaged raid members answer a late client with the fight's elapsed time (fallback after 1.5 s if nobody answers). Real-cast bars are unchanged. Untested in game.
+- Non-raid bars now show outside raids: portal bars, battleground, world buff, PvP and queue-pop timers work solo and in a party. The core always enables its non-boss modules and no longer switches off when you leave a group. Boss modules still enable by zone and mob. Untested in game.
+- Fixed the "Babble-Boss-2.2: Translation Death Talon Overseer does not exist" error, and missing Bars locale keys for the `/bw scale` and grow-direction messages.
+- New CI checks (lua50, babble, locale) catch missing Babble-Boss and locale keys before they reach the game.
 - BWL Suppression Room: new alert when a Suppression Device is armed (Suppression Aura hits 4 or more players within 3 s). One whisper to every rogue, no raid message ("There is a trap that needs disarming!"), sent by one client only, once per arming. The module enables when you (or, on entering combat, anyone in your raid) target a Blackwing Taskmaster, Death Talon Hatcher or Broodlord Lashlayer (the room's mobs per the cmangos BWL data; devices re-arm after 30-120 s while Broodlord lives). Untested in game.
 - BWL Suppression Room: 10 minute respawn bars for each Death Talon Hatcher and Blackwing Taskmaster you kill (cleared when Broodlord Lashlayer dies). Respawn time from CMaNGOS classic-db (600 s), not yet seen in game. Bars now survive leaving combat for modules that set persistBars.
 - New trash timers: Ancient Core Hound (MC) random debuff 12-15s then 14-24s; Gurubashi Berserker (ZG) Thunderclap 5s and Intimidating Roar 15s then 25s; Stoneskin Gargoyle (Naxx) Stoneskin 6s. Bars re-sync to every real cast. Untested in game.
