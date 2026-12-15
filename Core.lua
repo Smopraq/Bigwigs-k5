@@ -269,8 +269,10 @@ function BigWigs.modulePrototype:OnDisengage()
 end
 
 -- do not override
-function BigWigs.modulePrototype:Engage()
+function BigWigs.modulePrototype:Engage(elapsed)
 	self:DebugMessage("Engage() " .. self:ToString())
+	elapsed = tonumber(elapsed) or 0
+	if elapsed < 0 then elapsed = 0 end
 
 	-- never start a boss module inside a battleground
 	if BigWigs:InBattleground() then return end
@@ -282,6 +284,7 @@ function BigWigs.modulePrototype:Engage()
 	if self.bossSync and not self.engaged then
 		BigWigsPulltimer:BigWigs_StopPulltimer()
 		self.engaged = true
+		self.engageTime = GetTime() - elapsed
 		self:Message(string.format(L["%s engaged!"], self.translatedName), "Positive")
 		if BigWigs:HasModule("BossRecords") and not self.trashMod then
 			BigWigsBossRecords:StartBossfight(self)
@@ -289,7 +292,10 @@ function BigWigs.modulePrototype:Engage()
 		if BigWigsK5TimerLog and not self.trashMod then
 			BigWigsK5TimerLog:Start(self)
 		end
+		-- late join / reload: timers started by OnEngage are shortened by the time already fought
+		self.engageOffset = elapsed
 		self:OnEngage()
+		self.engageOffset = nil
 	end
 end
 function BigWigs.modulePrototype:Disengage()
@@ -427,8 +433,15 @@ function BigWigs:CheckForEngage(module)
 		if inCombat then
 			module:DebugMessage("Scan returned true, engaging ["..module:ToString().."].")
 			module:CancelScheduledEvent(module:ToString().."_CheckStart")
-			module:Engage()
-			module:SendEngageSync()
+			-- ask engaged raid members how long the fight has run; engage at once on their answer,
+			-- otherwise (we are first) after a short wait
+			module:Sync("EngageQuery " .. module.bossSync)
+			module:ScheduleEvent(module:ToString().."_LateEngage", function()
+				if not module.engaged then
+					module:Engage()
+					module:SendEngageSync()
+				end
+			end, 1.5)
 		elseif not running then
 			module:ScheduleRepeatingEvent(module:ToString().."_CheckStart", module.CheckForEngage, .5, module)
 		end
@@ -538,6 +551,11 @@ function BigWigs.modulePrototype:Message(text, priority, noRaidSay, sound, broad
 	self:TriggerEvent("BigWigs_Message", text, priority, noRaidSay, sound, broadcastOnly)
 end
 function BigWigs.modulePrototype:DelayedMessage(delay, text, priority, noRaidSay, sound, broadcastOnly)
+	local off = self.engageOffset
+	if off and off > 0 and type(delay) == "number" then
+		if delay <= off then return end
+		delay = delay - off
+	end
 	return self:ScheduleEvent(delayPrefix .. "Message" .. self:ToString() .. text, "BigWigs_Message", delay, text, priority, noRaidSay, sound, broadcastOnly)
 end
 function BigWigs.modulePrototype:CancelDelayedMessage(text)
@@ -545,6 +563,11 @@ function BigWigs.modulePrototype:CancelDelayedMessage(text)
 end
 
 function BigWigs.modulePrototype:Bar(text, time, icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
+	local off = self.engageOffset
+	if off and off > 0 and type(time) == "number" then
+		time = time - off
+		if time <= 0 then return end
+	end
 	self:TriggerEvent("BigWigs_StartBar", self, text, time, "Interface\\Icons\\" .. icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
 end
 function BigWigs.modulePrototype:RemoveBar(text)
@@ -552,13 +575,40 @@ function BigWigs.modulePrototype:RemoveBar(text)
 end
 
 function BigWigs.modulePrototype:IntervalBar(text, intervalMin, intervalMax, icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
+	local off = self.engageOffset
+	if off and off > 0 and type(intervalMin) == "number" and type(intervalMax) == "number" then
+		if intervalMax <= off then return end
+		intervalMin = intervalMin - off
+		if intervalMin < 1 then intervalMin = 1 end
+		intervalMax = intervalMax - off
+	end
 	self:TriggerEvent("BigWigs_StartIntervalBar", self, text, intervalMin, intervalMax, "Interface\\Icons\\" .. icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
 end
 function BigWigs.modulePrototype:DelayedIntervalBar(delay, text, intervalMin, intervalMax, icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
+	local off = self.engageOffset
+	if off and off > 0 and type(delay) == "number" then
+		if delay >= off then delay = delay - off
+		else
+			local used = off - delay
+			delay = 0
+			if type(intervalMax) == "number" and intervalMax <= used then return end
+			if type(intervalMin) == "number" then intervalMin = intervalMin - used if intervalMin < 1 then intervalMin = 1 end end
+			if type(intervalMax) == "number" then intervalMax = intervalMax - used end
+		end
+	end
 	return self:ScheduleEvent(delayPrefix .. "Bar" .. self:ToString() .. text, "BigWigs_StartIntervalBar", delay, self, text, intervalMin, intervalMax, "Interface\\Icons\\" .. icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
 end
 
 function BigWigs.modulePrototype:DelayedBar(delay, text, time, icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
+	local off = self.engageOffset
+	if off and off > 0 and type(delay) == "number" and type(time) == "number" then
+		if delay >= off then delay = delay - off
+		else
+			time = time - (off - delay)
+			delay = 0
+			if time <= 0 then return end
+		end
+	end
 	return self:ScheduleEvent(delayPrefix .. "Bar" .. self:ToString() .. text, "BigWigs_StartBar", delay, self, text, time, "Interface\\Icons\\" .. icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
 end
 function BigWigs.modulePrototype:CancelDelayedBar(text)
@@ -1018,6 +1068,12 @@ function BigWigs:BigWigs_RecvSync(sync, moduleName, nick)
 	self:DebugMessage("sync: " .. s .. " rest: " .. m .. " nick: " .. n)
 
 
+	local elapsed
+	if sync == "EngageElapsed" and type(moduleName) == "string" then
+		local _, _, nm, el = string.find(moduleName, "^(.*)#(%d+%.?%d*)$")
+		if nm then moduleName = nm elapsed = tonumber(el) end
+	end
+
 	local moduleName = BB:HasTranslation(moduleName) and BB[moduleName] or moduleName
 	local module = nil
 	if self:HasModule(moduleName) then
@@ -1049,6 +1105,16 @@ function BigWigs:BigWigs_RecvSync(sync, moduleName, nick)
 			self:Print(string.format(L["%s has requested forced reboot for the %s module."], nick, moduleName))
 		end
 		self:TriggerEvent("BigWigs_RebootModule", moduleName)
+	elseif module and sync == "EngageQuery" then
+		-- a late joiner asks how long the fight has run
+		if module.engaged and module.engageTime and nick ~= UnitName("player") then
+			module:Sync("EngageElapsed " .. module.bossSync .. "#" .. string.format("%.1f", GetTime() - module.engageTime))
+		end
+	elseif module and sync == "EngageElapsed" then
+		if module:IsBossModule() and not module.engaged and elapsed then
+			module:CancelScheduledEvent(module:ToString().."_LateEngage")
+			module:Engage(elapsed)
+		end
 	elseif module and sync == module:GetEngageSync() then
 		if module:IsBossModule() then
 			module:Engage()
