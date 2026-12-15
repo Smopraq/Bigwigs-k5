@@ -4,7 +4,7 @@
 local module, L = BigWigs:ModuleDeclaration("Suppression Room", "Blackwing Lair")
 
 module.revision = 20041
-module.enabletrigger = {"Blackwing Technician", "Blackwing Taskmaster", "Broodlord Lashlayer"}
+module.enabletrigger = {"Blackwing Taskmaster", "Death Talon Hatcher", "Broodlord Lashlayer"}
 module.toggleoptions = {"suppression", "whisper"}
 module.trashMod = true
 
