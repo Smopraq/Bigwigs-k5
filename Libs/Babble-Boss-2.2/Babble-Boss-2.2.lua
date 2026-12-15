@@ -376,6 +376,7 @@ BabbleBoss:RegisterTranslations("enUS", function()
 		["Stoneskin Gargoyle"] = true,
 		["Living Monstrosity"] = true,
 		["Death Talon Wyrmguard"] = true,
+		["Death Talon Overseer"] = true,
 		["Necro Stalker"] = true,
 		["Venom Stalker"] = true,
 	}
