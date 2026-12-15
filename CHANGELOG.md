@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- BWL Suppression Room: new alert when a Suppression Device is armed (Suppression Aura hits 4 or more players within 3 s). One whisper to every rogue, no raid message ("There is a trap that needs disarming!"), sent by one client only, once per arming. The module enables when you (or, on entering combat, anyone in your raid) target a Blackwing Taskmaster, Death Talon Hatcher or Broodlord Lashlayer (the room's mobs per the cmangos BWL data; devices re-arm after 30-120 s while Broodlord lives). Untested in game.
 - BWL Suppression Room: 10 minute respawn bars for each Death Talon Hatcher and Blackwing Taskmaster you kill (cleared when Broodlord Lashlayer dies). Respawn time from CMaNGOS classic-db (600 s), not yet seen in game. Bars now survive leaving combat for modules that set persistBars.
 - New trash timers: Ancient Core Hound (MC) random debuff 12-15s then 14-24s; Gurubashi Berserker (ZG) Thunderclap 5s and Intimidating Roar 15s then 25s; Stoneskin Gargoyle (Naxx) Stoneskin 6s. Bars re-sync to every real cast. Untested in game.
 - tools/timerlog.py: new `--raw` (aligned Type | Obs | Time table, one row per cast, with an ability legend) and `--raw-csv FILE` for the raw cast times.

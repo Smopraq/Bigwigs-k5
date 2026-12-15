@@ -56,6 +56,7 @@ function BigWigsTargetMonitor:ZONE_CHANGED_NEW_AREA()
 		--~~ self:TriggerEvent("BigWigs_Message", L["Target monitoring enabled"], "LtBlue", true, false)
 		self:RegisterEvent("PLAYER_TARGET_CHANGED")
 		self:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
+		self:RegisterEvent("PLAYER_REGEN_DISABLED")
 	elseif self.monitoring then
 		self.monitoring = nil
 		--~~ self:TriggerEvent("BigWigs_Message", L["Target monitoring disabled"], "LtBlue", true, false)
@@ -64,6 +65,9 @@ function BigWigsTargetMonitor:ZONE_CHANGED_NEW_AREA()
 		end
 		if self:IsEventRegistered("UPDATE_MOUSEOVER_UNIT") then
 			self:UnregisterEvent("UPDATE_MOUSEOVER_UNIT")
+		end
+		if self:IsEventRegistered("PLAYER_REGEN_DISABLED") then
+			self:UnregisterEvent("PLAYER_REGEN_DISABLED")
 		end
 	end
 end
@@ -76,6 +80,28 @@ end
 
 function BigWigsTargetMonitor:PLAYER_TARGET_CHANGED()
 	self:TargetCheck("target")
+end
+
+
+-- Entering combat in a monitored zone: also look at what the raid is targeting, so a module
+-- is enabled even when nobody in the raid has the mob targeted or moused over by this player.
+function BigWigsTargetMonitor:PLAYER_REGEN_DISABLED()
+	self:ScheduleEvent("BigWigsTargetMonitorScan", self.ScanGroupTargets, 1.5, self)
+end
+
+
+function BigWigsTargetMonitor:ScanGroupTargets()
+	local raid = BigWigsK5Compat:GetRaidCount()
+	if raid > 0 then
+		for i = 1, raid do
+			self:TargetCheck("raid" .. i .. "target")
+		end
+	else
+		self:TargetCheck("target")
+		for i = 1, BigWigsK5Compat:GetPartyCount() do
+			self:TargetCheck("party" .. i .. "target")
+		end
+	end
 end
 
 
