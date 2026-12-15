@@ -3,7 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Broodlord Lashlayer", "Blackwing La
 
 module.revision = 20041
 module.enabletrigger = module.translatedName
-module.toggleoptions = {"sounds", "ms", "bw", "knock", "cleave", "bosskill"}
+module.toggleoptions = {"sounds", "ms", "bw", "knock", "knockwarn", "whelp", "cleave", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Broodlord",
@@ -15,6 +15,17 @@ L:RegisterTranslations("enUS", function() return {
 	knock_cmd = "knock",
 	knock_name = "Knock Away",
 	knock_desc = "Shows a bar with the possible Knock Away cooldown.",
+
+	knockwarn_cmd = "knockwarn",
+	knockwarn_name = "Knock Away threat warning",
+	knockwarn_desc = "Short warning at each Knock Away: it drops the main tank's threat by 25%, so DPS should hold back for a moment.",
+	knockwarn_msg = "Knock Away! Tank threat -25%, watch your DPS",
+
+	whelp_cmd = "whelp",
+	whelp_name = "Whelp warning",
+	whelp_desc = "Announces when Corrupted Whelps are in combat during the fight, so they get killed.",
+	whelp_msg = "Kill welps",
+	whelp_find = "^Corrupted .+ Whelp$",
 
 	cleave_cmd = "cleave",
 	cleave_name = "Cleave",
@@ -60,6 +71,9 @@ local timer = {
 	firstKnockAway = 15,
 	knockAwayInterval = 18,
 	firstCleave = 8,
+	knockWarnTime = 4,
+	whelpThrottle = 10,
+	whelpScan = 1,
 	cleave = 7,
 }
 
@@ -77,6 +91,7 @@ local lastMS = 0
 local MS = ""
 local lastKnock = 0
 local lastCleave = 0
+local lastWhelp = 0
 
 module:RegisterYellEngage(L["engage_trigger"])
 
@@ -97,10 +112,14 @@ function module:OnSetup()
 	lastMS = 0
 	lastKnock = 0
 	lastCleave = 0
+	lastWhelp = 0
 	MS = ""
 end
 
 function module:OnEngage()
+	if self.db.profile.whelp then
+		self:ScheduleRepeatingEvent("brood_whelpscan", self.WhelpScan, timer.whelpScan, self)
+	end
 	if self.db.profile.bw then
 		self:Bar(L["bw_bar"], timer.firstBlastWave, icon.blastWave, true, "Red")
 	end
@@ -116,6 +135,27 @@ function module:OnEngage()
 end
 
 function module:OnDisengage()
+	self:CancelScheduledEvent("brood_whelpscan")
+end
+
+local function whelpInCombat(self, unit)
+	if not UnitExists(unit) or UnitIsDead(unit) or not UnitAffectingCombat(unit) then return end
+	local name = UnitName(unit)
+	return name and string.find(name, L["whelp_find"])
+end
+
+function module:WhelpScan()
+	if not self.db.profile.whelp or GetTime() - lastWhelp < timer.whelpThrottle then return end
+	local found = whelpInCombat(self, "target")
+	if not found then
+		for i = 1, BigWigsK5Compat:GetRaidCount() do
+			if whelpInCombat(self, "raid" .. i .. "target") then found = true break end
+		end
+	end
+	if found then
+		lastWhelp = GetTime()
+		self:Message(L["whelp_msg"], "Urgent", true, "Alarm")
+	end
 end
 
 function module:UNIT_HEALTH(msg)
@@ -164,6 +204,10 @@ function module:Event(msg)
 	if string.find(msg, L["knock_trigger"]) and self.db.profile.knock then
 		if GetTime() - lastKnock > 5 then
 			self:Bar(L["knock_bar"], timer.knockAwayInterval, icon.knockAway, true, "White")
+			if self.db.profile.knockwarn then
+				self:Message(L["knockwarn_msg"], "Attention", true, "Alarm")
+				self:Bar(L["knockwarn_msg"], timer.knockWarnTime, icon.knockAway, true, "Red")
+			end
 		end
 		lastKnock = GetTime()
 	elseif string.find(msg, L["ms_trigger2"]) and self.db.profile.ms then
