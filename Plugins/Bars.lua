@@ -79,6 +79,8 @@ L:RegisterTranslations("enUS", function() return {
 	["Bar scale"] = true,
 
 	["Bars now grow %2$s"] = true,
+	["Bars now grow %s"] = true,
+	["Scale is set to %s"] = true,
 	["Scale is set to %2$s"] = true,
 
 	["Up"] = true,

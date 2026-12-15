@@ -378,6 +378,7 @@ BabbleBoss:RegisterTranslations("enUS", function()
 		["Death Talon Wyrmguard"] = true,
 		["Death Talon Hatcher"] = true,
 		["Blackwing Taskmaster"] = true,
+		["Death Talon Overseer"] = true,
 		["Necro Stalker"] = true,
 		["Venom Stalker"] = true,
 	}
