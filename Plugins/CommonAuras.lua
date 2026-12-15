@@ -368,6 +368,44 @@ function BigWigsCommonAuras:SpellCast(sName)
 	self:TriggerEvent("BigWigs_SendSync", "BWCAP "..sName)
 end
 
+-- Bigwigs-k5: BigWigs only switches itself on in a raid (or Orgrimmar/Stranglethorn/Dire Maul), so a mage casting a
+-- portal solo or in a party never got a bar: this module was not enabled. This small always-on watcher switches
+-- BigWigs on at the portal cast and starts the bar. 1.14.2: UNIT_SPELLCAST_SUCCEEDED, 1.12.1: SPELLCAST_START/STOP.
+do
+	local castName = nil
+	local f = CreateFrame("Frame")
+	local _, class = UnitClass("player")
+	if class == "MAGE" then
+		f:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+		f:RegisterEvent("SPELLCAST_START")
+		f:RegisterEvent("SPELLCAST_STOP")
+		f:RegisterEvent("SPELLCAST_FAILED")
+		f:RegisterEvent("SPELLCAST_INTERRUPTED")
+	end
+	local function Portal(sName)
+		if not sName or not string.find(sName, L["Portal"]) then return end
+		if BigWigs:IsActive() then return end -- the enabled module handles it itself
+		BigWigs:ToggleActive(true)
+		local name = BS:HasReverseTranslation(sName) and BS:GetReverseTranslation(sName) or sName
+		BigWigsCommonAuras:SpellCast(name)
+	end
+	f:SetScript("OnEvent", function(self, ev, a1, a2, a3)
+		local e = ev or event
+		if not ev then a1 = arg1 end
+		if e == "UNIT_SPELLCAST_SUCCEEDED" then
+			if a1 == "player" and a3 and GetSpellInfo then Portal((GetSpellInfo(a3))) end
+		elseif e == "SPELLCAST_START" then
+			castName = a1
+		elseif e == "SPELLCAST_STOP" then
+			local n = castName
+			castName = nil
+			Portal(n)
+		else
+			castName = nil
+		end
+	end)
+end
+
 
 ------------------------------
 --      Hooks               --
