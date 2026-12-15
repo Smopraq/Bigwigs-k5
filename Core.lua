@@ -232,6 +232,7 @@ BigWigs.modulePrototype.toggleoptions = nil -- {"sweep", "sandblast", "scarab", 
 BigWigs.modulePrototype.proximityCheck = nil -- function(unit) return CheckInteractDistance(unit, 2) end
 BigWigs.modulePrototype.proximitySilent = nil -- false
 BigWigs.modulePrototype.trashMod = nil --change to true for trash/special boss mods
+BigWigs.modulePrototype.persistBars = nil --true: bars survive Disengage (out of combat), e.g. respawn timers
 
 -- do not override
 function BigWigs.modulePrototype:IsBossModule()
@@ -306,7 +307,9 @@ function BigWigs.modulePrototype:Disengage()
 
 		self:RemoveIcon()
 		self:RemoveWarningSign("", true)
-		BigWigsBars:Disable(self)
+		if not self.persistBars then
+			BigWigsBars:Disable(self)
+		end
 		BigWigsBars:BigWigs_HideCounterBars()
 
 		self:RemoveProximity()
