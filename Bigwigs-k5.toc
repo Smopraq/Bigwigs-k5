@@ -103,6 +103,7 @@ Raids\ZG\Renataki.lua
 Raids\ZG\Hazzarah.lua
 Raids\ZG\Wushoolay.lua
 Raids\ZG\Gahzranka.lua
+Raids\ZG\GurubashiBerserker.lua
 
 Raids\AQ20\Ayamiss.lua
 Raids\AQ20\Buru.lua
@@ -143,6 +144,7 @@ Raids\MC\Lucifron.lua
 Raids\MC\BaronGeddon.lua
 Raids\MC\Gehennas.lua
 Raids\MC\Magmadar.lua
+Raids\MC\CoreHound.lua
 Raids\MC\Majordomo.lua
 Raids\MC\Ragnaros.lua
 Raids\MC\Shazzrah.lua
@@ -183,3 +185,4 @@ Raids\Naxxramas\Kelthuzad.lua
 Raids\Naxxramas\LivingMonstrosity.lua
 Raids\Naxxramas\SpiderTrash.lua
 Raids\Naxxramas\DeathknightCaptain.lua
+Raids\Naxxramas\Gargoyle.lua

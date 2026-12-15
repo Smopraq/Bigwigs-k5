@@ -115,7 +115,7 @@ function BigWigsLoD:BigWigs_JoinedGroup()
 end
 
 function BigWigsLoD:BigWigs_LeftGroup()
-	BigWigs:ToggleActive(false)
+	-- Bigwigs-k5: stay enabled after leaving a group; non-raid features work anywhere.
 end
 
 ------------------------------
