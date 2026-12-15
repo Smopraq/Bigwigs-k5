@@ -825,6 +825,7 @@ function BigWigs:RegisterModule(name, module)
 	if module:IsBossModule() and module.toggleoptions then
 		opts = {}
 		for _,v in pairs(module.toggleoptions) do if v ~= -1 then opts[v] = true end end
+		if module.optionDefaults then for k,v in pairs(module.optionDefaults) do opts[k] = v end end -- options that start off
 	end
 
 	if module.db and module.RegisterDefaults and type(module.RegisterDefaults) == "function" then
