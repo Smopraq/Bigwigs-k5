@@ -15,6 +15,7 @@ local lashlayer = BB["Broodlord Lashlayer"]
 module.revision = 20041
 module.enabletrigger = {taskmaster, hatcher, lashlayer}
 module.toggleoptions = {"respawn", "whisper"}
+module.optionDefaults = {whisper = false} -- the rogue whisper is opt-in
 module.trashMod = true
 module.persistBars = true -- the 10 minute bars must outlive the fight (out of combat does not clear them)
 
