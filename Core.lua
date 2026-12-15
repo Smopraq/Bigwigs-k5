@@ -671,7 +671,8 @@ function BigWigs:OnEnable()
 end
 
 function BigWigs:AceEvent_FullyInitialized()
-	if BigWigsK5Compat:GetRaidCount() > 0 or not self.loading then
+	-- Bigwigs-k5: always enable the non-boss modules/plugins (portals, BG, world buffs, PvP...) so they work outside raids; boss modules still enable by zone/mob.
+	do
 		-- Enable all disabled modules that are not boss modules.
 		for name, module in self:IterateModules() do
 			if type(module.IsBossModule) ~= "function" or not module:IsBossModule() then
@@ -693,8 +694,6 @@ function BigWigs:AceEvent_FullyInitialized()
 		self:TriggerEvent("BigWigs_ThrottleSync", "RebootModule", 0)
 		--self:RegisterEvent("AceEvent_FullyInitialized", function() self:TriggerEvent("BigWigs_ThrottleSync", "BossEngaged", 5) end )
 
-	else
-		self:ToggleActive(false)
 	end
 	self.loading = nil
 end
