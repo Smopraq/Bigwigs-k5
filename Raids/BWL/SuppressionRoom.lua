@@ -5,24 +5,19 @@ local module, L = BigWigs:ModuleDeclaration("Suppression Room", "Blackwing Lair"
 
 module.revision = 20041
 module.enabletrigger = {"Blackwing Taskmaster", "Death Talon Hatcher", "Broodlord Lashlayer"}
-module.toggleoptions = {"suppression", "whisper"}
+module.toggleoptions = {"whisper"}
 module.trashMod = true
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "SuppressionRoom",
 
-	suppression_cmd = "suppression",
-	suppression_name = "Suppression Device Alert",
-	suppression_desc = "Warns when a Suppression Device is armed (the Suppression Aura hits 4 or more players).",
-
 	whisper_cmd = "whisper",
 	whisper_name = "Whisper Rogues",
-	whisper_desc = "Whispers the rogues in the raid that a trap needs disarming.",
+	whisper_desc = "When a Suppression Device is armed (the Suppression Aura hits 4 or more players), whispers every rogue in the raid once that a trap needs disarming.",
 
 	trigger_other = "^(.+) (.+) afflicted by Suppression Aura",
 	trigger_self = "^You are afflicted by Suppression Aura",
 
-	message = "Suppression Device armed! Rogues, disarm the trap!",
 	message_rogue = "There is a trap that needs disarming!",
 } end )
 
@@ -101,8 +96,10 @@ end
 function module:Armed(nick)
 	alerted = true
 	lastHit = GetTime()
-	if self.db.profile.suppression then
-		self:Message(L["message"], "Urgent", true, "Alarm")
+	-- A rogue sender cannot whisper themselves, so they get the line on screen instead.
+	local _, myClass = UnitClass("player")
+	if self.db.profile.whisper and myClass == "ROGUE" and (not nick or nick == UnitName("player")) then
+		self:Message(L["message_rogue"], "Urgent", true, "Alarm")
 	end
 	-- Only the client whose sync was accepted whispers (no duplicates).
 	if self.db.profile.whisper and (not nick or nick == UnitName("player")) then
