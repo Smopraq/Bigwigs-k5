@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- BWL Suppression Room: new alert when a Suppression Device is armed (Suppression Aura hits 4 or more players within 3 s). Raid message plus a whisper to every rogue ("There is a trap that needs disarming!"), sent by one client only, once per arming. The module enables when you target a Blackwing Technician or Taskmaster (mob names not verified in game; devices re-arm after 30-120 s while Broodlord lives). Untested in game.
 - tools/timerlog.py: new `--raw` (aligned Type | Obs | Time table, one row per cast, with an ability legend) and `--raw-csv FILE` for the raw cast times.
 
 ## 3.0.2

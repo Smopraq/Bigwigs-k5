@@ -137,6 +137,7 @@ Raids\BWL\Vaelastrasz.lua
 Raids\BWL\Broodlord.lua
 Raids\BWL\Razorgore.lua
 Raids\BWL\Wyrmguards.lua
+Raids\BWL\SuppressionRoom.lua
 
 Raids\MC\Lucifron.lua
 Raids\MC\BaronGeddon.lua

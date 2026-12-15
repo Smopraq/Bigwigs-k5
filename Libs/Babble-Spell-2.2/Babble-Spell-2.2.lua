@@ -1289,6 +1289,7 @@ BabbleSpell:RegisterTranslations("enUS", function()
 		["Summon Water Elemental"] = true,
 		["Sunder Armor"] = true,
 		["Suppression"] = true,
+		["Suppression Aura"] = true,
 		["Surefooted"] = true,
 		["Survivalist"] = true,
 		["Sweeping Slam"] = true,
