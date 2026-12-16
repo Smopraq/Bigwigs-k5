@@ -14,8 +14,8 @@ local lashlayer = BB["Broodlord Lashlayer"]
 
 module.revision = 20041
 module.enabletrigger = {taskmaster, hatcher, lashlayer}
-module.toggleoptions = {"respawn", "whisper"}
-module.optionDefaults = {whisper = false} -- the rogue whisper is opt-in
+module.toggleoptions = {"respawn", "rogue", "whisper"}
+module.optionDefaults = {rogue = true, whisper = false} -- the on-screen alert is on, the whisper is opt-in
 module.trashMod = true
 module.persistBars = true -- the 10 minute bars must outlive the fight (out of combat does not clear them)
 
@@ -26,14 +26,18 @@ L:RegisterTranslations("enUS", function() return {
 	respawn_name = "Respawn Timers",
 	respawn_desc = "Shows a 10 minute bar for each Death Talon Hatcher and Blackwing Taskmaster you kill; they respawn until Broodlord Lashlayer is dead.",
 
+	rogue_cmd = "rogue",
+	rogue_name = "Rogue disarm alert",
+	rogue_desc = "Rogues only: shows an attention message when a Suppression Device is armed (the Suppression Aura hits 3 or more players).",
+
 	whisper_cmd = "whisper",
 	whisper_name = "Whisper Rogues",
-	whisper_desc = "When a Suppression Device is armed (the Suppression Aura hits 4 or more players), whispers every rogue in the raid once that a trap needs disarming.",
+	whisper_desc = "When a Suppression Device is armed (the Suppression Aura hits 3 or more players), whispers every rogue in the raid once that a trap needs disarming.",
 
 	trigger_other = "^(.+) (.+) afflicted by Suppression Aura",
 	trigger_self = "^You are afflicted by Suppression Aura",
 
-	message_rogue = "There is a trap that needs disarming!",
+	message_rogue = "Suppression aura detected, disarm now!",
 
 	hatcher_bar = "Hatcher respawn %d",
 	taskmaster_bar = "Taskmaster respawn %d",
@@ -43,7 +47,7 @@ local timer = {
 	respawn = 600,
 	window = 3,       -- seconds in which the hits are counted
 	quiet = 15,       -- no hit for this long = disarmed; the next burst counts as a re-arm
-	minPlayers = 4,   -- more than 3 distinct players
+	minPlayers = 3,   -- distinct players hit within the window
 }
 
 local icon = {
@@ -149,9 +153,9 @@ end
 function module:Armed(nick)
 	alerted = true
 	lastHit = GetTime()
-	-- A rogue sender cannot whisper themselves, so they get the line on screen instead.
+	-- Local alert on every rogue's own client (the sync reaches everyone); nobody else sees it.
 	local _, myClass = UnitClass("player")
-	if self.db.profile.whisper and myClass == "ROGUE" and (not nick or nick == UnitName("player")) then
+	if self.db.profile.rogue and myClass == "ROGUE" then
 		self:Message(L["message_rogue"], "Urgent", true, "Alarm")
 	end
 	-- Only the client whose sync was accepted whispers (no duplicates).
