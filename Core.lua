@@ -933,6 +933,7 @@ function BigWigs:RegisterModule(name, module)
 			elseif L:HasTranslation(zonename) then
 				zone = L[zonename]
 			end
+			zone = string.gsub(zone, "[%s]", "") -- AceConsole keys must not contain spaces
 			if not self.cmdtable.args[L["boss"]].args[zone] then
 				self.cmdtable.args[L["boss"]].args[zone] = {
 					type = "group",
@@ -1221,8 +1222,7 @@ function BigWigs:AddLoDMenu( zonename )
 		elseif L:HasTranslation(zonename) then
 			zone = L[zonename]
 		end
-
-
+		zone = string.gsub(zone, "[%s]", "") -- AceConsole keys must not contain spaces
 
 		if not self.cmdtable.args[L["boss"]].args[zone] then
 			self.cmdtable.args[L["boss"]].args[zone] = {
