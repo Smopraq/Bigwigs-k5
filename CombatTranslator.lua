@@ -75,6 +75,14 @@ local T = {
 	PERIODICAURAHEALOTHEROTHER = "%s gains %d health from %s's %s.", -- 3003
 	PERIODICAURAHEALOTHERSELF = "You gain %d health from %s's %s.", -- 3004
 	PERIODICAURAHEALSELFOTHER = "%s gains %d health from your %s.", -- 3005
+	SPELLLOGABSORBOTHEROTHER = "%s's %s is absorbed by %s.", -- 3864
+	SPELLLOGABSORBOTHERSELF = "You absorb %s's %s.", -- 3865
+	SPELLLOGABSORBSELFOTHER = "Your %s is absorbed by %s.", -- 3866
+	HEALEDCRITSELFOTHER = "Your %s critically heals %s for %d.",
+	HEALEDCRITSELFSELF = "Your %s critically heals you for %d.",
+	HEALEDSELFOTHER = "Your %s heals %s for %d.",
+	HEALEDSELFSELF = "Your %s heals you for %d.",
+	POWERGAINSELFSELF = "You gain %d %s from %s.",
 	PERIODICAURAHEALSELFSELF = "You gain %d health from %s.", -- 3006
 	SPELLBLOCKEDOTHEROTHER = "%s's %s was blocked by %s.", -- 3815
 	SPELLBLOCKEDOTHERSELF = "%s's %s was blocked.", -- 3816
@@ -318,6 +326,7 @@ local function SpellMissText(missType, srcSelf, dstSelf, src, spell, dst)
 	elseif missType == "EVADE" then key = "SPELLEVADED"
 	elseif missType == "DEFLECT" then key = "SPELLDEFLECTED"
 	elseif missType == "REFLECT" then key = "SPELLREFLECT"
+	elseif missType == "ABSORB" then key = "SPELLLOGABSORB"
 	else return nil end
 	if srcSelf then
 		return format(T[key .. "SELFOTHER"], spell, dst)
@@ -350,6 +359,10 @@ end
 
 -- Main ---------------------------------------------------------------------------------------
 
+-- what other files use: the GUIDs of the event being handed out, and a function for the raw fields
+local api = {translatedEvents = translatedEvents, templates = T}
+BigWigsK5CombatTranslator = api
+
 local function OnCombatLog()
 	local timestamp, sub, hideCaster, sGUID, sName, sFlags, sRaidFlags, dGUID, dName, dFlags, dRaidFlags,
 		p1, p2, p3, p4, p5, p6, p7, p8, p9, p10 = CombatLogGetCurrentEventInfo()
@@ -362,6 +375,10 @@ local function OnCombatLog()
 	local src = CleanName(sName, sFlags)
 	local dst = CleanName(dName, dFlags)
 	local list, first, text
+
+	api.sGUID, api.dGUID = sGUID, dGUID
+	-- threat of the other group members (Plugins\ThreatWatch.lua); your own is counted from the text below
+	if api.watch and not srcSelf then api.watch(sub, sGUID, src, dGUID, dst, p1, p2, p3, p4, p5, p6, p7, p10) end
 
 	if sub == "SWING_DAMAGE" then
 		-- p1 amount, p2 overkill, p3 school, p4 resisted, p5 blocked, p6 absorbed, p7 critical
@@ -452,13 +469,29 @@ local function OnCombatLog()
 		list, first = PERIODIC_DAMAGE_ALL, PeriodicFirst(dstCat, "_DAMAGE")
 
 	elseif sub == "SPELL_PERIODIC_HEAL" then
-		-- p4 amount
+		-- p4 amount, p5 overhealing (threat counts only what was healed)
 		local spell, amount = p2 or "", p4 or 0
+		if srcSelf then amount = amount - (p5 or 0) end
 		if srcSelf and dstSelf then text = format(T.PERIODICAURAHEALSELFSELF, amount, spell)
 		elseif srcSelf then text = format(T.PERIODICAURAHEALSELFOTHER, dst, amount, spell)
 		elseif dstSelf then text = format(T.PERIODICAURAHEALOTHERSELF, amount, src, spell)
 		else text = format(T.PERIODICAURAHEALOTHEROTHER, dst, amount, src, spell) end
 		list, first = PERIODIC_BUFFS_ALL, PeriodicFirst(dstCat, "_BUFFS")
+
+	elseif sub == "SPELL_HEAL" and srcSelf then
+		-- p4 amount, p5 overhealing, p7 critical (blizzard_combatlog.lua). Only your own heals, for the threat count.
+		local spell, amount = p2 or "", (p4 or 0) - (p5 or 0)
+		if dstSelf then text = format(p7 and T.HEALEDCRITSELFSELF or T.HEALEDSELFSELF, spell, amount)
+		else text = format(p7 and T.HEALEDCRITSELFOTHER or T.HEALEDSELFOTHER, spell, dst, amount) end
+		list, first = SPELL_SELF, SPELL_SELF[2]
+
+	elseif (sub == "SPELL_ENERGIZE" or sub == "SPELL_PERIODIC_ENERGIZE") and srcSelf and dstSelf then
+		-- p4 amount, p6 power type (0 mana, 1 rage, 3 energy)
+		local power = p6 == 0 and "Mana" or p6 == 1 and "Rage" or p6 == 3 and "Energy"
+		if power then
+			text = format(T.POWERGAINSELFSELF, p4 or 0, power, p2 or "")
+			list, first = SPELL_SELF, SPELL_SELF[2]
+		end
 
 	elseif sub == "SPELL_AURA_APPLIED" or sub == "SPELL_AURA_APPLIED_DOSE" then
 		-- p4 auraType ("BUFF"/"DEBUFF"), p5 stack count on _DOSE
@@ -527,8 +560,3 @@ end
 local translatorFrame = CreateFrame("Frame")
 translatorFrame:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
 translatorFrame:SetScript("OnEvent", OnCombatLog)
-
-BigWigsK5CombatTranslator = {
-	translatedEvents = translatedEvents,
-	templates = T,
-}

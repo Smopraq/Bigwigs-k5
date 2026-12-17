@@ -75,7 +75,7 @@ end
 
 function module:OnEngage()
 	if UnitName("target") == "Ayamiss the Hunter" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Ayamiss the Hunter")
+		BigWigs:KTM_SetTarget("Ayamiss the Hunter")
 	end
 	local p2 = nil
 	self:Bar(L["nextlarva_bar"], timer.larvacd, icon.larva)

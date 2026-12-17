@@ -287,9 +287,9 @@ end
 
 function module:Event(msg)
 	if string.find(msg, L["hit_trigger"]) or string.find(msg, L["hit_trigger2"]) then
-		if klhtm.target.targetismaster("Kel'Thuzad") ~= true then
+		if not BigWigs:KTM_IsTarget("Kel'Thuzad") then
 			if UnitName("target") == "Kel'Thuzad" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-				klhtm.net.sendmessage("target " .. "Kel'Thuzad")
+				BigWigs:KTM_SetTarget("Kel'Thuzad")
 			end
 		end
 	end

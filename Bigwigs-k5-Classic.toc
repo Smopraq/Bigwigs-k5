@@ -6,7 +6,7 @@
 ## Notes-zhCN: 团队首领战信息提示插件，带有计时条。
 ## Notes-zhTW: 團隊首領戰訊息提示插件，帶有計時條。
 ## Author: Relar, Bethy & Others
-## Version: 3.0.4
+## Version: 3.0.5
 ## X-Website: https://github.com/madScripting
 ## X-Category: Raid
 ## X-RelSite-WoWI: 5086
@@ -70,6 +70,9 @@ Plugins\Ignite.lua
 Plugins\KtmOptions.lua
 Plugins\Messages.lua
 Plugins\Proximity.lua
+Plugins\ThreatCount.lua
+Plugins\ThreatWatch.lua
+Plugins\Threat.lua
 Plugins\Pulltimer.lua
 Plugins\RaidIcon.lua
 Plugins\RaidWarn.lua
@@ -185,4 +188,4 @@ Raids\Naxxramas\Kelthuzad.lua
 Raids\Naxxramas\LivingMonstrosity.lua
 Raids\Naxxramas\SpiderTrash.lua
 Raids\Naxxramas\DeathknightCaptain.lua
-Raids\Naxxramas\Gargoyle.lua
+Raids\Naxxramas\Gargoyle.lua

@@ -135,10 +135,10 @@ function module:OnEngage()
 	timeEnrageFaded = GetTime()
 	isEnraged = false
 	if UnitName("target") == "Grand Widow Faerlina" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Grand Widow Faerlina")
+		BigWigs:KTM_SetTarget("Grand Widow Faerlina")
 	end
 	if UnitName("target") == "Grand Widow Faerlina" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Grand Widow Faerlina")
+		BigWigs:KTM_SetTarget("Grand Widow Faerlina")
 	end
 	if self.db.profile.enrage then
 		self:DelayedMessage(timer.silencedEnrage - 11, L["enrageSoon_warn"], "Urgent", nil, nil)

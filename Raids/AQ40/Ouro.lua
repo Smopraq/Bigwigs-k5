@@ -126,7 +126,7 @@ function module:OnEngage()
 	self.phase = "emerged"
 	self:ScheduleEvent("bwourosubmergecheck", self.DoSubmergeCheck, 5, self)
 	if UnitName("target") == "Ouro" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Ouro")
+		BigWigs:KTM_SetTarget("Ouro")
 	end
 	if self.db.profile.emerge then
 		self:PossibleSubmerge()
@@ -152,9 +152,9 @@ end
 
 function module:Event(msg)
 	if string.find(msg, L["hit_trigger"]) then
-		if klhtm.target.targetismaster("Ouro") ~= true then
+		if not BigWigs:KTM_IsTarget("Ouro") then
 			if UnitName("target") == "Ouro" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-				klhtm.net.sendmessage("target " .. "Ouro")
+				BigWigs:KTM_SetTarget("Ouro")
 			end
 		end
 	end

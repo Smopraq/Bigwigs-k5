@@ -164,7 +164,7 @@ end
 
 function module:OnEngage()
 	if UnitName("target") == "Loatheb" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Loatheb")
+		BigWigs:KTM_SetTarget("Loatheb")
 	end
 	if self.db.profile.doom then
 		self:Bar(L["doomtimerbar"], timer.softEnrage, icon.softEnrage, true, "white")

@@ -81,7 +81,7 @@ function module:OnEngage()
 		self:Bar(L["charge_bar"], timer.firstCharge, icon.charge, true, "red")
 	end
 	if UnitName("target") == "King Gordok" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "King Gordok")
+		BigWigs:KTM_SetTarget("King Gordok")
 	end
 end
 

@@ -149,11 +149,11 @@ end
 
 function module:CHAT_MSG_MONSTER_YELL( msg )
 	if msg == L["inroomtrigger"] then
-		klhtm.net.clearraidthreat()
+		BigWigs:KTM_ClearRaid()
 		self:Sync(syncName.inRoom)
 	end
 	if msg == L["inroomtrigger2"] then
-		klhtm.net.clearraidthreat()
+		BigWigs:KTM_ClearRaid()
 		self:Sync(syncName.inRoom)
 	end
 	if string.find(msg, L["disabletrigger"]) then

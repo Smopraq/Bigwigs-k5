@@ -86,7 +86,7 @@ function module:OnEngage()
 		self:Bar(L["curse_bar"], timer.firstCurse, icon.curse)
 	end
 	if UnitName("target") == "Gehennas" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Gehennas")
+		BigWigs:KTM_SetTarget("Gehennas")
 	end
 end
 

@@ -161,7 +161,7 @@ function module:OnEngage()
 		self:DelayedBar(timer.firstBreath, L["flameBreathSoon_bar"],timer.p1breathSoon, icon.flamebreath, true, "red")
 	end
 	if UnitName("target") == "Onyxia" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Onyxia")
+		BigWigs:KTM_SetTarget("Onyxia")
 	end
 end
 

@@ -125,7 +125,7 @@ end
 
 function module:OnEngage()
 	if UnitName("target") == "Gluth" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Gluth")
+		BigWigs:KTM_SetTarget("Gluth")
 	end
 	if self.db.profile.decimate then
 		self:Bar(L["decimate_bar"], timer.decimate, icon.decimate, true, "black")
