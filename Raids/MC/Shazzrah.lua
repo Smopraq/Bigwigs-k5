@@ -183,7 +183,7 @@ end
 function module:OnEngage()
 	if self.db.profile.counterspell then
 		self:Bar(L["cs_bar"], timer.firstCS, icon.cs, true, "red")
-		if self.db.profile.sound then
+		if self.db.profile.sounds then
 			self:DelayedSound(timer.firstCS - 2, "stopcasting")
 		end
 	end
@@ -338,7 +338,7 @@ function module:Counterspell()
 	if self.db.profile.counterspell then
 		self:Bar(L["cs_bar"], timer.cs, icon.cs, true, "red")
 		self:Message("Go!")
-		if self.db.profile.sound then
+		if self.db.profile.sounds then
 			self:Sound("gogogo")
 			self:DelayedSound(timer.cs - 2, "stopcasting")
 		end
