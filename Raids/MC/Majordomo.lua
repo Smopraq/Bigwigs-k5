@@ -2,7 +2,7 @@ local module, L = BigWigs:ModuleDeclaration("Majordomo Executus", "Molten Core")
 
 module.revision = 20052
 module.enabletrigger = module.translatedName
-module.toggleoptions = {"bigicon", "sounds", "magic", "dmg", "adds", "bosskill"}
+module.toggleoptions = {"bigicon", "sounds", "magic", "dmg", "teleport", "adds", "bosskill"}
 
 module.defaultDB = {
 	adds = false,
@@ -55,18 +55,47 @@ L:RegisterTranslations("enUS", function() return {
 	magic_bar = "Magic Reflection",
 	dmg_bar = "Damage Shield",
 	shield_bar = "New shields",
+
+	teleport_cmd = "teleport",
+	teleport_name = "Teleport",
+	teleport_desc = "Warn when Majordomo teleports a player and show a bar for the next Teleport",
+	teleport_trigger = "Majordomo Executus casts Teleport",
+	teleport_target_trigger = "Majordomo Executus casts Teleport on (.+)%.",
+	-- 1.12.1 GlobalStrings.lua 5407/5408 (VSENVIRONMENTALDAMAGE_FIRE_OTHER/_SELF): the burning coals he teleports to
+	teleport_coal_trigger = "^(.+) suffers %d+ points of fire damage",
+	teleport_coal_you = "^You suffer %d+ points of fire damage",
+	you = "you",
+	teleport_warn = "Teleport!",
+	teleport_warn_target = "Teleport: %s!",
+	teleport_bar = "Next Teleport",
 } end)
 
 local timer = {
 	shieldDuration = 10,
 	shieldInterval = 30,
 	firstShield = 10,
+	-- Kronos V combat logs, 21 pulls: Teleports come in pairs. His current target goes first (16.3-20.2 s after the
+	-- pull), a random player follows 5.0-9.9 s later, and the next pair starts 15.2-24.7 s after that.
+	firstTeleportMin = 16,
+	firstTeleportMax = 21,
+	secondTeleportMin = 5,
+	secondTeleportMax = 10,
+	nextPairMin = 15,
+	nextPairMax = 25,
+	pairGap = 12, -- a Teleport this soon after the last one is the second of its pair
+	-- No Teleport before this, so one Teleport seen twice (cast line and coal damage, or two players on the coals)
+	-- or a player walking over the coals does not restart the bar. Kronos minimums: 16.3, 5.0 and 15.2 s.
+	firstTeleportGate = 14,
+	secondTeleportGate = 3.5,
+	nextPairGate = 13,
+	coalGap = 3, -- the coals hit every 1.45 s; a player hit after a longer gap has just landed on them
 }
 
 local icon = {
 	shield = "Spell_Shadow_DetectLesserInvisibility",
 	magic = "Spell_Frost_FrostShock",
 	dmg = "Spell_Shadow_AntiShadow",
+	teleport = "Spell_Arcane_Blink",
 }
 
 local syncName = {
@@ -74,9 +103,13 @@ local syncName = {
 	magic = "DomoAuraMagic"..module.revision,
 	healerDead = "DomoHealerDead",
 	eliteDead = "DomoEliteDead",
+	teleport = "DomoTeleport"..module.revision,
 }
 
 local _, playerClass = UnitClass("player")
+local lastTeleport -- time of the first Teleport of a pair, nil after the second
+local teleportGate = 0 -- GetTime() before which a Teleport is the one already shown
+local coalHit = {} -- player name -> GetTime() of the last coal damage
 
 module.wipemobs = { L["elitename"], L["healername"] }
 module:RegisterYellEngage(L["engage_trigger"])
@@ -84,9 +117,24 @@ module:RegisterYellEngage(L["engage_trigger"])
 function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_CREATURE_BUFFS", "Event")
 	self:RegisterEvent("CHAT_MSG_MONSTER_YELL", "Event")
-	
+	-- "Majordomo Executus casts Teleport on X." (1.12 splits it by target: you, party, others)
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_SELF_DAMAGE", "SelfEvent")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_PARTY_DAMAGE", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_SELF_BUFF", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_PARTY_BUFF", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_BUFF", "Event")
+	-- The 1.12.1 client prints no line for his Teleport; 1.14.2 shows the cast (CombatTranslator). On 1.12.1 the
+	-- teleported player's first hit from the coals stands in: "X suffers N points of fire damage." (self, party, raid).
+	self:RegisterEvent("CHAT_MSG_COMBAT_SELF_HITS", "CoalDamage")
+	self:RegisterEvent("CHAT_MSG_COMBAT_PARTY_HITS", "CoalDamage")
+	self:RegisterEvent("CHAT_MSG_COMBAT_FRIENDLYPLAYER_HITS", "CoalDamage")
+
 	self:ThrottleSync(2, syncName.dmg)
 	self:ThrottleSync(2, syncName.magic)
+	-- Short, so a late copy of one Teleport (another client's coal hit) cannot hide the next one 5.0 s later;
+	-- Teleport() drops such copies itself.
+	self:ThrottleSync(1.5, syncName.teleport)
 end
 
 function module:OnSetup()
@@ -102,12 +150,23 @@ function module:OnEngage()
 		self:Bar(L["shield_bar"], timer.firstShield, icon.shield)
 		self:DelayedMessage(timer.firstShield - 5, L["shield_warn_soon"], "Urgent", nil, nil, true)
 	end
+	lastTeleport = nil
+	teleportGate = GetTime() + timer.firstTeleportGate
+	for k in pairs(coalHit) do coalHit[k] = nil end
+	if self.db.profile.teleport then
+		self:IntervalBar(L["teleport_bar"], timer.firstTeleportMin, timer.firstTeleportMax, icon.teleport)
+	end
 end
 
 function module:OnDisengage()
 end
 
-function module:Event(msg)
+-- Lines about the player: 1.14.2's CombatTranslator names no target when Teleport hits the player
+function module:SelfEvent(msg)
+	self:Event(msg, true)
+end
+
+function module:Event(msg, onSelf)
 	if string.find(msg, L["disabletrigger"]) then
 		self:SendBossDeathSync()
 	end
@@ -115,11 +174,38 @@ function module:Event(msg)
 		self:Sync(syncName.magic)
 	elseif string.find(msg, L["dmg_trigger"]) then
 		self:Sync(syncName.dmg)
+	elseif string.find(msg, L["teleport_trigger"]) then
+		local _, _, target = string.find(msg, L["teleport_target_trigger"])
+		if target == L["you"] or (not target and onSelf) then
+			target = UnitName("player")
+		end
+		if target then
+			self:Sync(syncName.teleport .. " " .. target)
+		else
+			self:Sync(syncName.teleport)
+		end
 	end
 	if string.find(msg, L["healdead"]) or string.find(msg, L["healdead2"]) then
 		self:Sync(syncName.healerDead .. " " .. tostring(self.hdead + 1))
 	elseif string.find(msg, L["elitedead"]) or string.find(msg, L["elitedead2"]) then
 		self:Sync(syncName.eliteDead .. " " .. tostring(self.edead + 1))
+	end
+end
+
+function module:CoalDamage(msg)
+	if not self.engaged then return end
+	local _, target
+	if string.find(msg, L["teleport_coal_you"]) then
+		target = UnitName("player")
+	else
+		_, _, target = string.find(msg, L["teleport_coal_trigger"])
+	end
+	if not target then return end
+	local now = GetTime()
+	local last = coalHit[target]
+	coalHit[target] = now
+	if not last or now - last > timer.coalGap then
+		self:Sync(syncName.teleport .. " " .. target)
 	end
 end
 
@@ -144,6 +230,27 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 		self:MagicShield()
 	elseif sync == syncName.dmg then
 		self:DamageShield()
+	elseif sync == syncName.teleport then
+		self:Teleport(rest)
+	end
+end
+
+function module:Teleport(target)
+	local now = GetTime()
+	if now < teleportGate then return end
+	local second = lastTeleport and now - lastTeleport < timer.pairGap
+	lastTeleport = not second and now or nil
+	teleportGate = now + (second and timer.nextPairGate or timer.secondTeleportGate)
+	if not self.db.profile.teleport then return end
+	if target and target ~= "" then
+		self:Message(string.format(L["teleport_warn_target"], target), "Important")
+	else
+		self:Message(L["teleport_warn"], "Important")
+	end
+	if second then
+		self:IntervalBar(L["teleport_bar"], timer.nextPairMin, timer.nextPairMax, icon.teleport)
+	else
+		self:IntervalBar(L["teleport_bar"], timer.secondTeleportMin, timer.secondTeleportMax, icon.teleport)
 	end
 end
 
@@ -155,7 +262,7 @@ function module:MagicShield()
 			if self.db.profile.bigicon then
 				self:WarningSign(icon.magic, timer.shieldDuration)
 			end
-			if self.db.profile.sound then
+			if self.db.profile.sounds then
 				self:Sound("stopcasting")
 				self:DelayedSound(timer.shieldDuration - 1, "gogogo")
 			end
@@ -176,7 +283,7 @@ function module:DamageShield()
 			if self.db.profile.bigicon then
 				self:WarningSign(icon.dmg, timer.shieldDuration)
 			end
-			if self.db.profile.sound then
+			if self.db.profile.sounds then
 				self:Sound("meleeout")
 				self:DelayedSound(timer.shieldDuration - 1, "gogogo")
 			end

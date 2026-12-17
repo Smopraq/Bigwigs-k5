@@ -3,7 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Golemagg the Incinerator", "Molten 
 
 module.revision = 20060
 module.enabletrigger = module.translatedName
-module.toggleoptions = {"bigicon", "sounds", "magma", "earthquake", "enraged", "bosskill"}
+module.toggleoptions = {"bigicon", "sounds", "magma", "earthquake", "enraged", "pyroblast", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Golemagg",
@@ -35,22 +35,37 @@ L:RegisterTranslations("enUS", function() return {
 	earthquakesoonwarn = "Melee OUT!",
 	golemaggenrage = "Golemagg the Incinerator gains Enrage",
 	enragewarn = "Boss is enraged!",
+
+	pyroblast_cmd = "pyroblast",
+	pyroblast_name = "Pyroblast bar",
+	pyroblast_desc = "Shows a bar for Golemagg's next Pyroblast on a random player (every 5.5 to 7 s)",
+	pyroblast_trigger = "^Golemagg the Incinerator's Pyroblast",
+	pyroblast_bar = "Next Pyroblast",
 } end)
 
 local timer = {
 	magma = 600,
+	-- Kronos V combat logs, 29 pulls: first Pyroblast about 6 s after the pull, then a cast every 5.5-7 s.
+	-- The bar restarts on the hit (up to 1.2 s flight), which puts 9 of 10 next hits 5-7 s later.
+	pyroblastMin = 5,
+	pyroblastMax = 7,
+	pyroblastSync = 1.5, -- players send the sync spread over this time; the first one stops the rest (Comm throttle)
+	pyroblastGap = 3,
 }
 
 local icon = {
 	magma = "spell_fire_immolation",
+	pyroblast = "Spell_Fire_Fireball02",
 }
 
 local syncName = {
 	earthquake = "GolemaggEarthquake",
 	enrage = "GolemaggEnrage",
+	pyroblast = "GolemaggPyroblast",
 }
 
 local earthquakeon = nil
+local pyroblastSeen = nil -- GetTime() of the last Pyroblast in this player's own combat log
 module.wipemobs = { L["corerager_name"] }
 
 function module:OnEnable()
@@ -58,14 +73,21 @@ function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_SELF_DAMAGE", "Event")
 	self:RegisterEvent("CHAT_MSG_SPELL_AURA_GONE_SELF", "Event")
 	self:RegisterEvent("UNIT_HEALTH")
+	-- Pyroblast hit/resist lines ("Golemagg the Incinerator's Pyroblast hits X ..."), split by target on 1.12.
+	-- Its DoT ticks ("... suffer ... from Golemagg the Incinerator's Pyroblast") come as periodic events and don't match.
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_SELF_DAMAGE", "PyroblastEvent")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_PARTY_DAMAGE", "PyroblastEvent")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE", "PyroblastEvent")
 
 	self:ThrottleSync(10, syncName.earthquake)
 	self:ThrottleSync(10, syncName.enrage)
+	self:ThrottleSync(timer.pyroblastGap, syncName.pyroblast)
 end
 
 function module:OnSetup()
 	self.started = nil
 	earthquakeon = nil
+	pyroblastSeen = nil
 end
 
 function module:OnEngage()
@@ -73,6 +95,7 @@ function module:OnEngage()
 		BigWigs:KTM_SetTarget("Golemagg")
 	end
 	eat = 0
+	self:PyroblastBar(0)
 end
 
 function module:OnDisengage()
@@ -111,11 +134,34 @@ function module:Event(msg)
 	end
 end
 
+function module:PyroblastEvent(msg)
+	if not string.find(msg, L["pyroblast_trigger"]) then return end
+	local now = GetTime()
+	if pyroblastSeen and now - pyroblastSeen < timer.pyroblastGap then return end
+	pyroblastSeen = now
+	self:PyroblastBar(0)
+	-- The sync is only for raid members too far away to see the line. The clock differs on every computer, so its
+	-- remainder spreads the senders; the sync carries the delay, so the receiver's bar still starts at the hit.
+	local delay = now / timer.pyroblastSync
+	delay = (delay - math.floor(delay)) * timer.pyroblastSync
+	self:DelayedSync(delay, syncName.pyroblast .. " " .. string.format("%.1f", delay))
+end
+
+function module:PyroblastBar(late)
+	if self.db.profile.pyroblast then
+		self:IntervalBar(L["pyroblast_bar"], timer.pyroblastMin - late, timer.pyroblastMax - late, icon.pyroblast)
+	end
+end
+
 function module:BigWigs_RecvSync(sync, rest, nick)
 	if sync == syncName.earthquake and self.db.profile.earthquake then
 		self:Earthquake()
 	elseif sync == syncName.enrage and self.db.profile.enraged then
 		self:Enraged()
+	elseif sync == syncName.pyroblast then
+		if not pyroblastSeen or GetTime() - pyroblastSeen >= timer.pyroblastGap then
+			self:PyroblastBar(tonumber(rest) or 0)
+		end
 	end
 end
 
