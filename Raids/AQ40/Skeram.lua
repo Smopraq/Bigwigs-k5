@@ -24,6 +24,7 @@ L:RegisterTranslations("enUS", function() return {
 	split_message = "Split!",
 	kill_trigger = "You only delay",
 	blink_trigger = "The Prophet Skeram casts Teleport",
+	blink_split_trigger = "The Prophet Skeram casts Summon Images.",
 	blink_message = "Skeram teleported! Threat reset",
 	ae_trigger = "The Prophet Skeram begins to cast Arcane Explosion",
 	ae_message = "Arcane Explosion incoming!",
@@ -113,7 +114,10 @@ function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_AURA_GONE_OTHER", "Event")
 	-- Arcane Explosion 26192 (1 s cast): "The Prophet Skeram begins to cast Arcane Explosion." (1.12 CREATURE_VS_CREATURE_DAMAGE,
 	-- 1.14 SPELL_CAST_START via CombatTranslator). Teleport 4801/8195/20449: "The Prophet Skeram casts Teleport." on 1.14
-	-- (SPELL_CAST_SUCCESS). The 1.12 log has no line for it (teleport effects send no spell log), so 1.12 gets it by sync.
+	-- (SPELL_CAST_SUCCESS; spell_template: visual 263, so SMSG_SPELL_GO is sent even for the triggered cast). The 1.12 log has
+	-- no line for it: vmangos writes no spell log for teleport effects. 1.12 sees the split blink through Summon Images 747
+	-- ("casts Summon Images.", summon effects are logged; the images and Skeram teleport right after) and every other blink
+	-- by sync from 1.14 raid members.
 	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_BUFF", "Abilities")
 	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE", "Abilities")
 
@@ -199,7 +203,7 @@ function module:Event(msg)
 end
 
 function module:Abilities(msg)
-	if string.find(msg, L["blink_trigger"]) then
+	if string.find(msg, L["blink_trigger"]) or msg == L["blink_split_trigger"] then
 		self:Sync(syncName.blink)
 	elseif string.find(msg, L["ae_trigger"]) then
 		self:Sync(syncName.ae)
