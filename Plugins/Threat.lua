@@ -45,11 +45,15 @@ local dmg = {}     -- [mob name][player name] = estimated damage threat
 local heal = {}    -- [player name] = estimated healing threat
 local klh = {}     -- [player name] = {v = last KLHTM number, t = time, rate = rise per second}
 local hurt = {}    -- [mob name] = true once that mob was seen below full health (to spot a reset)
-local klhMob = {}  -- [player name] = mob name that player's KLHTM is on
 local mem = {}     -- [mob name][player name] = {v = last known threat, s = source}; kept while you switch targets
 local other = {}   -- [mob name] = unit token of a raid member's target on that mob (for engine queries)
 local lastScan = 0
+-- KLHTM master target: set raid-wide by an officer ("target <mob>" / "cleartarget"), not per player.
+-- While it is set, every KLH Threat Meter counts threat on that mob only (KTM_MasterTarget.lua targetismaster),
+-- so the "t" numbers belong to it; without it they are each player's total.
+local klhMaster
 local lastHolder
+local lastMob -- the target the holder belongs to (GUID on 1.14, name on 1.12)
 local lastLog = 0
 local LOGMAX = 1500
 local KLH_AGE = 8 -- seconds a KLHTM number stays valid
@@ -261,10 +265,9 @@ function T:OnAddon(prefix, msg, channel, sender)
 	local _, _, n = string.find(msg, "^t (%-?%d+)")
 	if n then
 		n = tonumber(n)
-		local km = klhMob[sender]
-		if km then
-			local mm = mem[km]
-			if not mm then mm = {} mem[km] = mm end
+		if klhMaster then
+			local mm = mem[klhMaster]
+			if not mm then mm = {} mem[klhMaster] = mm end
 			mm[sender] = {v = n, s = "klh"}
 		end
 		local e = klh[sender]
@@ -279,11 +282,9 @@ function T:OnAddon(prefix, msg, channel, sender)
 	end
 	local _, _, mob = string.find(msg, "^target (.+)$")
 	if mob then
-		if klhMob[sender] ~= mob then klh[sender] = nil end
-		klhMob[sender] = mob
+		klhMaster = mob
 	elseif msg == "cleartarget" then
-		klhMob[sender] = nil
-		klh[sender] = nil
+		klhMaster = nil
 	elseif msg == "clear" then
 		Wipe(klh)
 		Wipe(mem)
@@ -309,6 +310,7 @@ function T:OnDeath(msg)
 	if mob then
 		mem[mob] = nil
 		dmg[mob] = nil
+		if mob == klhMaster then klhMaster = nil end -- KTM drops a dead master target too (KTM_MasterTarget.lua bossdeath)
 	end
 end
 
@@ -347,7 +349,7 @@ end
 local function Klh(name, mob, now)
 	local e = klh[name]
 	if not e or now - e.t > KLH_AGE then return nil end
-	if klhMob[name] and mob and klhMob[name] ~= mob then return nil end
+	if klhMaster and mob and klhMaster ~= mob then return nil end
 	local dt = now - e.t
 	if dt > TREND_MAX then dt = TREND_MAX end
 	return e.v + e.rate * dt
@@ -639,15 +641,18 @@ function T:Refresh()
 	anchor:Show()
 	local ref = Paint(list, holder, SourceLabel(src), me)
 	local now = GetTime()
-	-- mob changed target
-	if holder and holder ~= lastHolder then
+	-- mob changed target. Switching your own target to another mob is no change: only take its holder.
+	-- A mob with no target for a moment (casting) keeps the last holder, so a switch through it still shows.
+	local mobKey = (UnitGUID and UnitGUID("target")) or UnitName("target")
+	if mobKey ~= lastMob then
+		lastMob = mobKey
+		lastHolder = holder
+	elseif holder and holder ~= lastHolder then
 		if lastHolder and self.db.profile.switchMsg then
 			self:Message(UnitName("target") .. " now on " .. (holder == me and "YOU" or holder), holder == me and "Urgent" or "Attention")
 		end
 		lastHolder = holder
 		warned = false
-	elseif not holder then
-		lastHolder = nil
 	end
 	-- pre-pull warning: measured against the pull line of the holder's threat
 	local mine = list[me] or 0
