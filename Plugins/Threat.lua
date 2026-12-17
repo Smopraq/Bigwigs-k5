@@ -44,6 +44,7 @@ local roster = {}  -- [name] = unit
 local dmg = {}     -- [mob name][player name] = estimated damage threat
 local heal = {}    -- [player name] = estimated healing threat
 local klh = {}     -- [player name] = {v = last KLHTM number, t = time, rate = rise per second}
+local hurt = {}    -- [mob name] = true once that mob was seen below full health (to spot a reset)
 local klhMob = {}  -- [player name] = mob name that player's KLHTM is on
 local mem = {}     -- [mob name][player name] = {v = last known threat, s = source}; kept while you switch targets
 local other = {}   -- [mob name] = unit token of a raid member's target on that mob (for engine queries)
@@ -241,8 +242,9 @@ local hasNative = type(UnitDetailedThreatSituation) == "function"
 local function Engine(unit, mobUnit)
 	if not hasNative then return nil end
 	local ok, tanking, status, scaled, raw, value = pcall(UnitDetailedThreatSituation, unit, mobUnit or "target")
-	local v = ok and (value or raw)
-	if v and v > 0 then return v end
+	-- threatValue is 100 x the number meters show (ThreatClassic2 divides it by 100 too); KLHTM numbers are
+	-- unscaled, so both must be in the same unit. rawPercent is a percentage and never a threat value.
+	if ok and value and value > 0 then return math.floor(value / 100) end
 	return nil
 end
 
@@ -291,6 +293,7 @@ end
 -- Threat reset (Kel'Thuzad Chains, phase 2): forget everything we hold for this fight.
 function T:Reset()
 	Wipe(dmg)
+	Wipe(hurt)
 	Wipe(heal)
 	Wipe(klh)
 	Wipe(mem)
@@ -355,6 +358,16 @@ end
 local function Collect(list, src)
 	local mob = UnitName("target")
 	local holder = UnitExists("targettarget") and UnitName("targettarget") or nil
+	-- The estimate adds up combat text for the whole fight. A mob that heals back to full health has reset its
+	-- threat table (evade / dummy reset), so the estimate for it starts again from zero.
+	if mob and UnitHealthMax("target") and UnitHealthMax("target") > 0 then
+		if UnitHealth("target") < UnitHealthMax("target") then
+			hurt[mob] = true
+		elseif hurt[mob] then
+			hurt[mob] = nil
+			dmg[mob] = nil
+		end
+	end
 	local m = mob and dmg[mob]
 	local now = GetTime()
 	local name, unit
@@ -478,6 +491,9 @@ function T:SetupFrames()
 		r.pct = S.Text(r, GameFontHighlightSmall)
 		r.pct:SetPoint("RIGHT", r, "RIGHT", -4, 0)
 		r.pct:SetJustifyH("RIGHT")
+		r.val = S.Text(r, GameFontHighlightSmall)
+		r.val:SetPoint("RIGHT", r, "RIGHT", -40, 0)
+		r.val:SetJustifyH("RIGHT")
 		r:Hide()
 		rows[i] = r
 	end
@@ -525,6 +541,12 @@ local DEMO = {
 	{"Healbot", 190, 1, 1, 1},
 }
 
+local function NumText(v)
+	if v >= 10000 then return math.floor(v / 1000 + 0.5) .. "k" end
+	if v >= 1000 then return (math.floor(v / 100 + 0.5) / 10) .. "k" end
+	return tostring(math.floor(v + 0.5))
+end
+
 local function Paint(list, holder, label, me)
 	local S = BigWigsK5Config
 	local sorted = {}
@@ -563,6 +585,7 @@ local function Paint(list, holder, label, me)
 			local p = math.floor(e.v / ref * 100 + 0.5)
 			if p > 999 then p = 999 end
 			r.pct:SetText(p .. "%")
+			r.val:SetText(NumText(e.v))
 			r:Show()
 		else
 			r:Hide()
@@ -697,6 +720,7 @@ function T:PLAYER_REGEN_DISABLED()
 	active = true
 	Wipe(mem)
 	Wipe(dmg)
+	Wipe(hurt)
 	Wipe(heal)
 	lastHolder = nil
 	warned = false
