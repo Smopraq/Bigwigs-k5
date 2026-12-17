@@ -416,10 +416,17 @@ local function Collect(list, src)
 	for name, unit in pairs(roster) do
 		local v
 		local s = "klh"
-		if name == UnitName("player") then v = KlhSelf(mob) end
+		if name == UnitName("player") then
+			-- your own live number: your KTM on 1.12, the engine on 1.14 (a KLHTM message runs seconds behind)
+			v = KlhSelf(mob)
+			if not v then
+				v = Engine(unit)
+				if v then s = "engine" end
+			end
+		end
 		if not v then v = Klh(name, mob, now) end
-		-- on 1.14 your own number and players who send nothing come from the engine
-		if not v and name ~= UnitName("player") or (not v and not Compat.isVanilla) then
+		-- players who send nothing come from the engine
+		if not v then
 			v = Engine(unit)
 			s = "engine"
 		end
