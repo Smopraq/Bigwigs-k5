@@ -1,8 +1,9 @@
 # Changelog
 
 ## Unreleased
-- MC Majordomo: new "Teleport" option. Warns when he teleports a player (with the name when the combat log gives it) and shows a "Next Teleport" interval bar, timed from 21 Kronos V pulls: first 16-21 s after the pull, the second of each pair 5-10 s later, the next pair 15-25 s after that. The 1.12 combat log has no line for his Teleport, so on 1.12 the warning and the re-sync come from raid members who run K5 on 1.14. Fixed: the stop-casting / melee-out sounds for Magic Reflection and Damage Shield never played (the code read a "sound" option, the option is "sounds"). Shield timers unchanged. Untested in game.
-- MC Golemagg: new "Pyroblast bar", an interval bar of 5-7 s from the pull and from every real Pyroblast hit or resist, timed from 29 Kronos V pulls. Untested in game.
+- MC Majordomo: new "Teleport" option. Warns when he teleports a player (with the name when the combat log gives it) and shows a "Next Teleport" interval bar, timed from 21 Kronos V pulls: first 16-21 s after the pull, the second of each pair 5-10 s later, the next pair 15-25 s after that. The 1.12 combat log has no line for his Teleport, so on 1.12 the warning and the re-sync come from raid members who run K5 on 1.14. Fixed: the stop-casting / melee-out sounds for Magic Reflection and Damage Shield never played (the code read a "sound" option, the option is "sounds"). Shield timers unchanged.
+- MC Golemagg: new "Pyroblast bar", an interval bar of 5-7 s from the pull and from every real Pyroblast hit or resist, timed from 29 Kronos V pulls.
+
 ## 3.0.4
 - BWL Suppression Room: the rogue whisper for an armed Suppression Device is now off by default. Turn it on with the "Whisper Rogues" option. Untested in game.
 - 1.12.1: fixed the AceConsole console error in Dire Maul (spaces are stripped from zone keys in the boss options). Untested in game.
