@@ -2,7 +2,7 @@ local module, L = BigWigs:ModuleDeclaration("Majordomo Executus", "Molten Core")
 
 module.revision = 20052
 module.enabletrigger = module.translatedName
-module.toggleoptions = {"bigicon", "sounds", "magic", "dmg", "adds", "bosskill"}
+module.toggleoptions = {"bigicon", "sounds", "magic", "dmg", "teleport", "adds", "bosskill"}
 
 module.defaultDB = {
 	adds = false,
@@ -55,18 +55,34 @@ L:RegisterTranslations("enUS", function() return {
 	magic_bar = "Magic Reflection",
 	dmg_bar = "Damage Shield",
 	shield_bar = "New shields",
+
+	teleport_cmd = "teleport",
+	teleport_name = "Teleport",
+	teleport_desc = "Warn when Majordomo teleports a player (his threat resets) and show a bar for the next Teleport",
+	teleport_trigger = "Majordomo Executus casts Teleport",
+	teleport_target_trigger = "Majordomo Executus casts Teleport on (.+)%.",
+	you = "you",
+	teleport_warn = "Teleport! Threat reset",
+	teleport_warn_target = "Teleport: %s! Threat reset",
+	teleport_bar = "Next Teleport",
 } end)
 
 local timer = {
 	shieldDuration = 10,
 	shieldInterval = 30,
 	firstShield = 10,
+	-- vmangos boss_majordomo_executus.cpp: first 10-30 s, then 20-30 s after each Teleport
+	firstTeleportMin = 10,
+	firstTeleportMax = 30,
+	teleportMin = 20,
+	teleportMax = 30,
 }
 
 local icon = {
 	shield = "Spell_Shadow_DetectLesserInvisibility",
 	magic = "Spell_Frost_FrostShock",
 	dmg = "Spell_Shadow_AntiShadow",
+	teleport = "Spell_Arcane_Blink",
 }
 
 local syncName = {
@@ -74,6 +90,7 @@ local syncName = {
 	magic = "DomoAuraMagic"..module.revision,
 	healerDead = "DomoHealerDead",
 	eliteDead = "DomoEliteDead",
+	teleport = "DomoTeleport"..module.revision,
 }
 
 local _, playerClass = UnitClass("player")
@@ -84,9 +101,17 @@ module:RegisterYellEngage(L["engage_trigger"])
 function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_CREATURE_BUFFS", "Event")
 	self:RegisterEvent("CHAT_MSG_MONSTER_YELL", "Event")
-	
+	-- "Majordomo Executus casts Teleport on X." (1.12 splits it by target: you, party, others)
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_SELF_DAMAGE", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_PARTY_DAMAGE", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_SELF_BUFF", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_PARTY_BUFF", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_BUFF", "Event")
+
 	self:ThrottleSync(2, syncName.dmg)
 	self:ThrottleSync(2, syncName.magic)
+	self:ThrottleSync(5, syncName.teleport)
 end
 
 function module:OnSetup()
@@ -102,6 +127,9 @@ function module:OnEngage()
 		self:Bar(L["shield_bar"], timer.firstShield, icon.shield)
 		self:DelayedMessage(timer.firstShield - 5, L["shield_warn_soon"], "Urgent", nil, nil, true)
 	end
+	if self.db.profile.teleport then
+		self:IntervalBar(L["teleport_bar"], timer.firstTeleportMin, timer.firstTeleportMax, icon.teleport)
+	end
 end
 
 function module:OnDisengage()
@@ -115,6 +143,14 @@ function module:Event(msg)
 		self:Sync(syncName.magic)
 	elseif string.find(msg, L["dmg_trigger"]) then
 		self:Sync(syncName.dmg)
+	elseif string.find(msg, L["teleport_trigger"]) then
+		local _, _, target = string.find(msg, L["teleport_target_trigger"])
+		if target == L["you"] then target = UnitName("player") end
+		if target then
+			self:Sync(syncName.teleport .. " " .. target)
+		else
+			self:Sync(syncName.teleport)
+		end
 	end
 	if string.find(msg, L["healdead"]) or string.find(msg, L["healdead2"]) then
 		self:Sync(syncName.healerDead .. " " .. tostring(self.hdead + 1))
@@ -144,7 +180,19 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 		self:MagicShield()
 	elseif sync == syncName.dmg then
 		self:DamageShield()
+	elseif sync == syncName.teleport then
+		self:Teleport(rest)
 	end
+end
+
+function module:Teleport(target)
+	if not self.db.profile.teleport then return end
+	if target and target ~= "" then
+		self:Message(string.format(L["teleport_warn_target"], target), "Important")
+	else
+		self:Message(L["teleport_warn"], "Important")
+	end
+	self:IntervalBar(L["teleport_bar"], timer.teleportMin, timer.teleportMax, icon.teleport)
 end
 
 function module:MagicShield()
@@ -155,7 +203,7 @@ function module:MagicShield()
 			if self.db.profile.bigicon then
 				self:WarningSign(icon.magic, timer.shieldDuration)
 			end
-			if self.db.profile.sound then
+			if self.db.profile.sounds then
 				self:Sound("stopcasting")
 				self:DelayedSound(timer.shieldDuration - 1, "gogogo")
 			end
@@ -176,7 +224,7 @@ function module:DamageShield()
 			if self.db.profile.bigicon then
 				self:WarningSign(icon.dmg, timer.shieldDuration)
 			end
-			if self.db.profile.sound then
+			if self.db.profile.sounds then
 				self:Sound("meleeout")
 				self:DelayedSound(timer.shieldDuration - 1, "gogogo")
 			end

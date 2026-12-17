@@ -3,7 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Golemagg the Incinerator", "Molten 
 
 module.revision = 20060
 module.enabletrigger = module.translatedName
-module.toggleoptions = {"bigicon", "sounds", "magma", "earthquake", "enraged", "bosskill"}
+module.toggleoptions = {"bigicon", "sounds", "magma", "earthquake", "enraged", "pyroblast", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Golemagg",
@@ -35,19 +35,29 @@ L:RegisterTranslations("enUS", function() return {
 	earthquakesoonwarn = "Melee OUT!",
 	golemaggenrage = "Golemagg the Incinerator gains Enrage",
 	enragewarn = "Boss is enraged!",
+
+	pyroblast_cmd = "pyroblast",
+	pyroblast_name = "Pyroblast bar",
+	pyroblast_desc = "Shows a bar for Golemagg's next Pyroblast on a random player (every 7 s)",
+	pyroblast_trigger = "^Golemagg the Incinerator's Pyroblast",
+	pyroblast_bar = "Next Pyroblast",
 } end)
 
 local timer = {
 	magma = 600,
+	-- vmangos and cmangos boss_golemagg.cpp: first Pyroblast 7 s after pull, then every 7 s
+	pyroblast = 7,
 }
 
 local icon = {
 	magma = "spell_fire_immolation",
+	pyroblast = "Spell_Fire_Fireball02",
 }
 
 local syncName = {
 	earthquake = "GolemaggEarthquake",
 	enrage = "GolemaggEnrage",
+	pyroblast = "GolemaggPyroblast",
 }
 
 local earthquakeon = nil
@@ -58,9 +68,15 @@ function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_SELF_DAMAGE", "Event")
 	self:RegisterEvent("CHAT_MSG_SPELL_AURA_GONE_SELF", "Event")
 	self:RegisterEvent("UNIT_HEALTH")
+	-- Pyroblast hit/resist lines ("Golemagg the Incinerator's Pyroblast hits X ..."), split by target on 1.12.
+	-- Its DoT ticks ("... suffer ... from Golemagg the Incinerator's Pyroblast") come as periodic events and don't match.
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_SELF_DAMAGE", "PyroblastEvent")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_PARTY_DAMAGE", "PyroblastEvent")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE", "PyroblastEvent")
 
 	self:ThrottleSync(10, syncName.earthquake)
 	self:ThrottleSync(10, syncName.enrage)
+	self:ThrottleSync(3, syncName.pyroblast)
 end
 
 function module:OnSetup()
@@ -73,6 +89,9 @@ function module:OnEngage()
 		klhtm.net.sendmessage("target " .. "Golemagg")
 	end
 	eat = 0
+	if self.db.profile.pyroblast then
+		self:Bar(L["pyroblast_bar"], timer.pyroblast, icon.pyroblast)
+	end
 end
 
 function module:OnDisengage()
@@ -111,11 +130,19 @@ function module:Event(msg)
 	end
 end
 
+function module:PyroblastEvent(msg)
+	if string.find(msg, L["pyroblast_trigger"]) then
+		self:Sync(syncName.pyroblast)
+	end
+end
+
 function module:BigWigs_RecvSync(sync, rest, nick)
 	if sync == syncName.earthquake and self.db.profile.earthquake then
 		self:Earthquake()
 	elseif sync == syncName.enrage and self.db.profile.enraged then
 		self:Enraged()
+	elseif sync == syncName.pyroblast and self.db.profile.pyroblast then
+		self:Bar(L["pyroblast_bar"], timer.pyroblast, icon.pyroblast)
 	end
 end
 
