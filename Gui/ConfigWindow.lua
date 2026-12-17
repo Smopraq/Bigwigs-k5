@@ -2229,8 +2229,35 @@ do
 	end
 end
 
+-- Another BigWigs (for example BigWigs Elysium on 1.12) registers /bw too under a random SlashCmdList name.
+-- The client picks the first SlashCmdList entry whose SLASH_<name><n> matches, in table order, so which addon
+-- answered /bw depended on the client. After every addon has loaded, take /bw and /bigwigs away from all other
+-- entries so /bw always opens this window on 1.12.1 and 1.14.2.
+local function ClaimSlash()
+	local mine = {}
+	local i = 1
+	while getglobal("SLASH_BIGWIGSKFIVE" .. i) do
+		mine[string.lower(getglobal("SLASH_BIGWIGSKFIVE" .. i))] = true
+		i = i + 1
+	end
+	if not SlashCmdList or not SlashCmdList["BIGWIGSKFIVE"] then return end
+	for name in pairs(SlashCmdList) do
+		if name ~= "BIGWIGSKFIVE" then
+			local n = 1
+			while getglobal("SLASH_" .. name .. n) do
+				local word = getglobal("SLASH_" .. name .. n)
+				if type(word) == "string" and mine[string.lower(word)] then
+					setglobal("SLASH_" .. name .. n, "/k5disabled" .. name .. n)
+				end
+				n = n + 1
+			end
+		end
+	end
+end
+
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:SetScript("OnEvent", function()
 	C:FixMinimapButton()
+	ClaimSlash()
 end)
