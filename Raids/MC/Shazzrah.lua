@@ -54,6 +54,14 @@ L:RegisterTranslations("enUS", function() return {
 	deaden_over_trigger = "Deaden Magic fades from Shazzrah",
 	deaden_warn = "Deaden Magic is up! Dispel it!",	
 	deaden_bar = "Deaden Magic",
+	-- 1.12 prints no line when a hostile mob gains a buff (recorded Kronos V kill, 11 dispels: 0 "Deaden Magic" lines).
+	-- Deaden Magic halves the magic damage he takes, so on 1.12 it shows in the spell hits on him, see SpellOnBoss.
+	deaden_hit = "^(.+ [hc]r?its) Shazzrah for (%d+) %a+ damage%.(.*)$",
+	deaden_resisted = "(%d+) resisted",
+	deaden_absorbed = "(%d+) absorbed",
+	deaden_wand = " Shoot ", -- wand damage varies too much to compare
+	deaden_purge = " Purge on Shazzrah%.",
+	deaden_dispel = " Dispel Magic on Shazzrah%.",
 	
 	curse_trigger = "afflicted by Shazzrah",
 	curse_trigger2 = "Shazzrah(.+) Curse was resisted",
@@ -105,6 +113,15 @@ local explosionTank -- his melee target when the Arcane Explosion being collecte
 local explosion, lastExplosion = {}, {} -- player names hit by this and by the previous Arcane Explosion
 local collecting
 
+-- Deaden Magic on 1.12. No false alarm in 17 recorded Kronos V kills with these values.
+local deadenHalved, deadenNormal = 0.6, 0.8 -- part of a spell's normal damage: up to 0.6 is halved, from 0.8 is normal
+local deadenWitnesses = 2 -- different player spells that must agree
+local deadenGrace = 1 -- hits already on their way when it was dispelled
+local deadenUnsure = 3 -- damage first seen this shortly before the detection may have been halved already
+local deadenUp, deadenChanged
+local normalHit, normalSince = {}, {} -- [player's spell hits/crits] = highest damage, and when it was first seen
+local witness, witnesses = {}, 0
+
 function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_PARTY_DAMAGE", "Event")
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_FRIENDLYPLAYER_DAMAGE", "Event")
@@ -126,6 +143,15 @@ function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_COMBAT_CREATURE_VS_CREATURE_HITS", "Melee")
 	self:RegisterEvent("CHAT_MSG_COMBAT_CREATURE_VS_CREATURE_MISSES", "Melee")
 
+	if BigWigsK5Compat.isVanilla then
+		self:RegisterEvent("CHAT_MSG_SPELL_SELF_DAMAGE", "SpellOnBoss")
+		self:RegisterEvent("CHAT_MSG_SPELL_SELF_BUFF", "SpellOnBoss")
+		self:RegisterEvent("CHAT_MSG_SPELL_PARTY_DAMAGE", "SpellOnBoss")
+		self:RegisterEvent("CHAT_MSG_SPELL_PARTY_BUFF", "SpellOnBoss")
+		self:RegisterEvent("CHAT_MSG_SPELL_FRIENDLYPLAYER_DAMAGE", "SpellOnBoss")
+		self:RegisterEvent("CHAT_MSG_SPELL_FRIENDLYPLAYER_BUFF", "SpellOnBoss")
+	end
+
 	self:ThrottleSync(10, syncName.blink)
 	self:ThrottleSync(10, syncName.curse)
 	self:ThrottleSync(5, syncName.deaden)
@@ -136,6 +162,14 @@ end
 
 function module:OnSetup()
 	self:ResetExplosions()
+	self:ResetDeaden()
+end
+
+function module:ResetDeaden()
+	deadenUp = nil
+	deadenChanged = 0
+	normalHit, normalSince = {}, {}
+	witness, witnesses = {}, 0
 end
 
 function module:ResetExplosions()
@@ -166,6 +200,7 @@ end
 
 function module:OnDisengage()
 	self:ResetExplosions() -- Disengage just cancelled a pending BlinkCheck
+	self:ResetDeaden()
 end
 
 -- First capture of the first pattern that matches, "You"/"you" as one name
@@ -211,6 +246,64 @@ function module:BlinkCheck()
 	end
 end
 
+function module:SetDeaden(up)
+	deadenUp = up
+	deadenChanged = GetTime()
+	witness, witnesses = {}, 0
+	if up then
+		for key, since in pairs(normalSince) do
+			if since > deadenChanged - deadenUnsure then
+				normalHit[key] = nil
+				normalSince[key] = nil
+			end
+		end
+	end
+end
+
+-- 1.12 only: Deaden Magic went up when two players' spells hit for half, and is gone at a Purge or Dispel Magic
+-- or when two spells hit for full again.
+function module:SpellOnBoss(msg)
+	if string.find(msg, L["deaden_purge"]) or string.find(msg, L["deaden_dispel"]) then
+		self:SetDeaden(false)
+		self:Sync(syncName.deadenOver)
+		return
+	end
+	local _, _, key, amount, rest = string.find(msg, L["deaden_hit"])
+	if not key or string.find(key, L["deaden_wand"], 1, true) then return end
+	local _, _, resisted = string.find(rest, L["deaden_resisted"])
+	local _, _, absorbed = string.find(rest, L["deaden_absorbed"])
+	amount = tonumber(amount) + tonumber(resisted or 0) + tonumber(absorbed or 0)
+
+	local normal = normalHit[key]
+	if not normal then
+		if not deadenUp then
+			normalHit[key] = amount
+			normalSince[key] = GetTime()
+		end
+		return
+	end
+	if amount > normal then normalHit[key] = amount end
+
+	local changed, same
+	if deadenUp then
+		changed = amount >= normal * deadenNormal
+		same = not changed
+	else
+		changed = amount <= normal * deadenHalved and GetTime() > deadenChanged + deadenGrace
+		same = amount >= normal * deadenNormal
+	end
+	if same then
+		witness, witnesses = {}, 0
+	elseif changed and not witness[key] then
+		witness[key] = true
+		witnesses = witnesses + 1
+		if witnesses >= deadenWitnesses then
+			self:SetDeaden(not deadenUp)
+			self:Sync(deadenUp and syncName.deaden or syncName.deadenOver)
+		end
+	end
+end
+
 function module:Event(msg)
 	if string.find(msg, L["explosion_trigger"], 1, true) then
 		self:Explosion(msg)
@@ -229,8 +322,10 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 	if sync == syncName.blink then
 		self:Blink()
 	elseif sync == syncName.deaden  then
+		self:SetDeaden(true)
 		self:DeadenMagic()
 	elseif sync == syncName.deadenOver then
+		self:SetDeaden(false)
 		self:DeadenMagicOver()
 	elseif sync == syncName.curse then
 		self:Curse()
