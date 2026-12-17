@@ -46,8 +46,8 @@ L:RegisterTranslations("enUS", function() return {
 	melee_miss = "^Shazzrah misses (.+)%.",
 	melee_avoid = "^Shazzrah attacks%. (.-) ",
 	you = "you",
-	blink_warn = "Blink - 25 seconds until next one!",
-	blink_soon_warn = "3 seconds to Blink!",	
+	blink_warn = "Blink - next one in 44 to 50 seconds!",
+	blink_soon_warn = "Blink possible in 3 seconds!",	
 	blink_bar = "Possible Blink",
 	
 	deaden_trigger = "Shazzrah gains Deaden Magic",
@@ -71,8 +71,11 @@ local timer = {
 	firstCS = 15,
 	curse =  20,
 	firstCurse = 27,
-	blink = 25,
-	firstBlink = 25,
+	-- Kronos V combat logs, 18 kills with 14 Blinks: the first 39.7-48.7 s after the pull, then one every 44.0-50.0 s.
+	blinkMin = 44,
+	blinkMax = 50,
+	firstBlinkMin = 39,
+	firstBlinkMax = 49,
 	deaden = 8,
 	firstDeaden = 8,
 	explosionCheck = 0.2, -- all lines of one Arcane Explosion arrive within 0.02 s
@@ -151,7 +154,7 @@ function module:OnEngage()
 		end
 	end
 	if self.db.profile.blink then
-		self:Bar(L["blink_bar"], timer.firstBlink, icon.blink, true, "black")
+		self:IntervalBar(L["blink_bar"], timer.firstBlinkMin, timer.firstBlinkMax, icon.blink, true, "black")
 	end
 	if self.db.profile.curse then
 		self:Bar(L["curse_bar"], timer.firstCurse, icon.curse, true, "blue")
@@ -257,8 +260,8 @@ end
 function module:Blink()
 	if self.db.profile.blink then
 		self:Message(L["blink_warn"], "Important")
-		self:Bar(L["blink_bar"], timer.blink, icon.blink, true, "black")
-		self:DelayedMessage(timer.blink - 5, L["blink_soon_warn"], "Attention", "Alarm", nil, nil, true)
+		self:IntervalBar(L["blink_bar"], timer.blinkMin, timer.blinkMax, icon.blink, true, "black")
+		self:DelayedMessage(timer.blinkMin - 3, L["blink_soon_warn"], "Attention", "Alarm", nil, nil, true)
 	end
 end
 
