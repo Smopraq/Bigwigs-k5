@@ -49,6 +49,8 @@ local timer = {
 	-- The bar restarts on the hit (up to 1.2 s flight), which puts 9 of 10 next hits 5-7 s later.
 	pyroblastMin = 5,
 	pyroblastMax = 7,
+	pyroblastSync = 1.5, -- players send the sync spread over this time; the first one stops the rest (Comm throttle)
+	pyroblastGap = 3,
 }
 
 local icon = {
@@ -63,6 +65,7 @@ local syncName = {
 }
 
 local earthquakeon = nil
+local pyroblastSeen = nil -- GetTime() of the last Pyroblast in this player's own combat log
 module.wipemobs = { L["corerager_name"] }
 
 function module:OnEnable()
@@ -78,12 +81,13 @@ function module:OnEnable()
 
 	self:ThrottleSync(10, syncName.earthquake)
 	self:ThrottleSync(10, syncName.enrage)
-	self:ThrottleSync(3, syncName.pyroblast)
+	self:ThrottleSync(timer.pyroblastGap, syncName.pyroblast)
 end
 
 function module:OnSetup()
 	self.started = nil
 	earthquakeon = nil
+	pyroblastSeen = nil
 end
 
 function module:OnEngage()
@@ -91,9 +95,7 @@ function module:OnEngage()
 		klhtm.net.sendmessage("target " .. "Golemagg")
 	end
 	eat = 0
-	if self.db.profile.pyroblast then
-		self:IntervalBar(L["pyroblast_bar"], timer.pyroblastMin, timer.pyroblastMax, icon.pyroblast)
-	end
+	self:PyroblastBar(0)
 end
 
 function module:OnDisengage()
@@ -133,8 +135,21 @@ function module:Event(msg)
 end
 
 function module:PyroblastEvent(msg)
-	if string.find(msg, L["pyroblast_trigger"]) then
-		self:Sync(syncName.pyroblast)
+	if not string.find(msg, L["pyroblast_trigger"]) then return end
+	local now = GetTime()
+	if pyroblastSeen and now - pyroblastSeen < timer.pyroblastGap then return end
+	pyroblastSeen = now
+	self:PyroblastBar(0)
+	-- The sync is only for raid members too far away to see the line. The clock differs on every computer, so its
+	-- remainder spreads the senders; the sync carries the delay, so the receiver's bar still starts at the hit.
+	local delay = now / timer.pyroblastSync
+	delay = (delay - math.floor(delay)) * timer.pyroblastSync
+	self:DelayedSync(delay, syncName.pyroblast .. " " .. string.format("%.1f", delay))
+end
+
+function module:PyroblastBar(late)
+	if self.db.profile.pyroblast then
+		self:IntervalBar(L["pyroblast_bar"], timer.pyroblastMin - late, timer.pyroblastMax - late, icon.pyroblast)
 	end
 end
 
@@ -143,8 +158,10 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 		self:Earthquake()
 	elseif sync == syncName.enrage and self.db.profile.enraged then
 		self:Enraged()
-	elseif sync == syncName.pyroblast and self.db.profile.pyroblast then
-		self:IntervalBar(L["pyroblast_bar"], timer.pyroblastMin, timer.pyroblastMax, icon.pyroblast)
+	elseif sync == syncName.pyroblast then
+		if not pyroblastSeen or GetTime() - pyroblastSeen >= timer.pyroblastGap then
+			self:PyroblastBar(tonumber(rest) or 0)
+		end
 	end
 end
 
