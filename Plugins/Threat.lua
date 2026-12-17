@@ -45,6 +45,9 @@ local dmg = {}     -- [mob name][player name] = estimated damage threat
 local heal = {}    -- [player name] = estimated healing threat
 local klh = {}     -- [player name] = {v = last KLHTM number, t = time, rate = rise per second}
 local klhMob = {}  -- [player name] = mob name that player's KLHTM is on
+local mem = {}     -- [mob name][player name] = {v = last known threat, s = source}; kept while you switch targets
+local other = {}   -- [mob name] = unit token of a raid member's target on that mob (for engine queries)
+local lastScan = 0
 local lastHolder
 local lastLog = 0
 local LOGMAX = 1500
@@ -235,9 +238,9 @@ end
 
 local hasNative = type(UnitDetailedThreatSituation) == "function"
 
-local function Engine(unit)
+local function Engine(unit, mobUnit)
 	if not hasNative then return nil end
-	local ok, tanking, status, scaled, raw, value = pcall(UnitDetailedThreatSituation, unit, "target")
+	local ok, tanking, status, scaled, raw, value = pcall(UnitDetailedThreatSituation, unit, mobUnit or "target")
 	local v = ok and (value or raw)
 	if v and v > 0 then return v end
 	return nil
@@ -256,6 +259,12 @@ function T:OnAddon(prefix, msg, channel, sender)
 	local _, _, n = string.find(msg, "^t (%-?%d+)")
 	if n then
 		n = tonumber(n)
+		local km = klhMob[sender]
+		if km then
+			local mm = mem[km]
+			if not mm then mm = {} mem[km] = mm end
+			mm[sender] = {v = n, s = "klh"}
+		end
 		local e = klh[sender]
 		if not e then e = {v = n, t = now, rate = 0} klh[sender] = e
 		else
@@ -275,6 +284,7 @@ function T:OnAddon(prefix, msg, channel, sender)
 		klh[sender] = nil
 	elseif msg == "clear" then
 		Wipe(klh)
+		Wipe(mem)
 	end
 end
 
@@ -283,7 +293,52 @@ function T:Reset()
 	Wipe(dmg)
 	Wipe(heal)
 	Wipe(klh)
+	Wipe(mem)
 	warned = false
+end
+
+-- A mob died: forget what we remembered about it.
+function T:OnDeath(msg)
+	local text = msg or arg1
+	if type(text) ~= "string" then return end
+	local _, _, mob = string.find(text, "^(.+) dies%.$")
+	if not mob then _, _, mob = string.find(text, "^You have slain (.+)!$") end
+	if mob then
+		mem[mob] = nil
+		dmg[mob] = nil
+	end
+end
+
+-- 1.14: ask the engine about other mobs our group is fighting (raid members' targets), so the numbers
+-- are remembered for when you switch to them.
+local function ScanOthers()
+	if not hasNative then return end
+	local now = GetTime()
+	if now - lastScan < 1 then return end
+	lastScan = now
+	Wipe(other)
+	local cur = UnitName("target")
+	local name, unit
+	local count = 0
+	for name, unit in pairs(roster) do
+		local tu = unit .. "target"
+		if UnitExists(tu) and UnitCanAttack("player", tu) and not UnitIsDead(tu) then
+			local mob = UnitName(tu)
+			if mob and mob ~= cur and not other[mob] and count < 4 then
+				other[mob] = tu
+				count = count + 1
+			end
+		end
+	end
+	local mob, tu
+	for mob, tu in pairs(other) do
+		local m = mem[mob]
+		if not m then m = {} mem[mob] = m end
+		for name, unit in pairs(roster) do
+			local v = Engine(unit, tu)
+			if v then m[name] = {v = v, s = "engine"} end
+		end
+	end
 end
 
 local function Klh(name, mob, now)
@@ -295,7 +350,7 @@ local function Klh(name, mob, now)
 	return e.v + e.rate * dt
 end
 
--- Fills list[name] = threat and src[name] = "klh"/"engine"/"est" for every player.
+-- Fills list[name] = threat and src[name] = "klh"/"engine"/"est"/"kept" for every player.
 -- Returns the aggro holder (target of your target) or nil.
 local function Collect(list, src)
 	local mob = UnitName("target")
@@ -316,6 +371,18 @@ local function Collect(list, src)
 			if v <= 0 then v = nil end
 			s = "est"
 		end
+		if mob then
+			local mm = mem[mob]
+			if v and s ~= "est" then
+				-- live number: remember it for this mob
+				if not mm then mm = {} mem[mob] = mm end
+				mm[name] = {v = v, s = s}
+			elseif mm and mm[name] and (not v or mm[name].v > v) then
+				-- no live number: show what we knew last
+				v = mm[name].v
+				s = "kept"
+			end
+		end
 		if v then list[name] = v src[name] = s end
 	end
 	return holder
@@ -323,14 +390,15 @@ end
 
 local function SourceLabel(src)
 	local k, v
-	local a, b, c = false, false, false
+	local a, b, c, d = false, false, false, false
 	for k, v in pairs(src) do
-		if v == "klh" then a = true elseif v == "engine" then b = true else c = true end
+		if v == "klh" then a = true elseif v == "engine" then b = true elseif v == "kept" then d = true else c = true end
 	end
 	local t = ""
 	if a then t = t .. "KLHTM " end
 	if b then t = t .. "engine " end
-	if c then t = t .. "estimate" end
+	if c then t = t .. "estimate " end
+	if d then t = t .. "last known" end
 	return t
 end
 
@@ -538,6 +606,7 @@ function T:Refresh()
 	end
 	BuildRoster()
 	local list, src = {}, {}
+	ScanOthers()
 	local holder = Collect(list, src)
 	local me = UnitName("player")
 	if not next(list) then
@@ -613,6 +682,7 @@ function T:OnEnable()
 	for i = 1, table.getn(HEAL_EVENTS) do self:RegisterEvent("CHAT_MSG_" .. HEAL_EVENTS[i], "OnHeal") end
 	Compat:RegisterAddonPrefix("KLHTM")
 	self:RegisterEvent("CHAT_MSG_ADDON", "OnAddon")
+	self:RegisterEvent("CHAT_MSG_COMBAT_HOSTILE_DEATH", "OnDeath")
 	self:RegisterEvent("PLAYER_REGEN_DISABLED")
 	self:RegisterEvent("PLAYER_REGEN_ENABLED")
 	active = UnitAffectingCombat and UnitAffectingCombat("player") and true or false
@@ -625,6 +695,7 @@ end
 
 function T:PLAYER_REGEN_DISABLED()
 	active = true
+	Wipe(mem)
 	Wipe(dmg)
 	Wipe(heal)
 	lastHolder = nil
@@ -634,6 +705,7 @@ end
 
 function T:PLAYER_REGEN_ENABLED()
 	active = false
+	Wipe(mem)
 	Wipe(dmg)
 	Wipe(heal)
 	warned = false
