@@ -2,7 +2,11 @@
 -- Rules, talents, gear and boss effects follow KLH Threat Meter 17.35 by Kenco (edited by Sulfuras):
 -- KTM_Data.lua (values), KTM_Combat.lua (attacks, heals, power), KTM_My.lua (talents, gear, buffs, resets),
 -- KTM_Bosses.lua (boss abilities and events). Differences from KTM, on purpose:
---  * threat is kept per mob, because the server keeps a threat list per mob;
+--  * threat is kept per mob, because the server keeps a threat list per mob. Mobs are told apart by the spawn
+--    counter in their GUID, which is the same number on both clients: the key of a mob is "Core Hound#00DDA7".
+--    1.14.2 always has the GUID, 1.12.1 has it with SuperWoW. A 1.12.1 client without SuperWoW only has names: it
+--    counts one total for all mobs with the same name, and a client that has the ids works out the split
+--    (Plugins\ThreatWatch.lua);
 --  * healing and power gains are split over the mobs you fight, as the server does;
 --  * Improved Righteous Fury raises the Righteous Fury bonus by 50% (1.12.1 spell text), not by 0.5;
 --  * Plagueheart also lowers the damage over time spells its set bonus names (KTM has a typo there);
@@ -15,9 +19,10 @@ local C = BigWigsK5ThreatCount
 local Compat = BigWigsK5Compat
 local BS = AceLibrary("Babble-Spell-2.2")
 
-local own = {}    -- [mob name] = threat from attacks on that mob
-local pool = 0    -- healing, power gains and Fade: counts on every mob
-local seen = {}   -- [mob name] = time of the last hit of the group on it
+local own = {}    -- [mob key] = threat on that mob
+local pool = 0    -- healing and power gains while no mob is known yet: goes to the first one
+local seen = {}   -- [mob key] = time of the last hit of the group on it
+local known = {}  -- [mob key with id] = time it was last heard of, living mobs only
 local recent = {} -- attacks of the last second before combat started
 local pend = {}   -- [spell] = {mob, v, t, n}: counted on cast, taken back when it misses
 local combat = false
@@ -33,6 +38,72 @@ local ranks = {}
 local mods = {}
 local modsAt, gearAt = -100, -100
 local twinsAt
+
+------------------------------
+--           Mobs           --
+------------------------------
+
+-- SuperWoW 1.4 and up: UnitExists returns the GUID as its second value, RAW_COMBATLOG is the combat log with GUIDs.
+C.superwow = Compat.isVanilla and (tonumber(SUPERWOW_VERSION or 0) or 0) >= 1.4
+C.exact = C.superwow or not Compat.isVanilla -- this client can tell mobs with the same name apart
+C.event = nil -- id of the mob in the combat event that is being handled
+
+-- "Creature-0-1-0-0-11673-000000DDA7" (1.14.2) and "0xF130002D9900DDA7" (SuperWoW) -> "00DDA7"
+function C.Id(guid)
+	if type(guid) ~= "string" then return nil end
+	if string.find(guid, "^Creature") or string.find(guid, "^Vehicle") or string.find(guid, "^0[xX][fF]13") then
+		return string.upper(string.sub(guid, -6))
+	end
+	return nil
+end
+
+-- the name in a mob key
+function C.Name(key)
+	if not key then return nil end
+	local i = string.find(key, "#", 1, true)
+	return i and string.sub(key, 1, i - 1) or key
+end
+
+function C.Guid(unit)
+	if not Compat.isVanilla then return UnitGUID(unit) end
+	if C.superwow then
+		local _, guid = UnitExists(unit)
+		return guid
+	end
+	return nil
+end
+
+-- "Core Hound#00DDA7", or "Core Hound" when this client cannot know
+function C.UnitKey(unit)
+	local name = UnitName(unit)
+	if not name then return nil end
+	local id = C.Id(C.Guid(unit))
+	return id and name .. "#" .. id or name
+end
+
+-- the mob of the event being handled
+function C.Key(name)
+	if name and C.event then return name .. "#" .. C.event end
+	return name
+end
+
+function C.Know(key)
+	if key and string.find(key, "#", 1, true) then known[key] = GetTime() end
+end
+
+-- living mobs with this name that were heard of in the last minute: how many, and one of them
+function C.Count(name)
+	local now = GetTime()
+	local n, one = 0, nil
+	local key, t
+	for key, t in pairs(known) do
+		if now - t > 60 then known[key] = nil
+		elseif C.Name(key) == name then n = n + 1 one = key end
+	end
+	return n, one
+end
+
+function C.Alive(key) return known[key] ~= nil end
 
 ------------------------------
 --           Data           --
@@ -176,6 +247,20 @@ local function Stance()
 	return 0
 end
 
+-- flat threat of the highest rank, for players whose spell book is not known
+function C.TopFlat(name)
+	local s = SPELL[name]
+	if not s then return 0 end
+	if s.flat then return s.flat end
+	local top, k, v = 0
+	for k, v in pairs(s.r or {}) do if k > top then top = k end end
+	return top > 0 and s.r[top] or 0
+end
+C.En = En
+C.SPELL = SPELL
+C.NO_HEAL = NO_HEAL
+C.BOSS_HIT = BOSS_HIT
+
 -- talents, set pieces, enchants and spell ranks: every 10 seconds
 local function ReadGear(now)
 	gearAt = now
@@ -281,7 +366,7 @@ end
 ------------------------------
 
 function C:Value(mob)
-	local v = (mob and own[mob] or 0) + pool
+	local v = (mob and own[mob] or 0) - fade
 	if v < 0 then v = 0 end
 	return v
 end
@@ -296,38 +381,61 @@ local function Put(mob, v)
 end
 
 local function Single(mob, v)
-	if C.IsFriend and C.IsFriend(mob) then return 0 end -- a reflected spell, Goblin Sapper Charge, mind control
+	if C.IsFriend and C.IsFriend(C.Name(mob)) then return 0 end -- a reflected spell, Goblin Sapper Charge, mind control
 	if v < 0 and C:Value(mob) + v < 0 then v = -C:Value(mob) end
-	seen[mob] = GetTime()
+	C:Seen(mob)
 	Put(mob, v)
 	return v
 end
 
-local function Pool(v)
-	local now = GetTime()
-	local n = 0
+-- calls f(mob, part) for every mob the group fights; the parts add up to 1. Returns the number of mobs.
+local shares = {}
+function C:Split(f)
+	local n, latest = 0, 0
 	local mob, t
+	for mob in pairs(shares) do shares[mob] = nil end
+	-- hit in the last 15 seconds, counted from the last hit on any mob (Onyxia in the air, Ragnaros submerged)
 	for mob, t in pairs(seen) do
-		if now - t < 15 then n = n + 1 end
+		if t > latest then latest = t end
 	end
-	if n < 1 then n = 1 end
-	Put(nil, v / n)
+	for mob, t in pairs(seen) do
+		if latest - t < 15 then
+			-- without ids one name can stand for more mobs: players with ids told how many there are
+			local c = C.exact and 1 or C.Count(mob)
+			if c < 1 then c = 1 end
+			shares[mob] = c
+			n = n + c
+		end
+	end
+	for mob, t in pairs(shares) do f(mob, t / n) end
+	return n
+end
+
+local poolV
+local function PoolPart(mob, part) Put(mob, poolV * part) end
+local function Pool(v)
+	poolV = v
+	if C:Split(PoolPart) == 0 then Put(nil, v) end
 end
 
 -- the group hit this mob: it takes part in the split of healing threat
 function C:Seen(mob)
 	seen[mob] = GetTime()
+	C.Know(mob)
+	if combat and pool ~= 0 then
+		own[mob] = (own[mob] or 0) + pool
+		pool = 0
+	end
 end
 
--- name: English spell name, "white", "shield" or nil. school: lower case English name
-local function Attack(name, mob, dmg, crit, school, dot)
-	Mods()
-	local m = mods
+-- Threat of one attack. m: modifiers, flat: function(spell) -> flat threat. Also used for the other players
+-- (Plugins\ThreatWatch.lua).
+function C.AttackThreat(m, class, name, dmg, crit, school, dot, flat)
 	local s = name and not dot and SPELL[name]
 	local v = dmg
 	if s and s.mult then v = dmg * s.mult
-	elseif s and not s.cast and not s.taunt then v = dmg + Flat(name) end
-	if name == "white" and rockbiter > 0 then v = v + ROCKBITER[rockbiter] * UnitAttackSpeed("player") end
+	elseif s and not s.cast and not s.taunt then v = dmg + flat(name) end
+	if name == "white" and m.weapon then v = v + m.weapon end
 	v = v * m.now
 	if class == "PRIEST" then
 		if name ~= "white" then v = v * m.silent end -- spells only
@@ -341,10 +449,6 @@ local function Attack(name, mob, dmg, crit, school, dot)
 			v = v - NETHERWIND[name]
 			if v < 0 then v = 0 end
 		end
-		if name ~= "white" and GetTime() < noThreat then
-			v = 0
-			noThreat = 0
-		end
 	elseif class == "WARLOCK" then
 		if m.nemesis and DESTRUCTION[name] then v = v * 0.8 end
 		if m.plague and name ~= "white" and (crit or PLAGUEHEART[name]) then v = v * 0.75 end
@@ -354,7 +458,33 @@ local function Attack(name, mob, dmg, crit, school, dot)
 		if school == "holy" and m.furyOn then v = v * m.fury end
 	end
 	if name == "Blood Siphon" then v = 0 end
-	Single(mob, v)
+	return v
+end
+
+function C.HealThreat(m, class, name, amount)
+	local v = amount * m.now * 0.5
+	if class == "PRIEST" then v = v * m.silent
+	elseif m.heal then v = v * m.heal end
+	if name == "Tranquility" and m.tranq then v = v * m.tranq end
+	return v
+end
+
+function C.CastThreat(m, name, flat)
+	local v = flat(name) * m.now
+	if name == "Sunder Armor" then v = v * (m.sunder or 1) elseif name == "Feint" then v = v * (m.feint or 1) end
+	return v
+end
+
+-- name: English spell name, "white", "shield" or nil. school: lower case English name
+local function Attack(name, mob, dmg, crit, school, dot)
+	Mods()
+	mods.weapon = rockbiter > 0 and ROCKBITER[rockbiter] * UnitAttackSpeed("player") or nil
+	local v = C.AttackThreat(mods, class, name, dmg, crit, school, dot, Flat)
+	if class == "MAGE" and name ~= "white" and GetTime() < noThreat then
+		v = 0
+		noThreat = 0
+	end
+	Single(C.Key(mob), v)
 end
 
 -- a spell that counts when it is cast (Sunder Armor, Feint, Cower, Distracting Shot, Taunt, Growl)
@@ -364,14 +494,13 @@ local function Cast(name, mob)
 	local v
 	if s.taunt then
 		-- you get the threat of the player the mob was on, when that is more than yours (KTM_Combat.lua taunt)
-		local holder = UnitName("target") == mob and UnitName("targettarget")
+		local holder = C.UnitKey("target") == mob and UnitName("targettarget")
 		local his = holder and C.GetThreat and C.GetThreat(holder, mob)
 		if not his or his <= C:Value(mob) then return end
 		v = his - C:Value(mob)
 	elseif s.cast then
 		Mods()
-		v = Flat(name) * mods.now
-		if name == "Sunder Armor" then v = v * mods.sunder elseif name == "Feint" then v = v * mods.feint end
+		v = C.CastThreat(mods, name, Flat)
 	else
 		return
 	end
@@ -406,11 +535,7 @@ local function Heal(name, target, amount)
 		end
 	end
 	if amount <= 0 or NO_HEAL[name] then return end
-	local v = amount * mods.now * 0.5
-	if class == "PRIEST" then v = v * mods.silent
-	elseif mods.heal then v = v * mods.heal end
-	if name == "Tranquility" and mods.tranq then v = v * mods.tranq end
-	Pool(v)
+	Pool(C.HealThreat(mods, class, name, amount))
 end
 
 local function Power(name, amount, kind)
@@ -445,6 +570,7 @@ end
 function C:Died(mob)
 	own[mob] = nil
 	seen[mob] = nil
+	known[mob] = nil
 end
 
 ------------------------------
@@ -453,14 +579,14 @@ end
 
 local HANDLER = {}
 function HANDLER.white(mob, dmg) Attack("white", mob, dmg) end
-function HANDLER.hit(spell, mob, dmg, school) Attack(En(spell), mob, dmg, false, school) end
-function HANDLER.crit(spell, mob, dmg, school) Attack(En(spell), mob, dmg, true, school) end
-function HANDLER.shield(dmg, school, mob) Attack("shield", mob, dmg, false, school) end
-function HANDLER.dot(mob, dmg, school, spell) Attack(En(spell), mob, dmg, false, school, true) end
+function HANDLER.hit(spell, mob, dmg, school) Attack(En(spell), mob, dmg, false, C.School(school)) end
+function HANDLER.crit(spell, mob, dmg, school) Attack(En(spell), mob, dmg, true, C.School(school)) end
+function HANDLER.shield(dmg, school, mob) Attack("shield", mob, dmg, false, C.School(school)) end
+function HANDLER.dot(mob, dmg, school, spell) Attack(En(spell), mob, dmg, false, C.School(school), true) end
 function HANDLER.cast(spell, mob)
 	-- 1.12 never prints a line for Sunder Armor; it is counted from the key press (C:Press)
 	if Compat.isVanilla and En(spell) == "Sunder Armor" then return end
-	Cast(En(spell), mob)
+	Cast(En(spell), C.Key(mob))
 end
 function HANDLER.perform(spell) if En(spell) == "Vanish" then C:Reset() end end
 function HANDLER.miss(spell) Retract(En(spell)) end
@@ -475,9 +601,7 @@ function HANDLER.buff(buff)
 	local now = GetTime()
 	if buff == "Fade" then
 		if now - gearAt >= 10 then ReadGear(now) end
-		pool = pool + fade
 		fade = Flat("Fade")
-		pool = pool - fade
 	elseif buff == "Arcane Shroud" then shroudEnd = now + 20 modsAt = -100
 	elseif buff == "The Eye of Diminution" then eyeEnd = now + 20 modsAt = -100
 	elseif buff == "Not There" then noThreat = now + 8 end
@@ -485,7 +609,6 @@ end
 function HANDLER.fades(buff)
 	buff = En(buff)
 	if buff == "Fade" then
-		pool = pool + fade
 		fade = 0
 	elseif buff == "Arcane Shroud" then shroudEnd = 0 modsAt = -100
 	elseif buff == "The Eye of Diminution" then eyeEnd = 0 modsAt = -100
@@ -501,7 +624,7 @@ local function BossHit(mob, spell, missed)
 	local b = not missed and BOSS_HIT[En(spell)]
 	if not b then return end
 	if b[mob] then b = b[mob] end
-	C:Scale(b[1], b[2], mob)
+	C:Scale(b[1], b[2], C.Key(mob))
 end
 function HANDLER.bosshit(mob, spell) BossHit(mob, spell) end
 function HANDLER.bossmiss(mob, spell) BossHit(mob, spell, true) end
@@ -537,7 +660,7 @@ local LINES = {
 		"bosshit", "SPELLLOGCRITSCHOOLOTHERSELF", "bosshit", "SPELLLOGABSORBOTHERSELF", "bosshit", "SPELLLOGOTHERSELF",
 		"bosshit", "SPELLLOGCRITOTHERSELF", "bosshit", "SPELLBLOCKEDOTHERSELF"},
 	SPELL_CREATURE_VS_CREATURE_DAMAGE = {"mobcast", "SPELLCASTGOOTHER"},
-	SPELL_PERIODIC_CREATURE_BUFFS = {"mobbuff", "AURAADDEDOTHERHELPFUL"},
+	SPELL_PERIODIC_CREATURE_BUFFS = {"hot", "PERIODICAURAHEALSELFOTHER", "mobbuff", "AURAADDEDOTHERHELPFUL"}, -- the heal: on your pet
 }
 C.events = LINES
 
@@ -559,54 +682,80 @@ local function Pattern(fmt)
 	return {p = "^" .. p, order = order, num = num, n = n}
 end
 
-local parsers = {}
-local SCHOOL_ARG = {hit = 4, crit = 4, shield = 2, dot = 3}
-function C:Setup()
-	if next(parsers) then return end
-	local i
-	for i = 1, table.getn(SCHOOLS) do
-		schoolKey[SCHOOLS[i]] = SCHOOLS[i]
-		local loc = getglobal("SPELL_SCHOOL" .. i .. "_CAP")
-		if loc then schoolKey[string.lower(loc)] = SCHOOLS[i] end
-	end
+-- {event = {handler, name of the text template, ...}} -> {["CHAT_MSG_" .. event] = {pattern, ...}}
+-- players: the owner of a spell is a player, so the first 's ends the name ("Bob's Night Dragon's Breath heals Bob for 400.")
+function C.Parsers(lines, players)
 	local templates = BigWigsK5CombatTranslator and BigWigsK5CombatTranslator.templates
-	local ev, list
-	for ev, list in pairs(LINES) do
-		local out = {}
+	local out = {}
+	local ev, list, i
+	for ev, list in pairs(lines) do
+		local t = {}
 		for i = 1, table.getn(list), 2 do
 			local fmt
 			if templates then fmt = templates[list[i + 1]] else fmt = getglobal(list[i + 1]) end
 			if fmt then
 				local p = Pattern(fmt)
 				p.kind = list[i]
-				table.insert(out, p)
+				if players then p.p = string.gsub(p.p, "%(%.%+%)( ?'s )", "(.-)%1") end
+				table.insert(t, p)
 			end
 		end
-		parsers["CHAT_MSG_" .. ev] = out
+		out["CHAT_MSG_" .. ev] = t
 	end
+	return out
 end
 
+-- Other addons change the game's texts (AdvancedVanillaCombatLog writes "Bob 's Fireball"): true when they did
+local texts
+local function TextsChanged()
+	local t = ""
+	local ev, list, i
+	for ev, list in pairs(LINES) do
+		for i = 2, table.getn(list), 2 do t = t .. (getglobal(list[i]) or "") end
+	end
+	t = t .. (SPELLLOGSCHOOLOTHEROTHER or "") .. (HEALEDOTHEROTHER or "") .. (PERIODICAURAHEALOTHEROTHER or "")
+	if t == texts then return false end
+	texts = t
+	return true
+end
+
+local parsers = {}
+-- called at login and when a fight starts. Returns true when the patterns are new.
+function C:Setup()
+	if next(parsers) and not (Compat.isVanilla and TextsChanged()) then return false end
+	if not texts then TextsChanged() end
+	local i
+	for i = 1, table.getn(SCHOOLS) do
+		schoolKey[SCHOOLS[i]] = SCHOOLS[i]
+		local loc = getglobal("SPELL_SCHOOL" .. i .. "_CAP")
+		if loc then schoolKey[string.lower(loc)] = SCHOOLS[i] end
+	end
+	parsers = C.Parsers(LINES)
+	return true
+end
+function C.School(name) return name and (schoolKey[string.lower(name)] or string.lower(name)) end
+
 local got, arg4 = {}, {}
-function C:Text(ev, text)
-	local list = parsers[ev]
+-- Finds the first pattern of the list that fits and calls its handler with the arguments of the text.
+function C.Parse(list, handler, text)
 	if not list or type(text) ~= "string" then return end
 	local i, k
 	for i = 1, table.getn(list) do
 		local p = list[i]
 		local hit
-		hit, _, got[1], got[2], got[3], got[4] = string.find(text, p.p)
+		hit, _, got[1], got[2], got[3], got[4], got[5] = string.find(text, p.p)
 		if hit then
-			arg4[1], arg4[2], arg4[3], arg4[4] = nil, nil, nil, nil
+			arg4[1], arg4[2], arg4[3], arg4[4], arg4[5] = nil, nil, nil, nil, nil
 			for k = 1, p.n do
 				arg4[p.order[k]] = p.num[k] and tonumber(got[k]) or got[k]
 			end
-			local s = SCHOOL_ARG[p.kind]
-			if s and arg4[s] then arg4[s] = schoolKey[string.lower(arg4[s])] or arg4[s] end
-			HANDLER[p.kind](arg4[1], arg4[2], arg4[3], arg4[4])
+			handler[p.kind](arg4[1], arg4[2], arg4[3], arg4[4], arg4[5])
 			return
 		end
 	end
 end
+
+function C:Text(ev, text) C.Parse(parsers[ev], HANDLER, text) end
 
 function C:Yell(text)
 	if type(text) ~= "string" then return end
@@ -614,6 +763,7 @@ function C:Yell(text)
 	for i = 1, table.getn(RESET_TEXT) do
 		if string.find(text, RESET_TEXT[i], 1, true) then
 			self:Reset()
+			if C.AllReset then C.AllReset() end
 			return true
 		end
 	end
@@ -647,9 +797,12 @@ function C:Reported(id, who)
 	lastEvent[id] = now
 	reporter[id] = nil
 	if id == "bossdeath" then return end
-	if id == "fourhorsemenmark" then self:Scale(0.5, 0)
+	if id == "fourhorsemenmark" then
+		self:Scale(0.5, 0)
+		if C.AllReset then C.AllReset(0.5) end
 	else
 		self:Reset()
+		if C.AllReset then C.AllReset() end
 		if id == "twinteleport" then twinsAt = now end
 	end
 end
@@ -662,7 +815,7 @@ local function Twins(now)
 	for i = 1, Compat:GetRaidCount() do
 		local u = "raid" .. i .. "target"
 		if UnitExists(u) and UnitClassification(u) == "worldboss" and UnitIsUnit(u .. "target", "player") then
-			Single(UnitName(u), 2000)
+			Single(C.UnitKey(u), 2000)
 			twinsAt = nil
 			return
 		end
@@ -713,6 +866,7 @@ function C:Tick()
 	local started
 	if on and not combat then
 		combat = true
+		if C:Setup() and C.NewTexts then C.NewTexts() end
 		if now - charmedAt > 2 then
 			self:Reset()
 			started = "new"
@@ -762,7 +916,7 @@ function C:FeignResisted() feignResist = GetTime() end
 -- and is taken back when the game says it failed, missed or was dodged, parried or blocked.
 function C:Press()
 	if not UnitCanAttack("player", "target") then return end
-	Cast("Sunder Armor", UnitName("target"))
+	Cast("Sunder Armor", C.UnitKey("target"))
 end
 
 local hooked

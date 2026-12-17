@@ -359,6 +359,10 @@ end
 
 -- Main ---------------------------------------------------------------------------------------
 
+-- what other files use: the GUIDs of the event being handed out, and a function for the raw fields
+local api = {translatedEvents = translatedEvents, templates = T}
+BigWigsK5CombatTranslator = api
+
 local function OnCombatLog()
 	local timestamp, sub, hideCaster, sGUID, sName, sFlags, sRaidFlags, dGUID, dName, dFlags, dRaidFlags,
 		p1, p2, p3, p4, p5, p6, p7, p8, p9, p10 = CombatLogGetCurrentEventInfo()
@@ -371,6 +375,10 @@ local function OnCombatLog()
 	local src = CleanName(sName, sFlags)
 	local dst = CleanName(dName, dFlags)
 	local list, first, text
+
+	api.sGUID, api.dGUID = sGUID, dGUID
+	-- threat of the other group members (Plugins\ThreatWatch.lua); your own is counted from the text below
+	if api.watch and not srcSelf then api.watch(sub, sGUID, src, dGUID, dst, p1, p2, p3, p4, p5, p6, p7, p10) end
 
 	if sub == "SWING_DAMAGE" then
 		-- p1 amount, p2 overkill, p3 school, p4 resisted, p5 blocked, p6 absorbed, p7 critical
@@ -552,8 +560,3 @@ end
 local translatorFrame = CreateFrame("Frame")
 translatorFrame:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
 translatorFrame:SetScript("OnEvent", OnCombatLog)
-
-BigWigsK5CombatTranslator = {
-	translatedEvents = translatedEvents,
-	templates = T,
-}

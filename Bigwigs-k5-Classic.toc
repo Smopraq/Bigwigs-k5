@@ -71,6 +71,7 @@ Plugins\KtmOptions.lua
 Plugins\Messages.lua
 Plugins\Proximity.lua
 Plugins\ThreatCount.lua
+Plugins\ThreatWatch.lua
 Plugins\Threat.lua
 Plugins\Pulltimer.lua
 Plugins\RaidIcon.lua
