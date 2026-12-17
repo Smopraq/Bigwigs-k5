@@ -228,8 +228,8 @@ end
 
 function C.ApplyAllScales()
 	-- The Frost Blast list is a section of the Proximity panel and scales with it.
-	local list = {BigWigsBars, BigWigsMessages, BigWigsWarningSign, BigWigsProximity}
-	for i = 1, 4 do
+	local list = {BigWigsBars, BigWigsMessages, BigWigsWarningSign, BigWigsProximity, BigWigsThreat}
+	for i = 1, 5 do
 		local p = list[i]
 		if p and p.db and p.ApplyScale then p:ApplyScale() end
 	end
@@ -1027,10 +1027,11 @@ local PLUGIN_PAGES = {
 		{"BigWigsWarningSign", "Warning sign"},
 		{"BigWigsBossBlock", "Chat filter"},
 	}},
-	{id = "raidtools", label = "Raid tools", desc = "Raid icons, pull timer, the proximity panel with its Frost Blast list, threat reset and raid checks.", members = {
+	{id = "raidtools", label = "Raid tools", desc = "Raid icons, pull timer, the proximity panel with its Frost Blast list, the threat meter, threat reset and raid checks.", members = {
 		{"BigWigsRaidIcon", "Raid icons"},
 		{"BigWigsPulltimer", "Pull timer"},
 		{"BigWigsProximity", "Proximity and Frost Blast"},
+		{"BigWigsThreat", "Threat meter"},
 		{"BigWigsKtm", "KTM threat reset"},
 		{"BigWigsCommonAuras", "Common auras"},
 		{"BigWigsCcMonitor", "Crowd control monitor"},

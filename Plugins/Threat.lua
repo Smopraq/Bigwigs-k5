@@ -1,0 +1,521 @@
+-- Bigwigs-k5 threat meter.
+-- A flat panel (same look as the Proximity panel) with the threat of every group member on your current
+-- target, plus a warning when you come close to pulling aggro. Lua 5.0 syntax only.
+--
+-- Kronos is a vanilla server and sends no threat numbers, so the values are an ESTIMATE built from the
+-- combat text the addon already uses on both clients: damage counts 1 point per damage, healing 0.5
+-- per heal (no class, stance or talent modifiers, no taunts). Combat text only reaches you from inside
+-- the combat log range (see the Combat log range page). On 1.14.2 the English text is rebuilt from the combat
+-- log by CombatTranslator.lua, so the same parser serves both clients. If the client has
+-- UnitDetailedThreatSituation and it returns values for your target, those real values are used instead.
+-- The unit that has aggro is the target of your target (the tank).
+
+BigWigsThreat = BigWigs:NewModule("Threat")
+local T = BigWigsThreat
+T.revision = 1
+T.consoleCmd = "threatmeter"
+
+T.defaultDB = {
+	enabled = true,
+	rows = 6,
+	warn = true,
+	warnAt = 90, -- percent of the aggro holder's threat
+	warnSound = true,
+	scale = 1.0, -- section scale (mouse wheel in config mode), times the global scale
+	posx = nil,
+	posy = nil,
+}
+
+local Compat = BigWigsK5Compat
+local PAD = 10
+local TITLE_H = 30
+local ROW_H = 16
+local ROW_GAP = 2
+local WIDTH = 200
+local MAX_ROWS = 10
+local REFRESH = 0.25
+local WARN_GAP = 5 -- seconds between two warnings
+
+local roster = {}  -- [name] = unit
+local dmg = {}     -- [mob name][player name] = estimated damage threat
+local heal = {}    -- [player name] = estimated healing threat
+local anchor, rows
+local accum = 0
+local lastWarn = 0
+local warned = false
+local demo = false
+local active = false -- in combat
+
+T.consoleOptions = {
+	type = "group",
+	name = "Threat meter",
+	desc = "Threat of the group on your target and a warning before you pull aggro. Values are estimated from combat text.",
+	args = {
+		enabled = {
+			type = "toggle", order = 1,
+			name = "Show the threat meter",
+			desc = "Show the panel in a group while you fight a target.",
+			get = function() return T.db.profile.enabled end,
+			set = function(v) T.db.profile.enabled = v T:Refresh() end,
+		},
+		rows = {
+			type = "range", order = 2,
+			name = "Rows",
+			desc = "How many players the list shows. You are always shown.",
+			min = 3, max = MAX_ROWS, step = 1,
+			get = function() return T.db.profile.rows end,
+			set = function(v) T.db.profile.rows = v T:Refresh() end,
+		},
+		warn = {
+			type = "toggle", order = 3,
+			name = "Aggro warning",
+			desc = "Warn you when your threat comes close to the threat of the player who has aggro.",
+			get = function() return T.db.profile.warn end,
+			set = function(v) T.db.profile.warn = v end,
+		},
+		warnAt = {
+			type = "range", order = 4,
+			name = "Warn at (percent)",
+			desc = "Warn when your threat reaches this percent of the aggro holder's threat.",
+			min = 50, max = 100, step = 5,
+			get = function() return T.db.profile.warnAt end,
+			set = function(v) T.db.profile.warnAt = v end,
+			disabled = function() return not T.db.profile.warn end,
+		},
+		warnSound = {
+			type = "toggle", order = 5,
+			name = "Warning sound",
+			desc = "Play an alarm sound with the warning.",
+			get = function() return T.db.profile.warnSound end,
+			set = function(v) T.db.profile.warnSound = v end,
+			disabled = function() return not T.db.profile.warn end,
+		},
+	},
+}
+
+------------------------------
+--      Roster / data       --
+------------------------------
+
+local function Wipe(t)
+	for k in pairs(t) do t[k] = nil end
+end
+
+local function AddUnit(unit)
+	local name = UnitName(unit)
+	if name then roster[name] = unit end
+end
+
+local function BuildRoster()
+	Wipe(roster)
+	local n = Compat:GetRaidCount()
+	local i
+	if n > 0 then
+		for i = 1, n do AddUnit("raid" .. i) end
+	else
+		AddUnit("player")
+		for i = 1, Compat:GetPartyCount() do AddUnit("party" .. i) end
+	end
+end
+
+local function InGroup()
+	return Compat:GetRaidCount() > 0 or Compat:GetPartyCount() > 0
+end
+
+local function Hostile()
+	return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target")
+end
+
+------------------------------
+--       Text parsing       --
+------------------------------
+
+-- "Your X ...", "You ...", "Name's X ...", "Name hits ..." -> source name, rest of the text
+local function Split(text)
+	local _, e = string.find(text, "^Your ")
+	if not e then _, e = string.find(text, "^You ") end
+	if e then return UnitName("player"), string.sub(text, e + 1) end
+	local _, _, n, r = string.find(text, "^([^%s']+)'s (.+)$")
+	if n then return n, r end
+	_, _, n, r = string.find(text, "^(%S+) (.+)$")
+	return n, r
+end
+
+local HITS = {" hits ", " hit ", " crits ", " crit "}
+
+local function Add(mob, who, amount)
+	if not mob or not who or not roster[who] then return end
+	local m = dmg[mob]
+	if not m then m = {} dmg[mob] = m end
+	m[who] = (m[who] or 0) + amount
+end
+
+-- "Name's Fireball hits Mob for 100 Fire damage." / "You hit Mob for 100." / "Mob suffers 50 Shadow damage from Name's Corruption."
+function T:OnDamage(msg)
+	local text = msg or arg1
+	if type(text) ~= "string" then return end
+	local _, _, mob, amt, src = string.find(text, "^(.+) suffers (%d+) .-damage from (.+)$")
+	if mob then
+		local who
+		if string.find(src, "^your ") then
+			who = UnitName("player")
+		else
+			_, _, who = string.find(src, "^([^%s']+)'s ")
+		end
+		Add(mob, who, tonumber(amt))
+		return
+	end
+	local who, rest = Split(text)
+	if not who or not rest then return end
+	local s = " " .. rest
+	local i
+	for i = 1, table.getn(HITS) do
+		local a, b = string.find(s, HITS[i], 1, true)
+		if a then
+			local _, _, tgt, n = string.find(string.sub(s, b + 1), "^(.+) for (%d+)")
+			if tgt and tgt ~= "you" then Add(tgt, who, tonumber(n)) end
+			return
+		end
+	end
+end
+
+-- "Name's Heal heals Other for 300." / "You gain 30 health from Name's Renew."
+function T:OnHeal(msg)
+	local text = msg or arg1
+	if type(text) ~= "string" then return end
+	local who, amt
+	local _, _, n, src = string.find(text, "gains? (%d+) health from (.+)$")
+	if n then
+		amt = tonumber(n)
+		if string.find(src, "^your ") then
+			who = UnitName("player")
+		else
+			_, _, who = string.find(src, "^([^%s']+)'s ")
+		end
+	else
+		local w, rest = Split(text)
+		if w and rest and string.find(rest, " heals ", 1, true) then
+			local _, _, h = string.find(rest, " heals .+ for (%d+)")
+			if h then who, amt = w, tonumber(h) end
+		end
+	end
+	if who and amt and roster[who] then
+		heal[who] = (heal[who] or 0) + amt * 0.5
+	end
+end
+
+------------------------------
+--         Values           --
+------------------------------
+
+local hasNative = type(UnitDetailedThreatSituation) == "function"
+
+-- Real values from the client, or nil when the client gives none for the target.
+local function NativeValues(list)
+	if not hasNative then return nil end
+	local found = false
+	local name, unit
+	for name, unit in pairs(roster) do
+		local ok, tanking, status, scaled, raw, value = pcall(UnitDetailedThreatSituation, unit, "target")
+		local v = ok and (value or raw)
+		if v and v > 0 then
+			found = true
+			list[name] = v
+		end
+	end
+	if found then return true end
+	return nil
+end
+
+-- Fills list[name] = threat and returns the name of the aggro holder (or nil), whether values are real.
+local function Collect(list)
+	local mob = UnitName("target")
+	local holder = UnitExists("targettarget") and UnitName("targettarget") or nil
+	if NativeValues(list) then return holder, true end
+	local m = mob and dmg[mob]
+	local name
+	for name in pairs(roster) do
+		local v = ((m and m[name]) or 0) + (heal[name] or 0)
+		if v > 0 then list[name] = v end
+	end
+	return holder, false
+end
+
+------------------------------
+--         The panel        --
+------------------------------
+
+local function ClassColor(unit)
+	local _, file = UnitClass(unit)
+	local c = file and RAID_CLASS_COLORS and RAID_CLASS_COLORS[file]
+	if c then return c.r, c.g, c.b end
+	return 0.6, 0.6, 0.6
+end
+
+function T:SetupFrames()
+	if anchor then return end
+	local S = BigWigsK5Config
+	local f = CreateFrame("Frame", "BigWigsThreatAnchor", UIParent)
+	f:Hide()
+	f:SetWidth(WIDTH)
+	f:SetHeight(TITLE_H + 3 * (ROW_H + ROW_GAP) + 8)
+	f:SetFrameStrata("MEDIUM")
+	f:SetClampedToScreen(true)
+	f:EnableMouse(true)
+	f:SetMovable(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", function(frame) frame = frame or this frame:StartMoving() end)
+	f:SetScript("OnDragStop", function(frame)
+		frame = frame or this
+		frame:StopMovingOrSizing()
+		local left, top = frame:GetLeft(), frame:GetTop()
+		if left and top then
+			frame:ClearAllPoints()
+			frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+		end
+		T:SavePosition()
+	end)
+	f.title = S.Panel(f, "Threat")
+	f:SetAccent(S.COLOR.accent[1], S.COLOR.accent[2], S.COLOR.accent[3])
+	f.note = S.Text(f, GameFontHighlightSmall)
+	f.note:SetPoint("TOPRIGHT", f, "TOPRIGHT", -30, -10)
+	f.note:SetJustifyH("RIGHT")
+	f.note:SetTextColor(S.COLOR.muted[1], S.COLOR.muted[2], S.COLOR.muted[3])
+	S.CloseButton(f, function() T.db.profile.enabled = false T:Refresh() end)
+	f.scalebadge = S.ScaleWheel(f,
+		function() return T.db.profile.scale or 1 end,
+		function(v) T.db.profile.scale = v T:ApplyScale() end, 28, true)
+	f.grip = S.DragGrip(f)
+	f.grip:SetParent(f.scalebadge)
+	f.grip:SetPoint("RIGHT", f.scalebadge, "LEFT", -6, 0)
+	f:SetScript("OnUpdate", function(a1, a2)
+		accum = accum + (a2 or arg1 or 0)
+		if accum >= REFRESH then
+			accum = 0
+			T:Refresh()
+		end
+	end)
+
+	rows = {}
+	local i
+	for i = 1, MAX_ROWS do
+		local r = CreateFrame("Frame", nil, f)
+		r:SetWidth(WIDTH - 2 * PAD)
+		r:SetHeight(ROW_H)
+		r:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -(TITLE_H + (i - 1) * (ROW_H + ROW_GAP)))
+		r.bg = S.Tex(r, "BACKGROUND", S.COLOR.control, 0.7)
+		r.bg:SetAllPoints(r)
+		r.fill = S.Tex(r, "ARTWORK", S.COLOR.accent, 0.85)
+		r.fill:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+		r.fill:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+		r.fill:SetWidth(1)
+		r.name = S.Text(r, GameFontHighlightSmall)
+		r.name:SetPoint("LEFT", r, "LEFT", 4, 0)
+		r.pct = S.Text(r, GameFontHighlightSmall)
+		r.pct:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+		r.pct:SetJustifyH("RIGHT")
+		r:Hide()
+		rows[i] = r
+	end
+	anchor = f
+	self:ScaleFrames(self:CurrentScale())
+	local x, y = self.db.profile.posx, self.db.profile.posy
+	if x and y then
+		local s = f:GetEffectiveScale()
+		f:ClearAllPoints()
+		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / s, y / s)
+	else
+		f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 300, 400)
+	end
+end
+
+function T:CurrentScale()
+	return (self.db.profile.scale or 1) * BigWigsK5Config.GlobalScale()
+end
+
+function T:ScaleFrames(scale)
+	if anchor then anchor:SetScale(scale) end
+end
+
+function T:ApplyScale()
+	if not anchor then return end
+	local scale = self:CurrentScale()
+	BigWigsK5Config.SetScaleKeepTopLeft(anchor, scale)
+	self:ScaleFrames(scale)
+	if self.db.profile.posx and self.db.profile.posy then self:SavePosition() end
+end
+
+function T:SavePosition()
+	if not anchor then return end
+	local s = anchor:GetEffectiveScale()
+	self.db.profile.posx = anchor:GetLeft() * s
+	self.db.profile.posy = anchor:GetTop() * s
+end
+
+local DEMO = {
+	{"Tankadin", 1000, 0.96, 0.55, 0.73},
+	{"Magefire", 910, 0.41, 0.8, 0.94},
+	{"Stabsworth", 760, 1, 0.96, 0.41},
+	{"Lockjaw", 540, 0.58, 0.51, 0.79},
+	{"Shotgun", 430, 0.67, 0.83, 0.45},
+	{"Healbot", 190, 1, 1, 1},
+}
+
+local function Paint(list, holder, real, me)
+	local S = BigWigsK5Config
+	local sorted = {}
+	local name, v
+	for name, v in pairs(list) do table.insert(sorted, {name = name, v = v}) end
+	table.sort(sorted, function(a, b) return a.v > b.v end)
+	local n = table.getn(sorted)
+	local want = T.db.profile.rows
+	if want > MAX_ROWS then want = MAX_ROWS end
+	-- reference: the aggro holder's threat, else the highest value
+	local ref = (holder and list[holder]) or 0
+	if n > 0 and sorted[1].v > ref then ref = sorted[1].v end
+	if ref <= 0 then ref = 1 end
+	local shown = n < want and n or want
+	local i
+	for i = 1, MAX_ROWS do
+		local r = rows[i]
+		local e = sorted[i]
+		-- keep yourself on the list even when outside the top rows
+		if i == shown and shown < n then
+			local j
+			for j = shown, n do
+				if sorted[j].name == me then e = sorted[j] break end
+			end
+		end
+		if i <= shown and e then
+			local unit = roster[e.name]
+			local cr, cg, cb = 0.6, 0.6, 0.6
+			if unit then cr, cg, cb = ClassColor(unit) end
+			if e.demoColor then cr, cg, cb = e.demoColor[1], e.demoColor[2], e.demoColor[3] end
+			S.Solid(r.fill, cr, cg, cb, e.name == me and 0.95 or 0.7)
+			local frac = e.v / ref
+			if frac > 1 then frac = 1 end
+			r.fill:SetWidth(math.max(1, (WIDTH - 2 * PAD) * frac))
+			r.name:SetText(e.name .. (e.name == holder and "  *" or ""))
+			local p = math.floor(e.v / ref * 100 + 0.5)
+			if p > 999 then p = 999 end
+			r.pct:SetText(p .. "%")
+			r:Show()
+		else
+			r:Hide()
+		end
+	end
+	anchor:SetHeight(TITLE_H + math.max(shown, 1) * (ROW_H + ROW_GAP) + 6)
+	anchor.note:SetText(real and "" or "estimate")
+	return ref
+end
+
+function T:ShowDemo()
+	local list, holder = {}, "Tankadin"
+	local k
+	for k = 1, table.getn(DEMO) do list[DEMO[k][1]] = DEMO[k][2] end
+	-- Paint reads class colors from the roster; the demo supplies its own through demoColor.
+	local me = "Healbot"
+	Paint(list, holder, false, me)
+	for k = 1, MAX_ROWS do
+		local r = rows[k]
+		if DEMO[k] and r:IsShown() then
+			BigWigsK5Config.Solid(r.fill, DEMO[k][3], DEMO[k][4], DEMO[k][5], 0.7)
+		end
+	end
+end
+
+------------------------------
+--         Refresh          --
+------------------------------
+
+function T:Refresh()
+	if not anchor then self:SetupFrames() end
+	if demo then
+		anchor:Show()
+		self:ShowDemo()
+		return
+	end
+	if not self.db.profile.enabled or not active or not InGroup() or not Hostile() then
+		anchor:Hide()
+		warned = false
+		return
+	end
+	BuildRoster()
+	local list = {}
+	local holder, real = Collect(list)
+	local me = UnitName("player")
+	if not next(list) then
+		anchor:Hide()
+		return
+	end
+	anchor:Show()
+	local ref = Paint(list, holder, real, me)
+	-- aggro warning: not the holder, close to the holder's threat
+	local mine = list[me] or 0
+	local close = self.db.profile.warn and holder and holder ~= me and mine > 0 and mine / ref * 100 >= self.db.profile.warnAt
+	if close then
+		anchor:SetAccent(1, 0.2, 0.2)
+		local now = GetTime()
+		if not warned or now - lastWarn >= WARN_GAP then
+			warned = true
+			lastWarn = now
+			self:Message("Threat: ease off, you are at " .. math.floor(mine / ref * 100 + 0.5) .. "%", "Urgent", true,
+				self.db.profile.warnSound and "Alarm" or nil)
+		end
+	else
+		local c = BigWigsK5Config.COLOR.accent
+		anchor:SetAccent(c[1], c[2], c[3])
+		if warned and (not holder or mine / ref * 100 < self.db.profile.warnAt - 10) then warned = false end
+	end
+end
+
+------------------------------
+--          Events          --
+------------------------------
+
+local DAMAGE_EVENTS = {
+	"SPELL_SELF_DAMAGE", "SPELL_PARTY_DAMAGE", "SPELL_FRIENDLYPLAYER_DAMAGE",
+	"COMBAT_SELF_HITS", "COMBAT_PARTY_HITS", "COMBAT_FRIENDLYPLAYER_HITS",
+	"SPELL_PERIODIC_SELF_DAMAGE", "SPELL_PERIODIC_PARTY_DAMAGE",
+	"SPELL_PERIODIC_FRIENDLYPLAYER_DAMAGE", "SPELL_PERIODIC_CREATURE_DAMAGE",
+}
+local HEAL_EVENTS = {
+	"SPELL_SELF_BUFF", "SPELL_PARTY_BUFF", "SPELL_FRIENDLYPLAYER_BUFF",
+	"SPELL_PERIODIC_SELF_BUFFS", "SPELL_PERIODIC_PARTY_BUFFS", "SPELL_PERIODIC_FRIENDLYPLAYER_BUFFS",
+}
+
+function T:OnEnable()
+	local i
+	for i = 1, table.getn(DAMAGE_EVENTS) do self:RegisterEvent("CHAT_MSG_" .. DAMAGE_EVENTS[i], "OnDamage") end
+	for i = 1, table.getn(HEAL_EVENTS) do self:RegisterEvent("CHAT_MSG_" .. HEAL_EVENTS[i], "OnHeal") end
+	self:RegisterEvent("PLAYER_REGEN_DISABLED")
+	self:RegisterEvent("PLAYER_REGEN_ENABLED")
+	self:SetupFrames()
+end
+
+function T:OnDisable()
+	if anchor then anchor:Hide() end
+end
+
+function T:PLAYER_REGEN_DISABLED()
+	active = true
+	Wipe(dmg)
+	Wipe(heal)
+	warned = false
+	BuildRoster()
+end
+
+function T:PLAYER_REGEN_ENABLED()
+	active = false
+	Wipe(dmg)
+	Wipe(heal)
+	warned = false
+	self:Refresh()
+end
+
+-- Config mode (Gui\Demo.lua): the panel shows sample rows so position and scale can be set.
+function T:SetDemo(on)
+	demo = on and true or false
+	if not anchor then self:SetupFrames() end
+	self:Refresh()
+end

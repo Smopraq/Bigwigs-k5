@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- New threat meter (Raid tools > Threat meter): a panel with every group member's threat on your target and an aggro warning (default at 90% of the aggro holder). Kronos sends no threat numbers, so values are estimated from combat text (damage 1, healing 0.5, no modifiers); the real client threat is used when the client provides it. Shown in config mode, movable, scales with the mouse wheel. Untested in game.
+
 ## 3.0.4
 - BWL Suppression Room: the rogue whisper for an armed Suppression Device is now off by default. Turn it on with the "Whisper Rogues" option. Untested in game.
 - 1.12.1: fixed the AceConsole console error in Dire Maul (spaces are stripped from zone keys in the boss options). Untested in game.

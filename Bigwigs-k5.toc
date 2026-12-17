@@ -70,6 +70,7 @@ Plugins\Ignite.lua
 Plugins\KtmOptions.lua
 Plugins\Messages.lua
 Plugins\Proximity.lua
+Plugins\Threat.lua
 Plugins\Pulltimer.lua
 Plugins\RaidIcon.lua
 Plugins\RaidWarn.lua
@@ -185,4 +186,4 @@ Raids\Naxxramas\Kelthuzad.lua
 Raids\Naxxramas\LivingMonstrosity.lua
 Raids\Naxxramas\SpiderTrash.lua
 Raids\Naxxramas\DeathknightCaptain.lua
-Raids\Naxxramas\Gargoyle.lua
+Raids\Naxxramas\Gargoyle.lua
