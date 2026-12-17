@@ -238,8 +238,9 @@ local hasNative = type(UnitDetailedThreatSituation) == "function"
 local function Engine(unit)
 	if not hasNative then return nil end
 	local ok, tanking, status, scaled, raw, value = pcall(UnitDetailedThreatSituation, unit, "target")
-	local v = ok and (value or raw)
-	if v and v > 0 then return v end
+	-- threatValue is 100 x the number meters show (ThreatClassic2 divides it by 100 too); KLHTM numbers are
+	-- unscaled, so both must be in the same unit. rawPercent is a percentage and never a threat value.
+	if ok and value and value > 0 then return math.floor(value / 100) end
 	return nil
 end
 
@@ -410,6 +411,9 @@ function T:SetupFrames()
 		r.pct = S.Text(r, GameFontHighlightSmall)
 		r.pct:SetPoint("RIGHT", r, "RIGHT", -4, 0)
 		r.pct:SetJustifyH("RIGHT")
+		r.val = S.Text(r, GameFontHighlightSmall)
+		r.val:SetPoint("RIGHT", r, "RIGHT", -40, 0)
+		r.val:SetJustifyH("RIGHT")
 		r:Hide()
 		rows[i] = r
 	end
@@ -457,6 +461,12 @@ local DEMO = {
 	{"Healbot", 190, 1, 1, 1},
 }
 
+local function NumText(v)
+	if v >= 10000 then return math.floor(v / 1000 + 0.5) .. "k" end
+	if v >= 1000 then return (math.floor(v / 100 + 0.5) / 10) .. "k" end
+	return tostring(math.floor(v + 0.5))
+end
+
 local function Paint(list, holder, label, me)
 	local S = BigWigsK5Config
 	local sorted = {}
@@ -495,6 +505,7 @@ local function Paint(list, holder, label, me)
 			local p = math.floor(e.v / ref * 100 + 0.5)
 			if p > 999 then p = 999 end
 			r.pct:SetText(p .. "%")
+			r.val:SetText(NumText(e.v))
 			r:Show()
 		else
 			r:Hide()
