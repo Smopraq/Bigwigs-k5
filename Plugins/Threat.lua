@@ -1,14 +1,9 @@
 -- Bigwigs-k5 threat meter.
 -- A flat panel (same look as the Proximity panel) with the threat of every group member on your current
--- target, plus a warning when you come close to pulling aggro. Lua 5.0 syntax only.
---
--- Sources, best first, per player (the panel names the ones in use):
---  1. KLHTM: the number a player's own KLH Threat Meter broadcasts (addon prefix KLHTM, "t <int>").
---     Used on both clients. A 1.12 player's own number beats the 1.14 engine, which overcounts remote 1.12 players.
---     On 1.12 your own number is read straight from your own KLH Threat Meter, not from a message.
---  2. Engine: UnitDetailedThreatSituation, filled by JimsProxy (ThreatEngine=true) on 1.14.2.
---  3. Estimate: damage 1 point, healing 0.5 point, from combat text. Only a labelled fallback.
--- Between two KLHTM updates (about 3 s apart) a rising number is extended as a TREND for display only.
+-- target, plus a warning when you come close to pulling aggro.
+-- Every player's client counts its own threat (Plugins\ThreatCount.lua) and sends it to the group the way
+-- KLH Threat Meter does. All panels show the number that player sent, so all panels agree.
+-- Players who send nothing are shown from the 1.14 engine, else from a labelled estimate.
 -- Alerts follow the mob: "mob now on X" comes from the target of your target. The pre-pull warning measures
 -- against the server's pull line (110% of the holder's threat in melee, 130% at range).
 -- Lua 5.0 syntax only.
@@ -32,6 +27,7 @@ T.defaultDB = {
 }
 
 local Compat = BigWigsK5Compat
+local C = BigWigsK5ThreatCount
 local PAD = 10
 local TITLE_H = 30
 local ROW_H = 16
@@ -44,21 +40,24 @@ local WARN_GAP = 5 -- seconds between two warnings
 local roster = {}  -- [name] = unit
 local dmg = {}     -- [mob name][player name] = estimated damage threat
 local heal = {}    -- [player name] = estimated healing threat
-local klh = {}     -- [player name] = {v = last KLHTM number, t = time, rate = rise per second}
+local sync = {}    -- [player name] = {t = time, v = last number, mob = mob it is for, on = {[mob] = number}}
+local shared = {}  -- [mob name] = {t = time, rank = sender order, engine = true/false, v = {[player name] = number}}
+local peers = {}   -- [player name] = time a Big Wigs threat message came from that player
+local heard = {}   -- [player name] = time that player last sent a number
+local silent = {}  -- [player name] = time a player without a threat meter was first seen fighting
 local hurt = {}    -- [mob name] = true once that mob was seen below full health (to spot a reset)
-local mem = {}     -- [mob name][player name] = {v = last known threat, s = source}; kept while you switch targets
-local other = {}   -- [mob name] = unit token of a raid member's target on that mob (for engine queries)
-local lastScan = 0
+local lastRoster = 0
 -- KLHTM master target: set raid-wide by an officer ("target <mob>" / "cleartarget"), not per player.
--- While it is set, every KLH Threat Meter counts threat on that mob only (KTM_MasterTarget.lua targetismaster),
--- so the "t" numbers belong to it; without it they are each player's total.
+-- While it is set, every KLH Threat Meter counts threat on that mob only (KTM_MasterTarget.lua targetismaster).
 local klhMaster
+local tank = {} -- your target and the player it attacked, a quarter second ago at most
 local lastHolder
 local lastMob -- the target the holder belongs to (GUID on 1.14, name on 1.12)
 local lastLog = 0
 local LOGMAX = 1500
-local KLH_AGE = 8 -- seconds a KLHTM number stays valid
-local TREND_MAX = 3 -- seconds a rising number is extended
+local SYNC_AGE = 60 -- seconds a sent number stays valid (KTMClassic sends only changes)
+local HEARD_AGE = 600 -- a player who sent a number this recently has a threat meter
+local SHARE_AGE = 12 -- seconds a shared number of a silent player stays valid
 local anchor, rows
 local accum = 0
 local lastWarn = 0
@@ -69,7 +68,7 @@ local active = false -- in combat
 T.consoleOptions = {
 	type = "group",
 	name = "Threat meter",
-	desc = "Threat of the group on your target and a warning before you pull aggro. Uses KLH Threat Meter numbers and the 1.14 threat engine; falls back to an estimate.",
+	desc = "Threat of the group on your target and a warning before you pull aggro. Every player sends their own number, also to and from KLH Threat Meter users.",
 	args = {
 		enabled = {
 			type = "toggle", order = 1,
@@ -178,10 +177,11 @@ end
 local HITS = {" hits ", " hit ", " crits ", " crit "}
 
 local function Add(mob, who, amount)
-	if not mob or not who or not roster[who] then return end
+	if not mob or not who or not roster[who] or roster[mob] then return end
 	local m = dmg[mob]
 	if not m then m = {} dmg[mob] = m end
 	m[who] = (m[who] or 0) + amount
+	C:Seen(mob)
 end
 
 -- "Name's Fireball hits Mob for 100 Fire damage." / "You hit Mob for 100." / "Mob suffers 50 Shadow damage from Name's Corruption."
@@ -239,7 +239,7 @@ function T:OnHeal(msg)
 end
 
 ------------------------------
---         Values           --
+--      Numbers: values     --
 ------------------------------
 
 local hasNative = type(UnitDetailedThreatSituation) == "function"
@@ -247,19 +247,34 @@ local hasNative = type(UnitDetailedThreatSituation) == "function"
 local function Engine(unit, mobUnit)
 	if not hasNative then return nil end
 	local ok, tanking, status, scaled, raw, value = pcall(UnitDetailedThreatSituation, unit, mobUnit or "target")
-	-- threatValue is 100 x the number meters show (ThreatClassic2 divides it by 100 too); KLHTM numbers are
-	-- unscaled, so both must be in the same unit. rawPercent is a percentage and never a threat value.
+	-- threatValue is 100 x the number meters show (ThreatClassic2 divides it by 100 too)
 	if ok and value and value > 0 then return math.floor(value / 100) end
 	return nil
 end
 
 -- 1.12: the player's own KLH Threat Meter, when it is loaded and running (KTM_Core.lua:37 global klhtm,
--- isloaded/isenabled KTM_Core.lua:83-84).
+-- isloaded/isenabled KTM_Core.lua:83-84). It sends your number itself, so Big Wigs does not.
 local function OwnKtm()
 	if not Compat.isVanilla or type(klhtm) ~= "table" then return nil end
 	if klhtm.isloaded ~= true or klhtm.isenabled == false then return nil end
 	if type(klhtm.table) ~= "table" or type(klhtm.table.getraidthreat) ~= "function" then return nil end
 	return klhtm
+end
+
+-- KTMClassic sends with its own library. Two senders would fight over your number, so its sender is switched off
+-- with the library's own switch (LibThreatClassic2.lua ToggleThreatPublish) while Big Wigs sends.
+local libOff
+local function QuietKtmClassic(off)
+	if Compat.isVanilla or type(LibStub) ~= "table" or type(LibStub.GetLibrary) ~= "function" then return end
+	local lib = LibStub:GetLibrary("LibThreatClassic2", true)
+	if type(lib) ~= "table" or not lib.ktm_prefix or type(lib.ToggleThreatPublish) ~= "function" then return end
+	if off and not lib.dontPublishThreat then
+		lib:ToggleThreatPublish(false)
+		libOff = true
+	elseif not off and libOff then
+		lib:ToggleThreatPublish(true)
+		libOff = nil
+	end
 end
 
 -- The raid's master target. Your own KTM knows it best (KTM_MasterTarget.lua:162 setrequest).
@@ -269,201 +284,551 @@ local function Master()
 	return klhMaster
 end
 
--- Your own number on 1.12, computed the way KTM broadcasts it (KTM_Net.lua:433-437): 0 out of combat,
--- else getraidthreat() rounded (KTM_Tables.lua:171). Like every KLHTM number it belongs to the master target.
-local function KlhSelf(mob)
+-- Your own number right now, for the pull warning: your KTM when it runs (KTM_Net.lua:433-437), else the count.
+local function Live(mob)
 	local k = OwnKtm()
-	if not k then return nil end
-	local master = Master()
-	if master and mob and master ~= mob then return nil end
-	local st = type(k.my) == "table" and k.my.states and k.my.states.incombat
-	if not st then return nil end
-	if st.value ~= true then return 0 end
-	local ok, v = pcall(k.table.getraidthreat)
-	if ok and type(v) == "number" then return math.floor(0.5 + v) end
+	if k then
+		local master = Master()
+		if master and mob and master ~= mob then return nil end
+		local st = type(k.my) == "table" and k.my.states and k.my.states.incombat
+		if not st or st.value ~= true then return 0 end
+		local ok, v = pcall(k.table.getraidthreat)
+		if ok and type(v) == "number" then return math.floor(0.5 + v) end
+		return nil
+	end
+	return math.floor(0.5 + C:Value(mob))
+end
+
+-- The last number this player sent. Every client has the same one.
+local function Synced(name, mob, now)
+	local e = sync[name]
+	if not e or not mob then return nil end
+	if now - e.t > SYNC_AGE then return nil end
+	local v
+	if e.mob then
+		-- a Big Wigs player says which mob each number is for
+		v = e.on[mob]
+	else
+		-- KLH Threat Meter: one number for all mobs, or for the master target only
+		local master = Master()
+		if master and master ~= mob then return nil end
+		v = e.v
+	end
+	if v and v > 0 then return v end
 	return nil
 end
 
--- KLHTM message: "t <int>", "target <mob>", "cleartarget", "clear"
-function T:OnAddon(prefix, msg, channel, sender)
-	prefix = prefix or arg1
-	if prefix ~= "KLHTM" then return end
-	msg = msg or arg2
-	sender = sender or arg4
-	if type(msg) ~= "string" or type(sender) ~= "string" then return end
-	local dash = string.find(sender, "-", 1, true)
-	if dash then sender = string.sub(sender, 1, dash - 1) end
-	local now = GetTime()
-	local _, _, n = string.find(msg, "^t (%-?%d+)")
-	if n then
-		n = tonumber(n)
-		local master = Master()
-		if master then
-			local mm = mem[master]
-			if not mm then mm = {} mem[master] = mm end
-			mm[sender] = {v = n, s = "klh"}
-		end
-		local e = klh[sender]
-		if not e then e = {v = n, t = now, rate = 0} klh[sender] = e
-		else
-			local dt = now - e.t
-			local rate = 0
-			if dt > 0.2 and dt < 6 and n > e.v then rate = (n - e.v) / dt end
-			e.v, e.t, e.rate = n, now, rate
-		end
-		return
-	end
-	local _, _, mob = string.find(msg, "^target (.+)$")
-	if mob then
-		-- The sender's own target wins over the name in the message, as in KTM (KTM_MasterTarget.lua:162-182):
-		-- boss modules send short names ("Golemagg", "Sulfuron") that are not the mob's full name.
-		BuildRoster()
-		local unit = roster[sender]
-		local real = unit and UnitName(unit .. "target")
-		if real and real ~= UNKNOWN then mob = real end
-		klhMaster = mob
-	elseif msg == "cleartarget" then
-		klhMaster = nil
-	elseif msg == "clear" then
-		Wipe(klh)
-		Wipe(mem)
-	end
+-- Best number a client can make by itself for a player who sends nothing: engine on 1.14, else the combat text.
+local function Guess(name, unit, mob, mobUnit)
+	local v = Engine(unit, mobUnit)
+	if v then return v, "engine" end
+	local m = mob and dmg[mob]
+	v = ((m and m[name]) or 0) + (heal[name] or 0)
+	if v > 0 then return math.floor(v + 0.5), "est" end
+	return nil
 end
 
--- Threat reset (Kel'Thuzad Chains, phase 2): forget everything we hold for this fight.
-function T:Reset()
-	Wipe(dmg)
-	Wipe(hurt)
-	Wipe(heal)
-	Wipe(klh)
-	Wipe(mem)
-	warned = false
-end
-
--- A mob died: forget what we remembered about it.
-function T:OnDeath(msg)
-	local text = msg or arg1
-	if type(text) ~= "string" then return end
-	local _, _, mob = string.find(text, "^(.+) dies%.$")
-	if not mob then _, _, mob = string.find(text, "^You have slain (.+)!$") end
-	if mob then
-		mem[mob] = nil
-		dmg[mob] = nil
-		if mob == klhMaster then klhMaster = nil end -- KTM drops a dead master target too (KTM_MasterTarget.lua bossdeath)
+local function HasPeers()
+	local name
+	for name in pairs(peers) do
+		if roster[name] then return true end
 	end
+	return false
 end
 
--- 1.14: ask the engine about other mobs our group is fighting (raid members' targets), so the numbers
--- are remembered for when you switch to them.
-local function ScanOthers()
-	if not hasNative then return end
-	local now = GetTime()
-	if now - lastScan < 1 then return end
-	lastScan = now
-	Wipe(other)
-	local cur = UnitName("target")
-	local name, unit
-	local count = 0
-	for name, unit in pairs(roster) do
-		local tu = unit .. "target"
-		if UnitExists(tu) and UnitCanAttack("player", tu) and not UnitIsDead(tu) then
-			local mob = UnitName(tu)
-			if mob and mob ~= cur and not other[mob] and count < 4 then
-				other[mob] = tu
-				count = count + 1
-			end
-		end
+-- where threat messages go; nil: alone or in a battleground, nothing is sent
+local function Channel()
+	if BigWigs.InBattleground and BigWigs:InBattleground() then return nil end
+	if Compat:GetRaidCount() > 0 then return "RAID" end
+	if Compat:GetPartyCount() > 0 then return "PARTY" end
+	return nil
+end
+
+-- Threat of one player on one mob, as the panel shows it.
+local function Known(name, unit, mob, now)
+	local v = Synced(name, mob, now)
+	if v then return v, "sync" end
+	if name == UnitName("player") then
+		if Channel() then return nil end -- not sent yet: nobody has it, so you do not show it either
+		v = Live(mob)
+		if v and v > 0 then return v, "sync" end
+		return nil
 	end
-	local mob, tu
-	for mob, tu in pairs(other) do
-		local m = mem[mob]
-		if not m then m = {} mem[mob] = m end
-		for name, unit in pairs(roster) do
-			local v = Engine(unit, tu)
-			if v then m[name] = {v = v, s = "engine"} end
-		end
+	if heard[name] and now - heard[name] < HEARD_AGE then return nil end
+	if HasPeers() then
+		-- one Big Wigs player per mob sends the list of silent players, so all panels agree
+		local s = shared[mob]
+		if s and now - s.t <= SHARE_AGE and s.v[name] then return s.v[name], s.engine and "engine" or "est" end
+		return nil
 	end
+	return Guess(name, unit, mob, "target")
 end
 
-local function Klh(name, mob, now)
-	local e = klh[name]
-	if not e or now - e.t > KLH_AGE then return nil end
-	local master = Master()
-	if master and mob and master ~= mob then return nil end
-	local dt = now - e.t
-	if dt > TREND_MAX then dt = TREND_MAX end
-	return e.v + e.rate * dt
-end
-
--- Fills list[name] = threat and src[name] = "klh"/"engine"/"est"/"kept" for every player.
+-- Fills list[name] = threat and src[name] = "sync"/"engine"/"est" for every player.
 -- Returns the aggro holder (target of your target) or nil.
 local function Collect(list, src)
 	local mob = UnitName("target")
 	local holder = UnitExists("targettarget") and UnitName("targettarget") or nil
-	-- The estimate adds up combat text for the whole fight. A mob that heals back to full health has reset its
-	-- threat table (evade / dummy reset), so the estimate for it starts again from zero.
-	if mob and UnitHealthMax("target") and UnitHealthMax("target") > 0 then
-		if UnitHealth("target") < UnitHealthMax("target") then
+	-- A mob that heals back to full health has reset its threat table (evade / dummy reset): start again.
+	local max = UnitHealthMax("target")
+	if mob and max and max > 0 then
+		if UnitHealth("target") < max then
 			hurt[mob] = true
 		elseif hurt[mob] then
 			hurt[mob] = nil
 			dmg[mob] = nil
 		end
 	end
-	local m = mob and dmg[mob]
 	local now = GetTime()
 	local name, unit
 	for name, unit in pairs(roster) do
-		local v
-		local s = "klh"
-		if name == UnitName("player") then
-			-- your own live number: your KTM on 1.12, the engine on 1.14 (a KLHTM message runs seconds behind)
-			v = KlhSelf(mob)
-			if not v then
-				v = Engine(unit)
-				if v then s = "engine" end
-			end
+		if not UnitIsDeadOrGhost(unit) then
+			local v, s = Known(name, unit, mob, now)
+			if v then list[name] = v src[name] = s end
 		end
-		if not v then v = Klh(name, mob, now) end
-		-- players who send nothing come from the engine
-		if not v then
-			v = Engine(unit)
-			s = "engine"
-		end
-		if not v then
-			v = ((m and m[name]) or 0) + (heal[name] or 0)
-			if v <= 0 then v = nil end
-			s = "est"
-		end
-		if mob then
-			local mm = mem[mob]
-			if v and s ~= "est" then
-				-- live number: remember it for this mob
-				if not mm then mm = {} mem[mob] = mm end
-				mm[name] = {v = v, s = s}
-			elseif mm and mm[name] and (not v or mm[name].v > v) then
-				-- no live number: show what we knew last
-				v = mm[name].v
-				s = "kept"
-			end
-		end
-		if v then list[name] = v src[name] = s end
 	end
 	return holder
 end
 
 local function SourceLabel(src)
 	local k, v
-	local a, b, c, d = false, false, false, false
+	local a, b, c = false, false, false
 	for k, v in pairs(src) do
-		if v == "klh" then a = true elseif v == "engine" then b = true elseif v == "kept" then d = true else c = true end
+		if v == "sync" then a = true elseif v == "engine" then b = true else c = true end
 	end
 	local t = ""
-	if a then t = t .. "KLHTM " end
+	if a then t = t .. "synced " end
 	if b then t = t .. "engine " end
 	if c then t = t .. "estimate " end
-	if d then t = t .. "last known" end
 	return t
+end
+
+------------------------------
+--      Numbers: sync       --
+------------------------------
+
+-- Group chat traffic. KLHTM is the protocol of KLH Threat Meter, so its users see your number and you see theirs:
+--   "t <number>"   your threat. At most every 2 s (1 s for warriors, bears and whoever has aggro), the same number
+--                  again every 4 s in combat, 1 s while it grows by 20%, 0.5 s after a drop, nothing out of combat. KLH Threat Meter itself sends up to 2 per second.
+-- K5Threat is for Big Wigs players only:
+--   "m <mob>"      the mob the next numbers are for, sent when it changes
+--   "s<0|1>;<name>=<n>,...;<mob>"  numbers of players who send nothing (1 = from the 1.14 engine), one sender per mob
+--   "o;<n>;<mob>;<n>;<mob>..."  your threat on other mobs you hit, at most every 4 s and only when it changed a lot
+--   "q"            I just logged in or reloaded: send me your number
+--   "h;<name>,<name>..."  answer: players who have a threat meter
+--   "r;<name>;<n>;<mob>" / "M;<mob>"  answer: your own last number / the master target
+-- On 1.14 the number is written "1234.0": JimsProxy replaces whole numbers with its own count, which knows no
+-- fire, frost or arcane threat talents (KtmThreatBridge.cs), and KLH Threat Meter reads both forms (tonumber).
+
+local sent = {v = 0, t = -100, mob = nil}
+local askAt, force
+local told = {} -- [mob name] = number last sent for that mob
+local othersAt = 0
+local hello, helloAt -- names to tell a player who just logged in
+local answers = {} -- [name] = {at = time to answer, v, mob}
+local masterAt
+local shareTry = {}
+local lastKeep = 0
+local loadT = -100
+local late
+local asked = -100
+local deaths = {} -- [mob name] = time to forget it
+
+local function Send(prefix, text)
+	local ch = Channel()
+	if not ch then return false end
+	Compat:SendAddonMessage(prefix, text, ch)
+	T:Receive(prefix, text, UnitName("player")) -- your own panel shows exactly what the others get
+	return true
+end
+
+-- may this player give raid commands (KTM_Unit.lua:121 isplayerofficer)
+local function Officer(name)
+	local i
+	if Compat:GetRaidCount() > 0 then
+		for i = 1, Compat:GetRaidCount() do
+			local n, rank = GetRaidRosterInfo(i)
+			if n then
+				local dash = string.find(n, "-", 1, true)
+				if dash then n = string.sub(n, 1, dash - 1) end
+				if n == name then return rank and rank > 0 end
+			end
+		end
+		return false
+	end
+	local unit = roster[name]
+	if not unit then return false end
+	if Compat.isVanilla then return UnitIsPartyLeader(unit) and true or false end
+	return UnitIsGroupLeader(unit) and true or false
+end
+
+local function Foe(unit)
+	if not UnitExists(unit) or not UnitCanAttack("player", unit) or UnitIsDead(unit) or UnitIsPlayer(unit) then return nil end
+	return UnitName(unit)
+end
+
+-- The mob your number is for: the master target, your target, your target's target, the last one, the raid's.
+local function MyMob()
+	local master = Master()
+	if master then return master end
+	local mob = Foe("target") or Foe("targettarget")
+	if mob and C:Value(mob) > 0 then return mob end
+	if sent.mob and C:Value(sent.mob) > 0 then return sent.mob end
+	if mob then return mob end
+	local i, u
+	local raid = Compat:GetRaidCount()
+	for i = 1, raid > 0 and raid or Compat:GetPartyCount() do
+		u = (raid > 0 and "raid" or "party") .. i .. "target"
+		mob = Foe(u)
+		if mob and UnitAffectingCombat(u) then return mob end
+	end
+	return nil
+end
+
+local function Receive(prefix, msg, sender)
+	local now = GetTime()
+	if prefix == "KLHTM" then
+		local _, _, n, dec = string.find(msg, "^t (%-?%d+)(%.?%d*)$")
+		if n then
+			n = tonumber(n)
+			local e = sync[sender]
+			if not e then e = {t = now, v = 0, on = {}} sync[sender] = e end
+			-- a 1.14 Big Wigs player writes "1234.0"; a whole number from that player is the proxy talking
+			if dec ~= "" then e.dec = true elseif e.dec then return end
+			heard[sender] = now
+			e.t = now
+			e.v = n
+			if n <= 0 then
+				Wipe(e.on)
+			elseif e.mob then
+				e.on[e.mob] = n
+			end
+			return
+		end
+		local _, _, id = string.find(msg, "^event (%S+)$")
+		if id then
+			C:Reported(id, sender)
+			return
+		end
+		local _, _, mob = string.find(msg, "^target (.+)$")
+		if not mob and msg ~= "cleartarget" and msg ~= "clear" then return end
+		BuildRoster()
+		if not Officer(sender) then return end
+		if mob then
+			-- The sender's own target wins over the name in the message, as in KTM (KTM_MasterTarget.lua:162-182):
+			-- boss modules send short names ("Golemagg", "Sulfuron") that are not the mob's full name.
+			local unit = roster[sender]
+			local real = unit and UnitName(unit .. "target")
+			if real and real ~= UNKNOWN then mob = real end
+			klhMaster = mob
+		elseif msg == "cleartarget" then
+			klhMaster = nil
+		else
+			Wipe(sync)
+			Wipe(shared)
+			C:Reset()
+		end
+		return
+	end
+	-- K5Threat
+	peers[sender] = sender ~= UnitName("player") and now or nil
+	heard[sender] = now
+	local _, _, mob = string.find(msg, "^m (.+)$")
+	if mob then
+		local e = sync[sender]
+		if not e then e = {t = now, v = 0, on = {}} sync[sender] = e end
+		e.mob = mob
+		return
+	end
+	local _, _, eng, body, mob2 = string.find(msg, "^s([01]);([^;]*);(.+)$")
+	if eng then
+		local s = shared[mob2]
+		local rank = (eng == "1" and "0" or "1") .. sender
+		if s and now - s.t <= 5 and rank > s.rank then return end
+		s = {t = now, rank = rank, engine = eng == "1", v = {}}
+		string.gsub(body, "([^=,]+)=(%d+)", function(n, v) s.v[n] = tonumber(v) end)
+		shared[mob2] = s
+		return
+	end
+	if string.find(msg, "^o;") then
+		local e = sync[sender]
+		if not e then e = {t = now, v = 0, on = {}} sync[sender] = e end
+		string.gsub(msg, ";(%d+);([^;]+)", function(v, m) e.on[m] = tonumber(v) end)
+		return
+	end
+	local _, _, names = string.find(msg, "^h;(.+)$")
+	if names then
+		string.gsub(names, "([^,]+)", function(n)
+			if not heard[n] then heard[n] = now end
+			if hello then hello[n] = nil end
+		end)
+		return
+	end
+	local me = UnitName("player")
+	if msg == "q" then
+		if sender == me then return end
+		hello = {}
+		local n, t
+		for n, t in pairs(heard) do
+			if n ~= sender and roster[n] and now - t < HEARD_AGE then hello[n] = true end
+		end
+		helloAt = now + 0.5 + math.random() * 2.5
+		local e = sync[sender]
+		answers[sender] = {at = now + 0.5 + math.random() * 2.5, v = e and e.mob and e.on[e.mob], mob = e and e.mob}
+		if e then e.mob = nil e.dec = nil end
+		if klhMaster then masterAt = now + 0.5 + math.random() * 2.5 end
+		force = now + math.random() * 2
+		return
+	end
+	local _, _, who, v, mob3 = string.find(msg, "^r;([^;]+);(%d+);(.+)$")
+	if who then
+		answers[who] = nil
+		if who == me and late and sender ~= me then
+			C:Adopt(mob3, tonumber(v))
+			late = nil
+		end
+		return
+	end
+	local _, _, mt = string.find(msg, "^M;(.+)$")
+	if mt then
+		masterAt = nil
+		if sender ~= me and not klhMaster and now - asked < 10 then klhMaster = mt end
+	end
+end
+
+function T:Receive(prefix, msg, sender) return Receive(prefix, msg, sender) end
+
+function T:OnAddon(prefix, msg, channel, sender)
+	prefix = prefix or arg1
+	if prefix ~= "KLHTM" and prefix ~= "K5Threat" then return end
+	msg = msg or arg2
+	sender = sender or arg4
+	if type(msg) ~= "string" or type(sender) ~= "string" then return end
+	local dash = string.find(sender, "-", 1, true)
+	if dash then sender = string.sub(sender, 1, dash - 1) end
+	-- your own lines are already counted in Send; only your own KLH Threat Meter speaks without it
+	if sender == UnitName("player") and not OwnKtm() then return end
+	Receive(prefix, msg, sender)
+end
+
+local function SendNumber(now)
+	local fight = C:InCombat()
+	local mob = fight and MyMob() or sent.mob
+	local v = fight and mob and math.floor(C:Value(mob) + 0.5) or 0
+	if C.wiped then
+		-- Vanish, death, a boss reset: a zero clears your number on every mob
+		if sent.v > 0 then v = 0 else C.wiped = nil end
+	end
+	local since = now - sent.t
+	local gap
+	if v == 0 and sent.v == 0 then
+		-- a 1.14 client says "0" while it fights, so the proxy does not speak for it (KtmThreatOriginator.cs, 5 s)
+		if not fight or Compat.isVanilla then return end
+		gap = 4
+	elseif v == sent.v and mob == sent.mob then
+		gap = 4
+	elseif v < sent.v * 0.9 then
+		gap = 0.5
+	else
+		local _, cls = UnitClass("player")
+		gap = (cls == "WARRIOR" or (mob and tank.mob == mob and tank.holder == UnitName("player"))) and 1 or 2
+		if mob ~= sent.mob or v > sent.v * 1.2 then gap = 1 end
+	end
+	if force and now >= force then gap = 0.5 end
+	if since < gap then return end
+	if mob and (mob ~= sent.mob or force) then
+		if not Send("K5Threat", "m " .. mob) then return end
+	end
+	if not Send("KLHTM", "t " .. v .. (Compat.isVanilla and "" or ".0")) then return end
+	if force and now >= force then force = nil end
+	sent.v, sent.t, sent.mob = v, now, mob
+	if v == 0 then
+		C.wiped = nil
+		Wipe(told)
+	elseif mob then
+		told[mob] = v
+	end
+end
+
+-- Cleave, Multi-Shot, Blizzard, healing: your threat on mobs you do not target. All in one message.
+local function SendOthers(now)
+	if now < othersAt or not C:InCombat() or C.wiped or not sent.mob or not HasPeers() or Master() then return end
+	local t = ""
+	C:Each(function(mob, v)
+		v = math.floor(v + 0.5)
+		local old = told[mob] or 0
+		if mob ~= sent.mob and math.abs(v - old) > 200 and math.abs(v - old) > old * 0.1 then
+			local p = ";" .. v .. ";" .. mob
+			if string.len(t) + string.len(p) <= 220 then
+				t = t .. p
+				told[mob] = v
+			end
+		end
+	end)
+	if t ~= "" then
+		othersAt = now + 4
+		Send("K5Threat", "o" .. t)
+	end
+end
+
+-- Players without a threat meter: one Big Wigs player per mob sends their numbers. 1.14 clients go first (engine),
+-- then the first name in the alphabet; everyone else stays quiet while a better one is heard.
+local function SendSilent(now)
+	if not C:InCombat() or not HasPeers() then return end
+	local mob = Foe("target")
+	if not mob then return end
+	local me = UnitName("player")
+	local list = {}
+	local eng = hasNative
+	local name, unit
+	for name, unit in pairs(roster) do
+		if name ~= me and not (heard[name] and now - heard[name] < HEARD_AGE) and not UnitIsDeadOrGhost(unit) then
+			local v, s = Guess(name, unit, mob, "target")
+			if v then
+				if not silent[name] then silent[name] = now end
+				-- give a threat meter time to speak first
+				if now - silent[name] > 4 then table.insert(list, {n = name, v = v}) end
+			end
+		end
+	end
+	if table.getn(list) == 0 then return end
+	local s = shared[mob]
+	local rank = (eng and "0" or "1") .. me
+	if s and now - s.t <= 5 and s.rank < rank then shareTry[mob] = nil return end
+	if not shareTry[mob] then
+		shareTry[mob] = now + (eng and 0 or 2) + math.random() * 2
+		return
+	end
+	if now < shareTry[mob] then return end
+	shareTry[mob] = now + 2
+	table.sort(list, function(a, b) if a.v == b.v then return a.n < b.n end return a.v > b.v end)
+	local t = ""
+	local i
+	for i = 1, table.getn(list) do
+		local p = list[i].n .. "=" .. list[i].v
+		if string.len(t) + string.len(p) > 180 then break end
+		t = t .. (t == "" and "" or ",") .. p
+	end
+	Send("K5Threat", "s" .. (eng and "1" or "0") .. ";" .. t .. ";" .. mob)
+end
+
+local function Answer(now)
+	local name, a
+	for name, a in pairs(answers) do
+		if now >= a.at then
+			answers[name] = nil
+			if a.v and a.v > 0 then Send("K5Threat", "r;" .. name .. ";" .. a.v .. ";" .. a.mob) return end
+		end
+	end
+	if helloAt and now >= helloAt then
+		helloAt = nil
+		local t = ""
+		for name in pairs(hello) do
+			if string.len(t) + string.len(name) > 200 then Send("K5Threat", "h;" .. t) t = "" end
+			t = t .. (t == "" and "" or ",") .. name
+		end
+		hello = nil
+		if t ~= "" then Send("K5Threat", "h;" .. t) end
+	end
+	if masterAt and now >= masterAt then
+		masterAt = nil
+		if klhMaster then Send("K5Threat", "M;" .. klhMaster) end
+	end
+end
+
+-- Half a second after a death: forget the mob, unless the group still fights another one with the same name.
+local function Forget(now)
+	local mob, at
+	for mob, at in pairs(deaths) do
+		if now >= at then
+			deaths[mob] = nil
+			local alive = Foe("target") == mob
+			local name, unit, e
+			for name, unit in pairs(roster) do
+				if Foe(unit .. "target") == mob then alive = true end
+			end
+			if not alive then
+				dmg[mob] = nil
+				shared[mob] = nil
+				for name, e in pairs(sync) do e.on[mob] = nil end
+				C:Died(mob)
+				if mob == klhMaster then klhMaster = nil end -- KTM drops a dead master target too (KTM_MasterTarget.lua bossdeath)
+			end
+		end
+	end
+end
+
+-- A player who left combat (end of the fight, death, Vanish) has no threat. Everyone can see that, so every panel
+-- drops the number, also for players whose own meter never sends a zero.
+local function Left(now)
+	local name, e
+	for name, e in pairs(sync) do
+		local unit = roster[name]
+		if unit and now - e.t > 3 and UnitIsVisible(unit) and not UnitAffectingCombat(unit) then
+			e.v = 0
+			Wipe(e.on)
+		end
+	end
+end
+
+-- Runs four times per second, also while the panel is hidden or switched off.
+function T:Tick()
+	local now = GetTime()
+	local started = C:Tick()
+	if started == "late" then late = true elseif started then late = nil end
+	if late and now - loadT > 10 then late = nil end
+	if C:InCombat() and now - lastKeep >= 2 then
+		lastKeep = now
+		self.db.profile.keep = C:Export()
+	elseif not C:InCombat() and self.db.profile.keep and now - loadT > 6 then
+		self.db.profile.keep = nil
+	end
+	tank.mob = Foe("target")
+	tank.holder = UnitName("targettarget")
+	if next(deaths) then Forget(now) end
+	if not InGroup() then
+		askAt = now + 0.5
+		return
+	end
+	if now - lastRoster >= 1 then lastRoster = now BuildRoster() Left(now) end
+	if askAt and now >= askAt then
+		askAt = nil
+		asked = now
+		Send("K5Threat", "q")
+	end
+	if not OwnKtm() then
+		if not askAt then
+			if not libOff then QuietKtmClassic(true) end
+			SendNumber(now)
+			SendOthers(now)
+		end
+	end
+	SendSilent(now)
+	Answer(now)
+end
+
+-- Threat reset (Kel'Thuzad Chains, phase 2): every player's count starts again.
+function T:Reset()
+	Wipe(dmg)
+	Wipe(hurt)
+	Wipe(heal)
+	Wipe(sync)
+	Wipe(shared)
+	C:Reset()
+	warned = false
+end
+
+-- Raid leader or officer without KLH Threat Meter: tell its users to reset too.
+function T:ClearRaid()
+	Send("KLHTM", "clear")
+end
+
+function T:OnDeath(msg)
+	local text = msg or arg1
+	if type(text) ~= "string" then return end
+	local _, _, mob = string.find(text, "^(.+) dies%.$")
+	if not mob then _, _, mob = string.find(text, "^You have slain (.+)!$") end
+	if mob then deaths[mob] = GetTime() + 0.5 end
 end
 
 ------------------------------
@@ -520,6 +885,7 @@ function T:SetupFrames()
 		accum = accum + (a2 or arg1 or 0)
 		if accum >= REFRESH then
 			accum = 0
+			T:Tick()
 			T:Refresh()
 		end
 	end)
@@ -603,7 +969,8 @@ local function Paint(list, holder, label, me)
 	local sorted = {}
 	local name, v
 	for name, v in pairs(list) do table.insert(sorted, {name = name, v = v}) end
-	table.sort(sorted, function(a, b) return a.v > b.v end)
+	-- equal numbers: by name, so every client has the same order
+	table.sort(sorted, function(a, b) if a.v == b.v then return a.name < b.name end return a.v > b.v end)
 	local n = table.getn(sorted)
 	local want = T.db.profile.rows
 	if want > MAX_ROWS then want = MAX_ROWS end
@@ -680,7 +1047,6 @@ function T:Refresh()
 	end
 	BuildRoster()
 	local list, src = {}, {}
-	ScanOthers()
 	local holder = Collect(list, src)
 	local me = UnitName("player")
 	if not next(list) then
@@ -704,7 +1070,7 @@ function T:Refresh()
 		warned = false
 	end
 	-- pre-pull warning: measured against the pull line of the holder's threat
-	local mine = list[me] or 0
+	local mine = Live(UnitName("target")) or 0 -- your number right now, not the one sent last
 	local line = 0
 	if holder and holder ~= me and list[holder] then
 		local melee = false
@@ -752,42 +1118,114 @@ local HEAL_EVENTS = {
 	"SPELL_SELF_BUFF", "SPELL_PARTY_BUFF", "SPELL_FRIENDLYPLAYER_BUFF",
 	"SPELL_PERIODIC_SELF_BUFFS", "SPELL_PERIODIC_PARTY_BUFFS", "SPELL_PERIODIC_FRIENDLYPLAYER_BUFFS",
 }
+local route = {} -- [event] = 1 damage, 2 healing, 3 only the own count
+
+-- One handler for all combat text: first the rough estimate of everyone, then the exact count of your own threat.
+function T:OnText(msg)
+	local text = msg or arg1
+	local r = route[event]
+	if r == 1 then self:OnDamage(text) elseif r == 2 then self:OnHeal(text) end
+	if r then C:Text(event, text) end
+end
+
+function T:OnYell(msg)
+	C:Yell(msg or arg1)
+end
+
+function T:PLAYER_DEAD() C:Reset() end
+
+-- 1.12: text. 1.14.2: error type, text.
+function T:UI_ERROR_MESSAGE(a, b)
+	if ERR_FEIGN_DEATH_RESISTED and (a == ERR_FEIGN_DEATH_RESISTED or b == ERR_FEIGN_DEATH_RESISTED or arg1 == ERR_FEIGN_DEATH_RESISTED) then
+		C:FeignResisted()
+	end
+end
+
+-- last moment before a reload: keep the count
+function T:PLAYER_LEAVING_WORLD()
+	self.db.profile.keep = C:Export()
+end
 
 function T:OnEnable()
-	local i
-	for i = 1, table.getn(DAMAGE_EVENTS) do self:RegisterEvent("CHAT_MSG_" .. DAMAGE_EVENTS[i], "OnDamage") end
-	for i = 1, table.getn(HEAL_EVENTS) do self:RegisterEvent("CHAT_MSG_" .. HEAL_EVENTS[i], "OnHeal") end
+	local i, ev
+	C:Setup()
+	C:Import(self.db.profile.keep)
+	C:HookSunder()
+	C.active = true
+	for ev in pairs(C.events) do route["CHAT_MSG_" .. ev] = 3 end
+	for i = 1, table.getn(DAMAGE_EVENTS) do route["CHAT_MSG_" .. DAMAGE_EVENTS[i]] = 1 end
+	for i = 1, table.getn(HEAL_EVENTS) do route["CHAT_MSG_" .. HEAL_EVENTS[i]] = 2 end
+	for ev in pairs(route) do self:RegisterEvent(ev, "OnText") end
 	Compat:RegisterAddonPrefix("KLHTM")
+	Compat:RegisterAddonPrefix("K5Threat")
 	self:RegisterEvent("CHAT_MSG_ADDON", "OnAddon")
+	self:RegisterEvent("CHAT_MSG_MONSTER_YELL", "OnYell")
+	self:RegisterEvent("CHAT_MSG_MONSTER_EMOTE", "OnYell")
 	self:RegisterEvent("CHAT_MSG_COMBAT_HOSTILE_DEATH", "OnDeath")
 	self:RegisterEvent("PLAYER_REGEN_DISABLED")
 	self:RegisterEvent("PLAYER_REGEN_ENABLED")
+	self:RegisterEvent("PLAYER_DEAD")
+	self:RegisterEvent("PLAYER_LEAVING_WORLD")
+	local _, cls = UnitClass("player")
+	if cls == "HUNTER" then self:RegisterEvent("UI_ERROR_MESSAGE") end
 	active = UnitAffectingCombat and UnitAffectingCombat("player") and true or false
+	loadT = GetTime()
+	askAt = loadT + 0.5
+	BuildRoster()
 	self:SetupFrames()
 end
 
 function T:OnDisable()
+	C.active = false
+	QuietKtmClassic(false)
 	if anchor then anchor:Hide() end
 end
 
 function T:PLAYER_REGEN_DISABLED()
 	active = true
-	Wipe(mem)
 	Wipe(dmg)
 	Wipe(hurt)
 	Wipe(heal)
+	Wipe(silent)
 	lastHolder = nil
 	warned = false
 	BuildRoster()
+	self:Tick()
 end
 
 function T:PLAYER_REGEN_ENABLED()
 	active = false
-	Wipe(mem)
 	Wipe(dmg)
 	Wipe(heal)
 	warned = false
+	self:Tick()
 	self:Refresh()
+end
+
+C.Send = function(body)
+	if not OwnKtm() and InGroup() then Send("KLHTM", body) end
+end
+C.IsFriend = function(name) return roster[name] ~= nil end
+C.GetUnit = function(name)
+	if name == UnitName("player") then return "player" end
+	if roster[name] then return roster[name] end
+	-- pets: raidpet3, partypet1, pet
+	local who, unit
+	for who, unit in pairs(roster) do
+		local pet = unit == "player" and "pet" or string.gsub(unit, "^(%a+)(%d+)$", "%1pet%2")
+		if UnitName(pet) == name then return pet end
+	end
+	return nil
+end
+-- for Taunt: threat of the player the mob was on
+C.GetThreat = function(name, mob)
+	if name == UnitName("player") then
+		if tank.mob ~= mob or tank.holder == name then return nil end -- it was on you already
+		name = tank.holder
+	end
+	local unit = name and roster[name]
+	if not unit then return nil end
+	return (Known(name, unit, mob, GetTime()))
 end
 
 -- Config mode (Gui\Demo.lua): the panel shows sample rows so position and scale can be set.
