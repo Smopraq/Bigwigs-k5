@@ -117,7 +117,7 @@ end
 
 function module:OnEngage()
 	if UnitName("target") == "Heigan the Unclean" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Heigan the Unclean")
+		BigWigs:KTM_SetTarget("Heigan the Unclean")
 	end
 	if self.db.profile.teleport then
 		self:Bar(L["toPlatform_bar"], timer.toPlatform, icon.toPlatform, true, "white")

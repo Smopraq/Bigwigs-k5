@@ -112,7 +112,7 @@ end
 
 function module:OnEngage()
 	if UnitName("target") == "Instructor Razuvious" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Instructor Razuvious")
+		BigWigs:KTM_SetTarget("Instructor Razuvious")
 	end
 	if self.db.profile.shout then
 		self:DelayedMessage(timer.firstShout - 7, L["shout7secwarn"], "Urgent")

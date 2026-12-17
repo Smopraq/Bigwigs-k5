@@ -4,6 +4,7 @@
 - New threat meter (Raid tools > Threat meter): panel with every group member's threat on your target, the same list on 1.12.1 and 1.14.2. Big Wigs counts your own threat (rules, talents, gear and boss effects of KLH Threat Meter 17.35, kept per mob) and sends it to the group in KTM's own format, so KTM and KTMClassic users are included. Players without a threat meter come from the 1.14 threat engine or the combat text, sent by one Big Wigs player per mob. Numbers survive a reload, a crash and a late join. "Mob now on X" follows the mob's target; the pre-pull warning uses the 110% melee / 130% ranged pull line. Threat clears with every KTM reset (Kel'Thuzad Chains, phase 2), also without KTM installed. Optional threat log.
 - 1.14.2: a Big Wigs player's number is no longer replaced by the JimsProxy threat engine, which does not know the threat talents of mages (a fire mage showed 1.43 times too much).
 - 1.14.2: fully absorbed spells now produce the same combat line as on 1.12.1.
+- Fixed a Lua error at the pull of 26 bosses for raid leaders and officers without KLH Threat Meter (always on 1.14.2): the boss modules called KTM directly. Big Wigs now sends the raid target and the threat reset itself, so KTM users still get them.
 
 ## 3.0.4
 - BWL Suppression Room: the rogue whisper for an armed Suppression Device is now off by default. Turn it on with the "Whisper Rogues" option. Untested in game.

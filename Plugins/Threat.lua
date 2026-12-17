@@ -652,7 +652,7 @@ end
 
 -- Cleave, Multi-Shot, Blizzard, healing: your threat on mobs you do not target. All in one message.
 local function SendOthers(now)
-	if now < othersAt or not C:InCombat() or C.wiped or not sent.mob or not HasPeers() or Master() then return end
+	if now < othersAt or not C:InCombat() or C.wiped or not sent.mob or not HasPeers() then return end
 	local t = ""
 	C:Each(function(mob, v)
 		v = math.floor(v + 0.5)
@@ -820,7 +820,21 @@ end
 
 -- Raid leader or officer without KLH Threat Meter: tell its users to reset too.
 function T:ClearRaid()
-	Send("KLHTM", "clear")
+	BuildRoster()
+	if Officer(UnitName("player")) then Send("KLHTM", "clear") end
+end
+
+-- The same for the master target; nil takes it off.
+function T:SetMaster(name)
+	BuildRoster()
+	if not Officer(UnitName("player")) then return end
+	if name then Send("KLHTM", "target " .. name)
+	elseif klhMaster then Send("KLHTM", "cleartarget") end
+end
+
+-- true without a master target too, as in KTM (KTM_MasterTarget.lua targetismaster)
+function T:IsMaster(name)
+	return klhMaster == nil or klhMaster == name
 end
 
 function T:OnDeath(msg)

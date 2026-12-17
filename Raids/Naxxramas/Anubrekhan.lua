@@ -91,7 +91,7 @@ end
 
 function module:OnEngage()
 	if UnitName("target") == "Anub'Rekhan" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Anub'Rekhan")
+		BigWigs:KTM_SetTarget("Anub'Rekhan")
 	end
 	if self.db.profile.locust then
 		self:Bar(L["swarmCD_bar"], timer.locustSwarmCD, icon.locust, true, "green")

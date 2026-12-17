@@ -203,9 +203,27 @@ end
 ------------------------------
 BigWigs.forceReset = nil;
 
+-- The raid commands of KLH Threat Meter. With KTM installed it sends them, without it (always on 1.14.2) the
+-- threat module does (Plugins\Threat.lua), in the same format, so boss modules never depend on KTM.
+function BigWigs:KTM_SetTarget(name)
+	if type(klhtm) == "table" then klhtm.net.sendmessage("target " .. name)
+	elseif BigWigsThreat then BigWigsThreat:SetMaster(name) end
+end
+
+function BigWigs:KTM_IsTarget(name)
+	if type(klhtm) == "table" then return klhtm.target.targetismaster(name) == true end
+	return BigWigsThreat == nil or BigWigsThreat:IsMaster(name)
+end
+
+function BigWigs:KTM_ClearRaid()
+	if type(klhtm) == "table" then klhtm.net.clearraidthreat()
+	elseif BigWigsThreat then BigWigsThreat:ClearRaid() end
+end
+
 function BigWigs:KTM_ClearTarget(forceReset)
-	if IsAddOnLoaded("KLHThreatMeter") and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.clearmastertarget()
+	if BigWigsK5Compat:IsRaidLeaderOrOfficer() then
+		if type(klhtm) == "table" then klhtm.net.clearmastertarget()
+		elseif BigWigsThreat then BigWigsThreat:SetMaster(nil) end
 		if forceReset then
 			BigWigsKtm:KTM_Reset()
 		end

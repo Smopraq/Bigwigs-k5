@@ -146,7 +146,7 @@ function module:OnEngage()
 		self:IntervalBar(L["volley_bar"], timer.earliestVolley, timer.latestVolley, icon.volley)
 	end
 	if UnitName("target") == "Viscidus" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Viscidus")
+		BigWigs:KTM_SetTarget("Viscidus")
 	end
 end
 
@@ -179,9 +179,9 @@ end
 
 function module:Event(msg)
 	if string.find(msg, L["hit_trigger"]) then
-		if klhtm.target.targetismaster("Viscidus") ~= true then
+		if not BigWigs:KTM_IsTarget("Viscidus") then
 			if UnitName("target") == "Viscidus" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-				klhtm.net.sendmessage("target " .. "Viscidus")
+				BigWigs:KTM_SetTarget("Viscidus")
 			end
 		end
 	end
@@ -197,6 +197,6 @@ function module:Emote(arg1)
 		self:Message(L["explode_warn"], "Important")
 		self:Bar(L["dpsgo_bar"], timer.killslimes, icon.killslimes)
 		self:DelayedMessage(timer.killslimes, L["dpsout_warn"], "Urgent", nil, nil, true)
-		klhtm.net.clearraidthreat()
+		BigWigs:KTM_ClearRaid()
 	end
 end

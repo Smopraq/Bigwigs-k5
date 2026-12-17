@@ -113,7 +113,7 @@ function module:OnEngage()
 	self:RemoveBar("Sewage Slimes")
 	self:CancelDelayedMessage("Sewage Slimes in 10 seconds")
 	if UnitName("target") == "Grobbulus" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Grobbulus")
+		BigWigs:KTM_SetTarget("Grobbulus")
 	end
 	if self.db.profile.enrage then
 		self:Bar(L["enrage_bar"], timer.enrage, icon.enrage, true, "white")

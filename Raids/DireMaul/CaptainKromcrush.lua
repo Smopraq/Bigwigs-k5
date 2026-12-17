@@ -87,7 +87,7 @@ function module:OnEngage()
 	end
 	self:Bar(L["fearBar"], timer.fear, icon.fear, true, "white")
 	if UnitName("target") == "Captain Kromcrush" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Captain Kromcrush")
+		BigWigs:KTM_SetTarget("Captain Kromcrush")
 	end
 end
 

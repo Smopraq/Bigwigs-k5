@@ -92,7 +92,7 @@ function module:OnEngage()
 		self:DelayedMessage(timer.firstKnockback - 3, L["knockbackannounce"], "Urgent")
 	end
 	if UnitName("target") == "Sulfuron" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Sulfuron")
+		BigWigs:KTM_SetTarget("Sulfuron")
 	end
 end
 

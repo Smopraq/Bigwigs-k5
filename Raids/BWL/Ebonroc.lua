@@ -91,7 +91,7 @@ end
 
 function module:OnEngage()
 	if UnitName("target") == "Ebonroc" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Ebonroc")
+		BigWigs:KTM_SetTarget("Ebonroc")
 	end
 	if self.db.profile.wingbuffet then
 		self:Bar(L["wingbuffet1_bar"], timer.wingbuffet, icon.wingbuffet, true, "blue")

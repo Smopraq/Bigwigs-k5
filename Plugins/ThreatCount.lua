@@ -6,6 +6,7 @@
 --  * healing and power gains are split over the mobs you fight, as the server does;
 --  * Improved Righteous Fury raises the Righteous Fury bonus by 50% (1.12.1 spell text), not by 0.5;
 --  * Plagueheart also lowers the damage over time spells its set bonus names (KTM has a typo there);
+--  * Bonescythe works with 6 or more pieces (KTM: exactly 6);
 --  * Hamstring and Thunder Clap have their extra threat (LibThreatClassic2 values; both are in the server cores).
 -- Plugins\Threat.lua shows and sends the number. Lua 5.0 syntax only.
 

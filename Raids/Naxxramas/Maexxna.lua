@@ -107,7 +107,7 @@ end
 
 function module:OnEngage()
 	if UnitName("target") == "Maexxna" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Maexxna")
+		BigWigs:KTM_SetTarget("Maexxna")
 	end
 	if self.db.profile.poison then
 		self:IntervalBar(L["poison_bar"], timer.poison[1], timer.poison[2], icon.poison, true, "green")

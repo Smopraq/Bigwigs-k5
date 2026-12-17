@@ -135,7 +135,7 @@ function module:OnEngage()
 	self:EmergeCheck()
 	sonsdead = 0
 	if UnitName("target") == "Ragnaros" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Ragnaros")
+		BigWigs:KTM_SetTarget("Ragnaros")
 	end
 end
 

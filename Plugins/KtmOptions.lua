@@ -51,7 +51,6 @@ BigWigsKtm.consoleOptions = {
 
 function BigWigsKtm:KTM_Reset()
 	if self.db.profile.enable then
-		if type(klhtm) == "table" then klhtm.net.clearraidthreat()
-		elseif BigWigsThreat then BigWigsThreat:ClearRaid() end
+		BigWigs:KTM_ClearRaid()
 	end
 end

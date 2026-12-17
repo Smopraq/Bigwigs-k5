@@ -57,7 +57,7 @@ end
 
 function module:OnEngage()
 	if UnitName("target") == "Buru the Gorger" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Buru the Gorger")
+		BigWigs:KTM_SetTarget("Buru the Gorger")
 	end
  p2 = false
  end

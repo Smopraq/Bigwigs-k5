@@ -142,7 +142,7 @@ function module:OnEngage()
 	end
 	self:Sync("LucifronShock")
 	if UnitName("target") == "Lucifron" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "Lucifron")
+		BigWigs:KTM_SetTarget("Lucifron")
 	end
 end
 

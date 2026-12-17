@@ -101,7 +101,7 @@ end
 
 function module:OnEngage()
 	if UnitName("target") == "General Drakkisath" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
-		klhtm.net.sendmessage("target " .. "General Drakkisath")
+		BigWigs:KTM_SetTarget("General Drakkisath")
 	end
 	addsDead = 0
 end
