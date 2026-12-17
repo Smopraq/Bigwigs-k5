@@ -71,7 +71,7 @@ Settings are saved under their own names (`BigWigsK5DB` and others), separate fr
 
 ## Threat panel
 
-Raid tools > Threat meter shows every group member's threat on your target and warns before you pull aggro. Per player it uses, in this order: the number from their own KLH Threat Meter (KLHTM, works on both clients), the 1.14 threat engine, and last a labelled estimate from combat text. The panel names the sources in use. "Mob now on X" follows the mob's real target; the pre-pull warning measures against the server's pull line (110% melee, 130% ranged).
+Raid tools > Threat meter shows every group member's threat on your target and warns before you pull aggro. Per player it uses, in this order: the number from their own KLH Threat Meter (KLHTM, works on both clients; on 1.12 your own number is read directly from your own KLH Threat Meter), the 1.14 threat engine, and last a labelled estimate from combat text. The panel names the sources in use. "Mob now on X" follows the mob's real target; the pre-pull warning measures against the server's pull line (110% melee, 130% ranged).
 
 On 1.14.2 the engine needs `ThreatEngine=true` in `HermesProxy.config` of JimsProxy. Without it, K5 relies on KLHTM numbers and the estimate. Numbers between KLHTM updates are a trend only.
 

@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- New threat meter (Raid tools > Threat meter): panel with every group member's threat on your target. Sources per player: their own KLHTM number (both clients), the 1.14 threat engine, then a labelled estimate. Rising numbers are extended between updates as a trend. "Mob now on X" follows the mob's target; the pre-pull warning uses the 110% melee / 130% ranged pull line. Threat clears with every KTM reset (Kel'Thuzad Chains, phase 2). Optional threat log for comparing meters. Untested in game.
+- New threat meter (Raid tools > Threat meter): panel with every group member's threat on your target. Sources per player: their own KLHTM number (both clients; on 1.12 your own comes straight from your KLH Threat Meter), the 1.14 threat engine, then a labelled estimate. Rising numbers are extended between updates as a trend. "Mob now on X" follows the mob's target; the pre-pull warning uses the 110% melee / 130% ranged pull line. Threat clears with every KTM reset (Kel'Thuzad Chains, phase 2). Optional threat log for comparing meters. Untested in game.
 
 ## 3.0.4
 - BWL Suppression Room: the rogue whisper for an armed Suppression Device is now off by default. Turn it on with the "Whisper Rogues" option. Untested in game.

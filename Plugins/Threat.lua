@@ -5,6 +5,7 @@
 -- Sources, best first, per player (the panel names the ones in use):
 --  1. KLHTM: the number a player's own KLH Threat Meter broadcasts (addon prefix KLHTM, "t <int>").
 --     Used on both clients. A 1.12 player's own number beats the 1.14 engine, which overcounts remote 1.12 players.
+--     On 1.12 your own number is read straight from your own KLH Threat Meter, not from a message.
 --  2. Engine: UnitDetailedThreatSituation, filled by JimsProxy (ThreatEngine=true) on 1.14.2.
 --  3. Estimate: damage 1 point, healing 0.5 point, from combat text. Only a labelled fallback.
 -- Between two KLHTM updates (about 3 s apart) a rising number is extended as a TREND for display only.
@@ -252,6 +253,37 @@ local function Engine(unit, mobUnit)
 	return nil
 end
 
+-- 1.12: the player's own KLH Threat Meter, when it is loaded and running (KTM_Core.lua:37 global klhtm,
+-- isloaded/isenabled KTM_Core.lua:83-84).
+local function OwnKtm()
+	if not Compat.isVanilla or type(klhtm) ~= "table" then return nil end
+	if klhtm.isloaded ~= true or klhtm.isenabled == false then return nil end
+	if type(klhtm.table) ~= "table" or type(klhtm.table.getraidthreat) ~= "function" then return nil end
+	return klhtm
+end
+
+-- The raid's master target. Your own KTM knows it best (KTM_MasterTarget.lua:162 setrequest).
+local function Master()
+	local k = OwnKtm()
+	if k and type(k.target) == "table" then return k.target.mastertarget end
+	return klhMaster
+end
+
+-- Your own number on 1.12, computed the way KTM broadcasts it (KTM_Net.lua:433-437): 0 out of combat,
+-- else getraidthreat() rounded (KTM_Tables.lua:171). Like every KLHTM number it belongs to the master target.
+local function KlhSelf(mob)
+	local k = OwnKtm()
+	if not k then return nil end
+	local master = Master()
+	if master and mob and master ~= mob then return nil end
+	local st = type(k.my) == "table" and k.my.states and k.my.states.incombat
+	if not st then return nil end
+	if st.value ~= true then return 0 end
+	local ok, v = pcall(k.table.getraidthreat)
+	if ok and type(v) == "number" then return math.floor(0.5 + v) end
+	return nil
+end
+
 -- KLHTM message: "t <int>", "target <mob>", "cleartarget", "clear"
 function T:OnAddon(prefix, msg, channel, sender)
 	prefix = prefix or arg1
@@ -265,9 +297,10 @@ function T:OnAddon(prefix, msg, channel, sender)
 	local _, _, n = string.find(msg, "^t (%-?%d+)")
 	if n then
 		n = tonumber(n)
-		if klhMaster then
-			local mm = mem[klhMaster]
-			if not mm then mm = {} mem[klhMaster] = mm end
+		local master = Master()
+		if master then
+			local mm = mem[master]
+			if not mm then mm = {} mem[master] = mm end
 			mm[sender] = {v = n, s = "klh"}
 		end
 		local e = klh[sender]
@@ -282,6 +315,12 @@ function T:OnAddon(prefix, msg, channel, sender)
 	end
 	local _, _, mob = string.find(msg, "^target (.+)$")
 	if mob then
+		-- The sender's own target wins over the name in the message, as in KTM (KTM_MasterTarget.lua:162-182):
+		-- boss modules send short names ("Golemagg", "Sulfuron") that are not the mob's full name.
+		BuildRoster()
+		local unit = roster[sender]
+		local real = unit and UnitName(unit .. "target")
+		if real and real ~= UNKNOWN then mob = real end
 		klhMaster = mob
 	elseif msg == "cleartarget" then
 		klhMaster = nil
@@ -349,7 +388,8 @@ end
 local function Klh(name, mob, now)
 	local e = klh[name]
 	if not e or now - e.t > KLH_AGE then return nil end
-	if klhMaster and mob and klhMaster ~= mob then return nil end
+	local master = Master()
+	if master and mob and master ~= mob then return nil end
 	local dt = now - e.t
 	if dt > TREND_MAX then dt = TREND_MAX end
 	return e.v + e.rate * dt
@@ -374,8 +414,10 @@ local function Collect(list, src)
 	local now = GetTime()
 	local name, unit
 	for name, unit in pairs(roster) do
-		local v = Klh(name, mob, now)
+		local v
 		local s = "klh"
+		if name == UnitName("player") then v = KlhSelf(mob) end
+		if not v then v = Klh(name, mob, now) end
 		-- on 1.14 your own number and players who send nothing come from the engine
 		if not v and name ~= UnitName("player") or (not v and not Compat.isVanilla) then
 			v = Engine(unit)
