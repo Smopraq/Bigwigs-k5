@@ -58,12 +58,12 @@ L:RegisterTranslations("enUS", function() return {
 
 	teleport_cmd = "teleport",
 	teleport_name = "Teleport",
-	teleport_desc = "Warn when Majordomo teleports a player (his threat resets) and show a bar for the next Teleport",
+	teleport_desc = "Warn when Majordomo teleports a player and show a bar for the next Teleport",
 	teleport_trigger = "Majordomo Executus casts Teleport",
 	teleport_target_trigger = "Majordomo Executus casts Teleport on (.+)%.",
 	you = "you",
-	teleport_warn = "Teleport! Threat reset",
-	teleport_warn_target = "Teleport: %s! Threat reset",
+	teleport_warn = "Teleport!",
+	teleport_warn_target = "Teleport: %s!",
 	teleport_bar = "Next Teleport",
 } end)
 
@@ -71,11 +71,15 @@ local timer = {
 	shieldDuration = 10,
 	shieldInterval = 30,
 	firstShield = 10,
-	-- vmangos boss_majordomo_executus.cpp: first 10-30 s, then 20-30 s after each Teleport
-	firstTeleportMin = 10,
-	firstTeleportMax = 30,
-	teleportMin = 20,
-	teleportMax = 30,
+	-- Kronos V combat logs, 21 pulls: Teleports come in pairs. His current target goes first (16.3-20.2 s after the
+	-- pull), a random player follows 5.0-9.9 s later, and the next pair starts 15.2-24.7 s after that.
+	firstTeleportMin = 16,
+	firstTeleportMax = 21,
+	secondTeleportMin = 5,
+	secondTeleportMax = 10,
+	nextPairMin = 15,
+	nextPairMax = 25,
+	pairGap = 12, -- a Teleport this soon after the last one is the second of its pair
 }
 
 local icon = {
@@ -94,6 +98,7 @@ local syncName = {
 }
 
 local _, playerClass = UnitClass("player")
+local lastTeleport -- time of the first Teleport of a pair, nil after the second
 
 module.wipemobs = { L["elitename"], L["healername"] }
 module:RegisterYellEngage(L["engage_trigger"])
@@ -111,7 +116,7 @@ function module:OnEnable()
 
 	self:ThrottleSync(2, syncName.dmg)
 	self:ThrottleSync(2, syncName.magic)
-	self:ThrottleSync(5, syncName.teleport)
+	self:ThrottleSync(3, syncName.teleport) -- the second Teleport of a pair can follow after 5.0 s
 end
 
 function module:OnSetup()
@@ -127,6 +132,7 @@ function module:OnEngage()
 		self:Bar(L["shield_bar"], timer.firstShield, icon.shield)
 		self:DelayedMessage(timer.firstShield - 5, L["shield_warn_soon"], "Urgent", nil, nil, true)
 	end
+	lastTeleport = nil
 	if self.db.profile.teleport then
 		self:IntervalBar(L["teleport_bar"], timer.firstTeleportMin, timer.firstTeleportMax, icon.teleport)
 	end
@@ -186,13 +192,20 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 end
 
 function module:Teleport(target)
+	local now = GetTime()
+	local second = lastTeleport and now - lastTeleport < timer.pairGap
+	lastTeleport = not second and now or nil
 	if not self.db.profile.teleport then return end
 	if target and target ~= "" then
 		self:Message(string.format(L["teleport_warn_target"], target), "Important")
 	else
 		self:Message(L["teleport_warn"], "Important")
 	end
-	self:IntervalBar(L["teleport_bar"], timer.teleportMin, timer.teleportMax, icon.teleport)
+	if second then
+		self:IntervalBar(L["teleport_bar"], timer.nextPairMin, timer.nextPairMax, icon.teleport)
+	else
+		self:IntervalBar(L["teleport_bar"], timer.secondTeleportMin, timer.secondTeleportMax, icon.teleport)
+	end
 end
 
 function module:MagicShield()

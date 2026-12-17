@@ -1,9 +1,8 @@
 # Changelog
 
 ## Unreleased
-- AQ40 Skeram: new "Teleport (blink) Alert" when Skeram teleports to another platform (each teleport resets his threat; one alert per teleport, also when his images teleport with him at a split) and new "Arcane Explosion Alert" when he begins to cast it. No blink bar: the vanilla cores give blink a random 10-18 s (vmangos) or 10-30 s (cmangos) interval. Untested in game.
-- MC Majordomo: new "Teleport" option. Warns when he teleports a player (with the name when the combat log gives it; his threat resets) and shows a "Next Teleport" interval bar, 10-30 s after the pull, then 20-30 s after every Teleport (vmangos). The bar re-syncs to every real Teleport. Fixed: the stop-casting / melee-out sounds for Magic Reflection and Damage Shield never played (the code read a "sound" option, the option is "sounds"). Shield timers unchanged. Untested in game.
-- MC Golemagg: new "Pyroblast bar", first 7 s after the pull, then every 7 s (vmangos and cmangos agree); the bar re-syncs to every real Pyroblast hit or resist. Untested in game.
+- MC Majordomo: new "Teleport" option. Warns when he teleports a player (with the name when the combat log gives it) and shows a "Next Teleport" interval bar, timed from 21 Kronos V pulls: first 16-21 s after the pull, the second of each pair 5-10 s later, the next pair 15-25 s after that. The 1.12 combat log has no line for his Teleport, so on 1.12 the warning and the re-sync come from raid members who run K5 on 1.14. Fixed: the stop-casting / melee-out sounds for Magic Reflection and Damage Shield never played (the code read a "sound" option, the option is "sounds"). Shield timers unchanged. Untested in game.
+- MC Golemagg: new "Pyroblast bar", an interval bar of 5-7 s from the pull and from every real Pyroblast hit or resist, timed from 29 Kronos V pulls. Untested in game.
 ## 3.0.4
 - BWL Suppression Room: the rogue whisper for an armed Suppression Device is now off by default. Turn it on with the "Whisper Rogues" option. Untested in game.
 - 1.12.1: fixed the AceConsole console error in Dire Maul (spaces are stripped from zone keys in the boss options). Untested in game.

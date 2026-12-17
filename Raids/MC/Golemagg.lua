@@ -38,15 +38,17 @@ L:RegisterTranslations("enUS", function() return {
 
 	pyroblast_cmd = "pyroblast",
 	pyroblast_name = "Pyroblast bar",
-	pyroblast_desc = "Shows a bar for Golemagg's next Pyroblast on a random player (every 7 s)",
+	pyroblast_desc = "Shows a bar for Golemagg's next Pyroblast on a random player (every 5.5 to 7 s)",
 	pyroblast_trigger = "^Golemagg the Incinerator's Pyroblast",
 	pyroblast_bar = "Next Pyroblast",
 } end)
 
 local timer = {
 	magma = 600,
-	-- vmangos and cmangos boss_golemagg.cpp: first Pyroblast 7 s after pull, then every 7 s
-	pyroblast = 7,
+	-- Kronos V combat logs, 29 pulls: first Pyroblast about 6 s after the pull, then a cast every 5.5-7 s.
+	-- The bar restarts on the hit (up to 1.2 s flight), which puts 9 of 10 next hits 5-7 s later.
+	pyroblastMin = 5,
+	pyroblastMax = 7,
 }
 
 local icon = {
@@ -90,7 +92,7 @@ function module:OnEngage()
 	end
 	eat = 0
 	if self.db.profile.pyroblast then
-		self:Bar(L["pyroblast_bar"], timer.pyroblast, icon.pyroblast)
+		self:IntervalBar(L["pyroblast_bar"], timer.pyroblastMin, timer.pyroblastMax, icon.pyroblast)
 	end
 end
 
@@ -142,7 +144,7 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 	elseif sync == syncName.enrage and self.db.profile.enraged then
 		self:Enraged()
 	elseif sync == syncName.pyroblast and self.db.profile.pyroblast then
-		self:Bar(L["pyroblast_bar"], timer.pyroblast, icon.pyroblast)
+		self:IntervalBar(L["pyroblast_bar"], timer.pyroblastMin, timer.pyroblastMax, icon.pyroblast)
 	end
 end
 
