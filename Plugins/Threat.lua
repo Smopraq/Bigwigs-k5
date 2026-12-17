@@ -2,13 +2,15 @@
 -- A flat panel (same look as the Proximity panel) with the threat of every group member on your current
 -- target, plus a warning when you come close to pulling aggro. Lua 5.0 syntax only.
 --
--- Kronos is a vanilla server and sends no threat numbers, so the values are an ESTIMATE built from the
--- combat text the addon already uses on both clients: damage counts 1 point per damage, healing 0.5
--- per heal (no class, stance or talent modifiers, no taunts). Combat text only reaches you from inside
--- the combat log range (see the Combat log range page). On 1.14.2 the English text is rebuilt from the combat
--- log by CombatTranslator.lua, so the same parser serves both clients. If the client has
--- UnitDetailedThreatSituation and it returns values for your target, those real values are used instead.
--- The unit that has aggro is the target of your target (the tank).
+-- Sources, best first, per player (the panel names the ones in use):
+--  1. KLHTM: the number a player's own KLH Threat Meter broadcasts (addon prefix KLHTM, "t <int>").
+--     Used on both clients. A 1.12 player's own number beats the 1.14 engine, which overcounts remote 1.12 players.
+--  2. Engine: UnitDetailedThreatSituation, filled by JimsProxy (ThreatEngine=true) on 1.14.2.
+--  3. Estimate: damage 1 point, healing 0.5 point, from combat text. Only a labelled fallback.
+-- Between two KLHTM updates (about 3 s apart) a rising number is extended as a TREND for display only.
+-- Alerts follow the mob: "mob now on X" comes from the target of your target. The pre-pull warning measures
+-- against the server's pull line (110% of the holder's threat in melee, 130% at range).
+-- Lua 5.0 syntax only.
 
 BigWigsThreat = BigWigs:NewModule("Threat")
 local T = BigWigsThreat
@@ -19,7 +21,9 @@ T.defaultDB = {
 	enabled = true,
 	rows = 6,
 	warn = true,
-	warnAt = 90, -- percent of the aggro holder's threat
+	warnAt = 90, -- percent of the pull line (110% melee, 130% ranged of the holder's threat)
+	switchMsg = true, -- tell me when the mob changes target
+	log = false, -- record a threat log in the saved variables (for comparing meters)
 	warnSound = true,
 	scale = 1.0, -- section scale (mouse wheel in config mode), times the global scale
 	posx = nil,
@@ -39,6 +43,13 @@ local WARN_GAP = 5 -- seconds between two warnings
 local roster = {}  -- [name] = unit
 local dmg = {}     -- [mob name][player name] = estimated damage threat
 local heal = {}    -- [player name] = estimated healing threat
+local klh = {}     -- [player name] = {v = last KLHTM number, t = time, rate = rise per second}
+local klhMob = {}  -- [player name] = mob name that player's KLHTM is on
+local lastHolder
+local lastLog = 0
+local LOGMAX = 1500
+local KLH_AGE = 8 -- seconds a KLHTM number stays valid
+local TREND_MAX = 3 -- seconds a rising number is extended
 local anchor, rows
 local accum = 0
 local lastWarn = 0
@@ -49,7 +60,7 @@ local active = false -- in combat
 T.consoleOptions = {
 	type = "group",
 	name = "Threat meter",
-	desc = "Threat of the group on your target and a warning before you pull aggro. Values are estimated from combat text.",
+	desc = "Threat of the group on your target and a warning before you pull aggro. Uses KLH Threat Meter numbers and the 1.14 threat engine; falls back to an estimate.",
 	args = {
 		enabled = {
 			type = "toggle", order = 1,
@@ -76,11 +87,25 @@ T.consoleOptions = {
 		warnAt = {
 			type = "range", order = 4,
 			name = "Warn at (percent)",
-			desc = "Warn when your threat reaches this percent of the aggro holder's threat.",
+			desc = "Warn when your threat reaches this percent of the pull line: 110% of the holder's threat in melee, 130% at range.",
 			min = 50, max = 100, step = 5,
 			get = function() return T.db.profile.warnAt end,
 			set = function(v) T.db.profile.warnAt = v end,
 			disabled = function() return not T.db.profile.warn end,
+		},
+		switchMsg = {
+			type = "toggle", order = 6,
+			name = "Mob target change",
+			desc = "Show a message when the mob changes to another target.",
+			get = function() return T.db.profile.switchMsg end,
+			set = function(v) T.db.profile.switchMsg = v end,
+		},
+		log = {
+			type = "toggle", order = 7,
+			name = "Record threat log",
+			desc = "Records every second: mob, its target and every player's number with its source. Saved on reload or logout.",
+			get = function() return T.db.profile.log end,
+			set = function(v) T.db.profile.log = v if v then T.db.profile.logdata = {} end end,
 		},
 		warnSound = {
 			type = "toggle", order = 5,
@@ -210,35 +235,103 @@ end
 
 local hasNative = type(UnitDetailedThreatSituation) == "function"
 
--- Real values from the client, or nil when the client gives none for the target.
-local function NativeValues(list)
+local function Engine(unit)
 	if not hasNative then return nil end
-	local found = false
-	local name, unit
-	for name, unit in pairs(roster) do
-		local ok, tanking, status, scaled, raw, value = pcall(UnitDetailedThreatSituation, unit, "target")
-		local v = ok and (value or raw)
-		if v and v > 0 then
-			found = true
-			list[name] = v
-		end
-	end
-	if found then return true end
+	local ok, tanking, status, scaled, raw, value = pcall(UnitDetailedThreatSituation, unit, "target")
+	local v = ok and (value or raw)
+	if v and v > 0 then return v end
 	return nil
 end
 
--- Fills list[name] = threat and returns the name of the aggro holder (or nil), whether values are real.
-local function Collect(list)
+-- KLHTM message: "t <int>", "target <mob>", "cleartarget", "clear"
+function T:OnAddon(prefix, msg, channel, sender)
+	prefix = prefix or arg1
+	if prefix ~= "KLHTM" then return end
+	msg = msg or arg2
+	sender = sender or arg4
+	if type(msg) ~= "string" or type(sender) ~= "string" then return end
+	local dash = string.find(sender, "-", 1, true)
+	if dash then sender = string.sub(sender, 1, dash - 1) end
+	local now = GetTime()
+	local _, _, n = string.find(msg, "^t (%-?%d+)")
+	if n then
+		n = tonumber(n)
+		local e = klh[sender]
+		if not e then e = {v = n, t = now, rate = 0} klh[sender] = e
+		else
+			local dt = now - e.t
+			local rate = 0
+			if dt > 0.2 and dt < 6 and n > e.v then rate = (n - e.v) / dt end
+			e.v, e.t, e.rate = n, now, rate
+		end
+		return
+	end
+	local _, _, mob = string.find(msg, "^target (.+)$")
+	if mob then
+		if klhMob[sender] ~= mob then klh[sender] = nil end
+		klhMob[sender] = mob
+	elseif msg == "cleartarget" then
+		klhMob[sender] = nil
+		klh[sender] = nil
+	elseif msg == "clear" then
+		Wipe(klh)
+	end
+end
+
+-- Threat reset (Kel'Thuzad Chains, phase 2): forget everything we hold for this fight.
+function T:Reset()
+	Wipe(dmg)
+	Wipe(heal)
+	Wipe(klh)
+	warned = false
+end
+
+local function Klh(name, mob, now)
+	local e = klh[name]
+	if not e or now - e.t > KLH_AGE then return nil end
+	if klhMob[name] and mob and klhMob[name] ~= mob then return nil end
+	local dt = now - e.t
+	if dt > TREND_MAX then dt = TREND_MAX end
+	return e.v + e.rate * dt
+end
+
+-- Fills list[name] = threat and src[name] = "klh"/"engine"/"est" for every player.
+-- Returns the aggro holder (target of your target) or nil.
+local function Collect(list, src)
 	local mob = UnitName("target")
 	local holder = UnitExists("targettarget") and UnitName("targettarget") or nil
-	if NativeValues(list) then return holder, true end
 	local m = mob and dmg[mob]
-	local name
-	for name in pairs(roster) do
-		local v = ((m and m[name]) or 0) + (heal[name] or 0)
-		if v > 0 then list[name] = v end
+	local now = GetTime()
+	local name, unit
+	for name, unit in pairs(roster) do
+		local v = Klh(name, mob, now)
+		local s = "klh"
+		-- on 1.14 your own number and players who send nothing come from the engine
+		if not v and name ~= UnitName("player") or (not v and not Compat.isVanilla) then
+			v = Engine(unit)
+			s = "engine"
+		end
+		if not v then
+			v = ((m and m[name]) or 0) + (heal[name] or 0)
+			if v <= 0 then v = nil end
+			s = "est"
+		end
+		if v then list[name] = v src[name] = s end
 	end
-	return holder, false
+	return holder
+end
+
+local function SourceLabel(src)
+	local k, v
+	local a, b, c = false, false, false
+	for k, v in pairs(src) do
+		if v == "klh" then a = true elseif v == "engine" then b = true else c = true end
+	end
+	local t = ""
+	if a then t = t .. "KLHTM " end
+	if b then t = t .. "engine " end
+	if c then t = t .. "estimate" end
+	return t
 end
 
 ------------------------------
@@ -361,7 +454,7 @@ local DEMO = {
 	{"Healbot", 190, 1, 1, 1},
 }
 
-local function Paint(list, holder, real, me)
+local function Paint(list, holder, label, me)
 	local S = BigWigsK5Config
 	local sorted = {}
 	local name, v
@@ -405,7 +498,7 @@ local function Paint(list, holder, real, me)
 		end
 	end
 	anchor:SetHeight(TITLE_H + math.max(shown, 1) * (ROW_H + ROW_GAP) + 6)
-	anchor.note:SetText(real and "" or "estimate")
+	anchor.note:SetText(label or "")
 	return ref
 end
 
@@ -415,7 +508,7 @@ function T:ShowDemo()
 	for k = 1, table.getn(DEMO) do list[DEMO[k][1]] = DEMO[k][2] end
 	-- Paint reads class colors from the roster; the demo supplies its own through demoColor.
 	local me = "Healbot"
-	Paint(list, holder, false, me)
+	Paint(list, holder, "demo", me)
 	for k = 1, MAX_ROWS do
 		local r = rows[k]
 		if DEMO[k] and r:IsShown() then
@@ -441,31 +534,58 @@ function T:Refresh()
 		return
 	end
 	BuildRoster()
-	local list = {}
-	local holder, real = Collect(list)
+	local list, src = {}, {}
+	local holder = Collect(list, src)
 	local me = UnitName("player")
 	if not next(list) then
 		anchor:Hide()
 		return
 	end
 	anchor:Show()
-	local ref = Paint(list, holder, real, me)
-	-- aggro warning: not the holder, close to the holder's threat
+	local ref = Paint(list, holder, SourceLabel(src), me)
+	local now = GetTime()
+	-- mob changed target
+	if holder and holder ~= lastHolder then
+		if lastHolder and self.db.profile.switchMsg then
+			self:Message(UnitName("target") .. " now on " .. (holder == me and "YOU" or holder), holder == me and "Urgent" or "Attention")
+		end
+		lastHolder = holder
+		warned = false
+	elseif not holder then
+		lastHolder = nil
+	end
+	-- pre-pull warning: measured against the pull line of the holder's threat
 	local mine = list[me] or 0
-	local close = self.db.profile.warn and holder and holder ~= me and mine > 0 and mine / ref * 100 >= self.db.profile.warnAt
+	local line = 0
+	if holder and holder ~= me and list[holder] then
+		local melee = false
+		local ok, r = pcall(CheckInteractDistance, "target", 3)
+		if ok and r then melee = true end
+		line = list[holder] * (melee and 1.1 or 1.3)
+	end
+	local pct = line > 0 and mine / line * 100 or 0
+	local close = self.db.profile.warn and line > 0 and mine > 0 and pct >= self.db.profile.warnAt
 	if close then
 		anchor:SetAccent(1, 0.2, 0.2)
-		local now = GetTime()
 		if not warned or now - lastWarn >= WARN_GAP then
 			warned = true
 			lastWarn = now
-			self:Message("Threat: ease off, you are at " .. math.floor(mine / ref * 100 + 0.5) .. "%", "Urgent", true,
+			self:Message("Threat: ease off, you are at " .. math.floor(pct + 0.5) .. "% of the pull line", "Urgent", true,
 				self.db.profile.warnSound and "Alarm" or nil)
 		end
 	else
 		local c = BigWigsK5Config.COLOR.accent
 		anchor:SetAccent(c[1], c[2], c[3])
-		if warned and (not holder or mine / ref * 100 < self.db.profile.warnAt - 10) then warned = false end
+		if warned and pct < self.db.profile.warnAt - 10 then warned = false end
+	end
+	-- optional log, once a second
+	local d = self.db.profile.logdata
+	if self.db.profile.log and d and now - lastLog >= 1 and table.getn(d) < LOGMAX then
+		lastLog = now
+		local t = date("%H:%M:%S") .. ";" .. (UnitName("target") or "?") .. ";" .. (holder or "-")
+		local name, v
+		for name, v in pairs(list) do t = t .. ";" .. name .. "=" .. math.floor(v) .. src[name] end
+		table.insert(d, t)
 	end
 end
 
@@ -488,6 +608,8 @@ function T:OnEnable()
 	local i
 	for i = 1, table.getn(DAMAGE_EVENTS) do self:RegisterEvent("CHAT_MSG_" .. DAMAGE_EVENTS[i], "OnDamage") end
 	for i = 1, table.getn(HEAL_EVENTS) do self:RegisterEvent("CHAT_MSG_" .. HEAL_EVENTS[i], "OnHeal") end
+	Compat:RegisterAddonPrefix("KLHTM")
+	self:RegisterEvent("CHAT_MSG_ADDON", "OnAddon")
 	self:RegisterEvent("PLAYER_REGEN_DISABLED")
 	self:RegisterEvent("PLAYER_REGEN_ENABLED")
 	self:SetupFrames()
@@ -501,6 +623,7 @@ function T:PLAYER_REGEN_DISABLED()
 	active = true
 	Wipe(dmg)
 	Wipe(heal)
+	lastHolder = nil
 	warned = false
 	BuildRoster()
 end

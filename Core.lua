@@ -685,6 +685,7 @@ end
 
 -- KLHThreatMeter
 function BigWigs.modulePrototype:KTM_Reset()
+	if BigWigsThreat and BigWigsThreat.Reset then BigWigsThreat:Reset() end -- every boss that wipes threat (Kel'Thuzad Chains, phase 2 ...) clears the threat panel for everyone
 	if BigWigsK5Compat:IsRaidLeaderOrOfficer() then
 		BigWigsKtm:KTM_Reset()
 	end
