@@ -2253,6 +2253,13 @@ local function ClaimSlash()
 			end
 		end
 	end
+	-- 1.14.2 caches commands: ChatFrame_ImportListToHash (FrameXML\ChatFrame.lua) copies every SLASH_ word into
+	-- hash_SlashCmdList and moves the entry out of SlashCmdList, so an entry cached before this ran is missed by
+	-- the loop above and its old /bw stays in the cache. Point the cached words at this addon. 1.12 has no cache.
+	if hash_SlashCmdList then
+		local word
+		for word in pairs(mine) do hash_SlashCmdList[string.upper(word)] = SlashCmdList["BIGWIGSKFIVE"] end
+	end
 end
 
 local events = CreateFrame("Frame")
