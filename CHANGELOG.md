@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.0.5
 - New threat meter (Raid tools > Threat meter): panel with every group member's threat on your target, the same list on 1.12.1 and 1.14.2. Big Wigs counts your own threat (rules, talents, gear and boss effects of KLH Threat Meter 17.35, kept per mob) and sends it to the group in KTM's own format, so KTM and KTMClassic users are included. Every mob has its own numbers, also when several mobs share a name: the 1.14.2 client and a 1.12.1 client with SuperWoW read the mob's own id, and tell a plain 1.12.1 client which of the mobs it is looking at. A total from KLH Threat Meter is split over the mobs that player really fought. Players without a threat meter are counted from the combat log with the same rules (stance, forms, usual threat talents), by one Big Wigs player per mob. Numbers survive a reload, a crash and a late join. "Mob now on X" follows the mob's target; the pre-pull warning uses the 110% melee / 130% ranged pull line. Threat clears with every KTM reset (Kel'Thuzad Chains, phase 2), also without KTM installed. Optional threat log.
 - 1.14.2: a Big Wigs player's number is no longer replaced by the JimsProxy threat engine, which does not know the threat talents of mages (a fire mage showed 1.43 times too much).
 - 1.14.2: fully absorbed spells now produce the same combat line as on 1.12.1.
@@ -11,6 +11,8 @@
 - MC Shazzrah: the Deaden Magic alert now works on 1.12 too. The 1.12 client prints no line when a hostile mob gains a buff, so the alert never fired there. K5 now sees it in the damage: Deaden Magic halves every spell that hits him, and two players' spells hitting for half raise the alert. A Purge or Dispel Magic on him, or spells hitting for full again, ends it. Replayed on 17 recorded Kronos V kills as a 1.12 client: 33 of 40 Deaden Magics that stayed up longer than 3 s found, typically about 1 s after the cast, no false alert. On the recorded 1.12 kill it gives 9 alerts for 11 dispels; the old code gave none. On 1.14 the alert still comes from the real buff line.
 - MC Shazzrah: fixed the Counterspell sounds, which never played (the code read a "sound" option, the option is "sounds").
 - MC Golemagg: new "Pyroblast bar", an interval bar of 5-7 s from the pull and from every real Pyroblast hit or resist, timed from 29 Kronos V pulls.
+- BWL Suppression Room: new "Rogue disarm alert" option (on by default). Rogues get an on-screen message and sound when a Suppression Device is armed. It now counts as armed when the Suppression Aura hits 3 players (was 4). "Whisper Rogues" stays a separate option and is still off by default.
+- `/bw` and `/bigwigs` now always go to Big Wigs K5 on both clients, also when another BigWigs is loaded next to it.
 
 ## 3.0.4
 - BWL Suppression Room: the rogue whisper for an armed Suppression Device is now off by default. Turn it on with the "Whisper Rogues" option. Untested in game.
