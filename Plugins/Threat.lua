@@ -381,7 +381,10 @@ function T:SetupFrames()
 	f.grip = S.DragGrip(f)
 	f.grip:SetParent(f.scalebadge)
 	f.grip:SetPoint("RIGHT", f.scalebadge, "LEFT", -6, 0)
-	f:SetScript("OnUpdate", function(a1, a2)
+	-- The refresh runs on its own frame: Refresh hides the panel, and a hidden frame gets no OnUpdate,
+	-- so a driver on the panel itself could never show it again.
+	local d = CreateFrame("Frame", nil, UIParent)
+	d:SetScript("OnUpdate", function(a1, a2)
 		accum = accum + (a2 or arg1 or 0)
 		if accum >= REFRESH then
 			accum = 0
@@ -612,6 +615,7 @@ function T:OnEnable()
 	self:RegisterEvent("CHAT_MSG_ADDON", "OnAddon")
 	self:RegisterEvent("PLAYER_REGEN_DISABLED")
 	self:RegisterEvent("PLAYER_REGEN_ENABLED")
+	active = UnitAffectingCombat and UnitAffectingCombat("player") and true or false
 	self:SetupFrames()
 end
 
