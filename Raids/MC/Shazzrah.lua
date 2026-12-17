@@ -32,7 +32,20 @@ L:RegisterTranslations("enUS", function() return {
 	sounds_name = "Counterspell sound alert",
 	sounds_desc = "Sound effect about counterspell",
 
-	blink_trigger = "casts Gate of Shazzrah",
+	-- Neither client prints "Gate of Shazzrah" (16 recorded Kronos V kills). The blink shows in the targets of
+	-- his Arcane Explosion instead, see BlinkCheck.
+	explosion_trigger = "Shazzrah's Arcane Explosion",
+	explosion_hit = "Explosion hits (.-) for ",
+	explosion_crit = "Explosion crits (.-) for ",
+	explosion_resist = "Explosion was resisted by (.+)%.",
+	explosion_resist_you = "Explosion was resisted%.",
+	explosion_absorb = "Explosion is absorbed by (.+)%.",
+	explosion_absorb_you = "^You absorb Shazzrah",
+	melee_hit = "^Shazzrah hits (.-) for ",
+	melee_crit = "^Shazzrah crits (.-) for ",
+	melee_miss = "^Shazzrah misses (.+)%.",
+	melee_avoid = "^Shazzrah attacks%. (.-) ",
+	you = "you",
 	blink_warn = "Blink - 25 seconds until next one!",
 	blink_soon_warn = "3 seconds to Blink!",	
 	blink_bar = "Possible Blink",
@@ -62,7 +75,11 @@ local timer = {
 	firstBlink = 25,
 	deaden = 8,
 	firstDeaden = 8,
+	explosionCheck = 0.2, -- all lines of one Arcane Explosion arrive within 0.02 s
 }
+
+-- A blink lands him 30-48 yards away, out of Arcane Explosion range of his tank. Smallest real one: 9 new targets.
+local blinkNewTargets = 5
 
 local icon = {
 	cs = "Spell_Frost_IceShock",
@@ -74,13 +91,16 @@ local icon = {
 local syncName = {
 	cs = "ShazzrahCounterspell"..module.revision,
 	curse = "ShazzrahCurse"..module.revision,
-	blink = "ShazzrahBlink"..module.revision,
+	blink = "ShazzrahRealBlink"..module.revision, -- not the old name: older versions send that one every 25 s
 	deaden = "ShazzrahDeadenMagicOn"..module.revision,
 	deadenOver = "ShazzrahDeadenMagicOff"..module.revision,
 }
 
 local _, playerClass = UnitClass("player")
-local firstblink = true
+local tank -- his last melee target
+local explosionTank -- his melee target when the Arcane Explosion being collected hit
+local explosion, lastExplosion = {}, {} -- player names hit by this and by the previous Arcane Explosion
+local collecting
 
 function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_PARTY_DAMAGE", "Event")
@@ -96,6 +116,12 @@ function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_PARTY_DAMAGE", "Event")
 	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE", "Event")
 	self:RegisterEvent("CHAT_MSG_SPELL_DAMAGESHIELDS_ON_OTHERS", "Event")
+	self:RegisterEvent("CHAT_MSG_COMBAT_CREATURE_VS_SELF_HITS", "Melee")
+	self:RegisterEvent("CHAT_MSG_COMBAT_CREATURE_VS_SELF_MISSES", "Melee")
+	self:RegisterEvent("CHAT_MSG_COMBAT_CREATURE_VS_PARTY_HITS", "Melee")
+	self:RegisterEvent("CHAT_MSG_COMBAT_CREATURE_VS_PARTY_MISSES", "Melee")
+	self:RegisterEvent("CHAT_MSG_COMBAT_CREATURE_VS_CREATURE_HITS", "Melee")
+	self:RegisterEvent("CHAT_MSG_COMBAT_CREATURE_VS_CREATURE_MISSES", "Melee")
 
 	self:ThrottleSync(10, syncName.blink)
 	self:ThrottleSync(10, syncName.curse)
@@ -106,7 +132,14 @@ end
 
 
 function module:OnSetup()
-	firstblink = true
+	self:ResetExplosions()
+end
+
+function module:ResetExplosions()
+	tank = nil
+	explosionTank = nil
+	explosion, lastExplosion = {}, {}
+	collecting = nil
 end
 
 
@@ -129,15 +162,59 @@ function module:OnEngage()
 end
 
 function module:OnDisengage()
+	self:ResetExplosions() -- Disengage just cancelled a pending BlinkCheck
+end
+
+-- First capture of the first pattern that matches, "You"/"you" as one name
+local function FindName(msg, p1, p2, p3, p4)
+	local _, _, name = string.find(msg, p1)
+	if not name then _, _, name = string.find(msg, p2) end
+	if not name then _, _, name = string.find(msg, p3) end
+	if not name then _, _, name = string.find(msg, p4) end
+	if name == "You" then name = L["you"] end
+	return name
+end
+
+function module:Melee(msg)
+	tank = FindName(msg, L["melee_hit"], L["melee_crit"], L["melee_miss"], L["melee_avoid"]) or tank
+end
+
+function module:Explosion(msg)
+	local name = FindName(msg, L["explosion_hit"], L["explosion_crit"], L["explosion_resist"], L["explosion_absorb"])
+	if not name and (string.find(msg, L["explosion_resist_you"]) or string.find(msg, L["explosion_absorb_you"])) then
+		name = L["you"]
+	end
+	if not name then return end
+	if not collecting then
+		collecting = true
+		explosionTank = tank
+		self:ScheduleEvent("ShazzrahBlinkCheck", self.BlinkCheck, timer.explosionCheck, self)
+	end
+	explosion[name] = true
+end
+
+-- He blinked when his Arcane Explosion no longer hits the tank it hit last time and hits mostly new players.
+function module:BlinkCheck()
+	local new, kept = 0, 0
+	for name in pairs(explosion) do
+		if lastExplosion[name] then kept = kept + 1 else new = new + 1 end
+	end
+	local blinked = explosionTank and lastExplosion[explosionTank] and not explosion[explosionTank]
+		and new >= blinkNewTargets and new > 2 * kept
+	explosion, lastExplosion = {}, explosion
+	collecting = nil
+	if blinked then
+		self:Sync(syncName.blink)
+	end
 end
 
 function module:Event(msg)
-	if (string.find(msg, L["deaden_trigger"])) then
+	if string.find(msg, L["explosion_trigger"], 1, true) then
+		self:Explosion(msg)
+	elseif (string.find(msg, L["deaden_trigger"])) then
 		self:Sync(syncName.deaden)
 	elseif (string.find(msg, L["deaden_over_trigger"])) then
 		self:Sync(syncName.deadenOver)
-	elseif (string.find(msg, L["blink_trigger"])) then
-		self:Sync(syncName.blink)
 	elseif (string.find(msg, L["cs_trigger2"]) or string.find(msg, L["cs_trigger"])) then
 		self:Sync(syncName.cs)
 	elseif (string.find(msg, L["curse_trigger"]) or string.find(msg, L["curse_trigger2"])) then
@@ -178,8 +255,6 @@ function module:Curse()
 end
 
 function module:Blink()
-	firstblink = false
-	self:DelayedSync(timer.blink, syncName.blink)
 	if self.db.profile.blink then
 		self:Message(L["blink_warn"], "Important")
 		self:Bar(L["blink_bar"], timer.blink, icon.blink, true, "black")
