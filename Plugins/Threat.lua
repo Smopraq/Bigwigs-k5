@@ -44,6 +44,7 @@ local roster = {}  -- [name] = unit
 local dmg = {}     -- [mob name][player name] = estimated damage threat
 local heal = {}    -- [player name] = estimated healing threat
 local klh = {}     -- [player name] = {v = last KLHTM number, t = time, rate = rise per second}
+local hurt = {}    -- [mob name] = true once that mob was seen below full health (to spot a reset)
 local klhMob = {}  -- [player name] = mob name that player's KLHTM is on
 local lastHolder
 local lastLog = 0
@@ -282,6 +283,7 @@ end
 -- Threat reset (Kel'Thuzad Chains, phase 2): forget everything we hold for this fight.
 function T:Reset()
 	Wipe(dmg)
+	Wipe(hurt)
 	Wipe(heal)
 	Wipe(klh)
 	warned = false
@@ -301,6 +303,16 @@ end
 local function Collect(list, src)
 	local mob = UnitName("target")
 	local holder = UnitExists("targettarget") and UnitName("targettarget") or nil
+	-- The estimate adds up combat text for the whole fight. A mob that heals back to full health has reset its
+	-- threat table (evade / dummy reset), so the estimate for it starts again from zero.
+	if mob and UnitHealthMax("target") and UnitHealthMax("target") > 0 then
+		if UnitHealth("target") < UnitHealthMax("target") then
+			hurt[mob] = true
+		elseif hurt[mob] then
+			hurt[mob] = nil
+			dmg[mob] = nil
+		end
+	end
 	local m = mob and dmg[mob]
 	local now = GetTime()
 	local name, unit
@@ -637,6 +649,7 @@ end
 function T:PLAYER_REGEN_DISABLED()
 	active = true
 	Wipe(dmg)
+	Wipe(hurt)
 	Wipe(heal)
 	lastHolder = nil
 	warned = false
