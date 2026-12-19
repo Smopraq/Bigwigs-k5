@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+- Threat meter: a KLH Threat Meter user who taunts now gets the right number on every mob. The total that player sends was divided wrongly after a taunt, up to a full minute long.
+- Threat meter: in pulls with many mobs the list of a mob is sent again after 1 second when a number on the panels is far off, instead of after up to 5 seconds.
+- Threat meter: the number of a player without Big Wigs no longer shows on a mob that player did nothing to.
+- Threat meter: your client now counts the taunt of another tank who takes a mob from you.
+- Threat meter: on 1.12.1 without SuperWoW your own taunt uses the threat on the mob you target when more mobs share its name.
+
 ## 3.0.5
 - New threat meter (Raid tools > Threat meter): panel with every group member's threat on your target, the same list on 1.12.1 and 1.14.2. Big Wigs counts your own threat (rules, talents, gear and boss effects of KLH Threat Meter 17.35, kept per mob) and sends it to the group in KTM's own format, so KTM and KTMClassic users are included. Every mob has its own numbers, also when several mobs share a name: the 1.14.2 client and a 1.12.1 client with SuperWoW read the mob's own id, and tell a plain 1.12.1 client which of the mobs it is looking at. A total from KLH Threat Meter is split over the mobs that player really fought. Players without a threat meter are counted from the combat log with the same rules (stance, forms, usual threat talents), by one Big Wigs player per mob. Numbers survive a reload, a crash and a late join. "Mob now on X" follows the mob's target; the pre-pull warning uses the 110% melee / 130% ranged pull line. Threat clears with every KTM reset (Kel'Thuzad Chains, phase 2), also without KTM installed. Optional threat log.
 - 1.14.2: a Big Wigs player's number is no longer replaced by the JimsProxy threat engine, which does not know the threat talents of mages (a fire mage showed 1.43 times too much).

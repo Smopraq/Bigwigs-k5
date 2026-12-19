@@ -504,8 +504,9 @@ local function Cast(name, mob)
 		-- you get the threat of the player the mob was on, when that is more than yours (KTM_Combat.lua taunt)
 		local holder = C.UnitKey("target") == mob and UnitName("targettarget")
 		local his = holder and C.GetThreat and C.GetThreat(holder, mob)
-		if not his or his <= C:Value(mob) then return end
-		v = his - C:Value(mob)
+		local mine = C.OwnPart and C.OwnPart(mob) or C:Value(mob)
+		if not his or his <= mine then return end
+		v = his - mine
 	elseif s.cast then
 		Mods()
 		v = C.CastThreat(mods, name, Flat)
