@@ -23,6 +23,7 @@ T.defaultDB = {
 	switchMsg = true, -- tell me when the mob changes target
 	log = false, -- record a threat log in the saved variables (for comparing meters)
 	warnSound = true,
+	allMobs = false, -- one row per player and mob, for every mob (OmenClassic Overview)
 	scale = 1.0, -- section scale (mouse wheel in config mode), times the global scale
 	posx = nil,
 	posy = nil,
@@ -54,6 +55,10 @@ local lastRoster = 0
 -- KLHTM master target: set raid-wide by an officer ("target <mob>" / "cleartarget"), not per player.
 -- While it is set, every KLH Threat Meter counts threat on that mob only (KTM_MasterTarget.lua targetismaster).
 local klhMaster
+local masterBoss = false -- the master target is a world boss (KTM_MasterTarget.lua:184-189 isworldboss)
+local masterTime = -100 -- last time it was set or cleared (KTM lastmttime)
+local masterAuthor -- who set or cleared it last (KTM lastmtauthor)
+local pollAt = 0
 local tank = {} -- your target and the player it attacked, a quarter second ago at most
 local lastHolder
 local lastMob -- the target the holder belongs to
@@ -120,6 +125,19 @@ T.consoleOptions = {
 			get = function() return T.db.profile.log end,
 			set = function(v) T.db.profile.log = v if v then T.db.profile.logdata = {} end end,
 		},
+		allMobs = {
+			type = "toggle", order = 8,
+			name = "Show all mobs",
+			desc = "One row per player and mob, for every mob the group fights, sorted by percent of that mob's top threat.",
+			get = function() return T.db.profile.allMobs end,
+			set = function(v) T.db.profile.allMobs = v T:Refresh() end,
+		},
+		mastertarget = {
+			type = "execute", order = 9,
+			name = "Set or clear the master target",
+			desc = "Sets your target as the raid's master target, or clears it when you have no target. Raid leader or assistant only, as in KLH Threat Meter (/ktm mastertarget).",
+			func = function() T:MasterCommand() end,
+		},
 		warnSound = {
 			type = "toggle", order = 5,
 			name = "Warning sound",
@@ -160,8 +178,13 @@ local function InGroup()
 	return Compat:GetRaidCount() > 0 or Compat:GetPartyCount() > 0
 end
 
-local function Hostile()
-	return UnitExists("target") and UnitCanAttack("player", "target") and not UnitIsDead("target")
+-- a mob the panel can show: exists, can be attacked, is alive and is not a player (Omen.lua:1399-1424)
+local function Living(unit)
+	return UnitExists(unit) and UnitCanAttack("player", unit) and not UnitIsDead(unit) and not UnitIsPlayer(unit)
+end
+
+local function Print(text)
+	if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cff75de52Big Wigs|r: " .. text) end
 end
 
 ------------------------------
@@ -187,6 +210,11 @@ local function OwnKtm()
 	return klhtm
 end
 
+-- A line about the master target. Your own KLH Threat Meter prints the same line itself, so Big Wigs does not.
+local function Note(text)
+	if not OwnKtm() then Print(text) end
+end
+
 -- KTMClassic sends with its own library. Two senders would fight over your number, so its sender is switched off
 -- with the library's own switch (LibThreatClassic2.lua ToggleThreatPublish) while Big Wigs sends.
 local libOff
@@ -210,15 +238,42 @@ local function Master()
 	return klhMaster
 end
 
--- The mob you have targeted. Without ids: what a player with ids told, or the only living mob with that name that
--- anyone reported, or the name.
-local function TargetKey()
-	local key = C.UnitKey("target")
+-- The mob a unit shows. Without ids: for your target what a player with ids told, or the only living mob with that
+-- name that anyone reported, or the name.
+local function KeyOf(unit)
+	local key = C.UnitKey(unit)
 	if C.exact or not key then return key end
-	if pin and C.Name(pin) == key and C.Alive(pin) then return pin end
+	if unit == "target" and pin and C.Name(pin) == key and C.Alive(pin) then return pin end
 	local n, one = C.Count(key)
 	if n == 1 then return one end
 	return key
+end
+
+local function TargetKey() return KeyOf("target") end
+
+-- The mob the panel shows, one per refresh, and its unit (nil when nobody in the group targets it).
+-- 1. The master target, as KTM shows only it (KTM_Combat.lua:121, 282, 428): your target, your target's target, or
+--    any group member's target with its name (KTM_MasterTarget.lua:296-310). Nobody targets it: its key, no unit.
+-- 2. Your target, 3. your target's target (the healer case): a living mob that can be attacked (ThreatClassic2
+--    core.lua:718-746, Omen.lua:1399-1424).
+local function Shown()
+	local master = Master()
+	if master then
+		if Living("target") and UnitName("target") == master then return "target", KeyOf("target") end
+		if Living("targettarget") and UnitName("targettarget") == master then return "targettarget", KeyOf("targettarget") end
+		local raid = Compat:GetRaidCount()
+		local i, u
+		for i = 1, raid > 0 and raid or Compat:GetPartyCount() do
+			u = (raid > 0 and "raid" or "party") .. i .. "target"
+			if Living(u) and UnitName(u) == master then return u, KeyOf(u) end
+		end
+		local n, one = C.Count(master)
+		if n == 1 then return nil, one end
+		return nil, master
+	end
+	if Living("target") then return "target", KeyOf("target") end
+	if Living("targettarget") then return "targettarget", KeyOf("targettarget") end
+	return nil, nil
 end
 
 -- your own KLH Threat Meter sends one total, but this client can tell the mobs apart and has fought more than one
@@ -329,8 +384,10 @@ local function Channel()
 	return nil
 end
 
--- Threat of one player on one mob, as the panel shows it.
-local function Known(name, mob, now)
+-- Threat of one player on one mob, as the panel shows it. mobUnit: a unit that shows the mob ("target" when nil,
+-- false when nobody targets it).
+local function Known(name, mob, now, mobUnit)
+	if mobUnit == nil then mobUnit = "target" end
 	local e = sync[name]
 	if not (e and e.exact) then
 		local v, est
@@ -340,7 +397,7 @@ local function Known(name, mob, now)
 			if s and now - s.t <= SHARE_AGE then v, est = s.v[name], s.est[name] end
 		else
 			v, est = Counted(name, mob, now)
-			if W.late and (est or not v) and not e and name ~= UnitName("player") then v, est = Engine(roster[name], "target") or v, true end
+			if W.late and (est or not v) and not e and name ~= UnitName("player") then v, est = mobUnit and Engine(roster[name], mobUnit) or v, true end
 		end
 		if v then
 			if v > 0 then return v, est and "est" or "sync" end
@@ -356,15 +413,14 @@ local function Known(name, mob, now)
 	return nil
 end
 
--- Fills list[name] = threat and src[name] = "sync"/"engine"/"est" for every player.
--- Returns the aggro holder (target of your target) or nil.
-local function Collect(list, src)
-	local mob = TargetKey()
-	local holder = UnitExists("targettarget") and UnitName("targettarget") or nil
+-- Fills list[name] = threat and src[name] = "sync"/"engine"/"est" for every player, on the shown mob (Shown).
+-- Returns the aggro holder (the target of the mob's unit) or nil.
+local function Collect(list, src, unit, mob)
+	local holder = unit and UnitExists(unit .. "target") and UnitName(unit .. "target") or nil
 	-- A mob that heals back to full health has reset its threat table (evade / dummy reset): start again.
-	local max = UnitHealthMax("target")
+	local max = unit and UnitHealthMax(unit)
 	if mob and max and max > 0 then
-		if UnitHealth("target") < max then
+		if UnitHealth(unit) < max then
 			hurt[mob] = true
 		elseif hurt[mob] then
 			hurt[mob] = nil
@@ -375,11 +431,80 @@ local function Collect(list, src)
 	local name, unit
 	for name, unit in pairs(roster) do
 		if not UnitIsDeadOrGhost(unit) then
-			local v, s = Known(name, mob, now)
+			local v, s = Known(name, mob, now, unit or false)
 			if v then list[name] = v src[name] = s end
 		end
 	end
 	return holder
+end
+
+-- "Show all mobs": one row per player and mob, for every mob with numbers (OmenClassic Overview.lua:121-208). The
+-- value is the player's threat divided by the top threat on that mob, highest first. The mobs are the ones in the
+-- group's lists and in the players' own numbers (sync[name].on, shared). Rows go with the mob (ForgetMob) and at the end of combat.
+local function UnitsOfMobs()
+	local units = {}
+	local function add(u)
+		if Living(u) then
+			local k = KeyOf(u)
+			if k and not units[k] then units[k] = u end
+		end
+	end
+	add("target")
+	add("targettarget")
+	local raid = Compat:GetRaidCount()
+	local i
+	for i = 1, raid > 0 and raid or Compat:GetPartyCount() do add((raid > 0 and "raid" or "party") .. i .. "target") end
+	return units
+end
+
+local function AllRows(now, shownMob)
+	local mobs = {}
+	local k, e, name, unit
+	for k in pairs(shared) do mobs[k] = true end
+	for name, e in pairs(sync) do
+		for k in pairs(e.on) do mobs[k] = true end
+	end
+	if shownMob then mobs[shownMob] = true end
+	-- a name alone: the one mob with an id that has it (as KeyOf does), or it goes when a mob with an id has it
+	local bare, ided = {}, {}
+	for k in pairs(mobs) do
+		if C.Name(k) == k then bare[k] = true else ided[C.Name(k)] = true end
+	end
+	for k in pairs(bare) do
+		local n, one = C.Count(k)
+		if n == 1 then
+			mobs[k] = nil
+			mobs[one] = true
+		elseif n > 1 and ided[k] then
+			mobs[k] = nil
+		end
+	end
+	local units = UnitsOfMobs()
+	local out = {}
+	for k in pairs(mobs) do
+		local top, list = 0, {}
+		for name, unit in pairs(roster) do
+			if not UnitIsDeadOrGhost(unit) then
+				local v = Known(name, k, now, units[k] or false)
+				if v and v > 0 then
+					list[name] = v
+					if v > top then top = v end
+				end
+			end
+		end
+		local icon = units[k] and GetRaidTargetIndex and GetRaidTargetIndex(units[k]) or nil
+		for name, e in pairs(list) do
+			table.insert(out, {name = name, mob = k, v = e, pct = math.floor(e / top * 100 + 0.5), icon = icon})
+		end
+	end
+	-- equal percent: the bigger number, then by name and mob, so every client has the same order
+	table.sort(out, function(a, b)
+		if a.pct ~= b.pct then return a.pct > b.pct end
+		if a.v ~= b.v then return a.v > b.v end
+		if a.name ~= b.name then return a.name < b.name end
+		return a.mob < b.mob
+	end)
+	return out
 end
 
 local function SourceLabel(src)
@@ -459,6 +584,13 @@ local function Officer(name)
 	return UnitIsGroupLeader(unit) and true or false
 end
 
+-- may this player set or clear the master target: any raid member, the leader in a party, as KTM takes it
+-- (KTM_Unit.lua:121-160 isplayerofficer: rank > -1 in a raid). Big Wigs itself sends it as an officer only.
+local function MayTarget(name)
+	if Compat:GetRaidCount() > 0 then return roster[name] ~= nil end
+	return Officer(name)
+end
+
 local function Foe(unit)
 	if not UnitExists(unit) or not UnitCanAttack("player", unit) or UnitIsDead(unit) or UnitIsPlayer(unit) then return nil end
 	return C.UnitKey(unit)
@@ -471,7 +603,8 @@ local function ForgetMob(mob)
 	hurt[mob], shared[mob], told[mob], shareAt[mob], shareSent[mob] = nil, nil, nil, nil, nil
 	local name, e
 	for name, e in pairs(sync) do e.on[mob] = nil end
-	if klhMaster == C.Name(mob) and C.Count(klhMaster) == 0 then klhMaster = nil end -- KTM drops a dead master target too (KTM_MasterTarget.lua bossdeath)
+	-- a dead master target that is no world boss goes; a world boss goes with the "bossdeath" event (C.MasterDied)
+	if klhMaster == C.Name(mob) and C.Count(klhMaster) == 0 and not masterBoss then klhMaster = nil end
 end
 
 -- The mob your number is for: the master target, your target, your target's target, the last one, the raid's.
@@ -513,6 +646,49 @@ local function Gone(name)
 	for k, s in pairs(shared) do s.v[name] = nil end
 end
 
+-- KLHTM raid commands: "target <mob>", "cleartarget" (master target) and "clear" (raid threat reset)
+local function RaidCommand(msg, mob, sender, now)
+	BuildRoster()
+	if msg == "clear" then
+		if not Officer(sender) then return end
+		Wipe(sync)
+		Wipe(shared)
+		W:WipeAll()
+		C:Reset()
+		return
+	end
+	if not MayTarget(sender) then return end
+	if mob then
+		-- The sender's own target wins over the name in the message, as in KTM (KTM_MasterTarget.lua:162-208
+		-- setrequest): boss modules send short names ("Golemagg", "Sulfuron") that are not the mob's full name.
+		local unit = roster[sender]
+		local real = unit and UnitName(unit .. "target")
+		if real == UNKNOWN then real = nil end
+		local warn
+		if not real then
+			warn = "Could not confirm the master target " .. mob .. ", because " .. sender .. " has no target."
+		elseif real ~= mob then
+			warn = sender .. " sets the master target to " .. mob .. ", but their own target is " .. real .. ". Using their own target instead, check this!"
+			mob = real
+		end
+		masterBoss = unit and UnitClassification(unit .. "target") == "worldboss" or false
+		if mob ~= klhMaster then
+			klhMaster = mob
+			if warn then Note(warn) end
+			Note("The master target has been set to " .. mob .. " by " .. sender .. ".")
+		end
+	else
+		-- a clear within 2 s of a change is a sync error (KTM_MasterTarget.lua:133-136 clearrequest)
+		if now < masterTime + 2 then return end
+		if klhMaster then
+			klhMaster = nil
+			Note("The master target has been cleared by " .. sender .. ".")
+		end
+		masterBoss = false
+	end
+	masterAuthor, masterTime = sender, now
+end
+
 local function Receive(prefix, msg, sender)
 	local now = GetTime()
 	if prefix == "KLHTM" then
@@ -543,24 +719,7 @@ local function Receive(prefix, msg, sender)
 			return
 		end
 		local _, _, mob = string.find(msg, "^target (.+)$")
-		if not mob and msg ~= "cleartarget" and msg ~= "clear" then return end
-		BuildRoster()
-		if not Officer(sender) then return end
-		if mob then
-			-- The sender's own target wins over the name in the message, as in KTM (KTM_MasterTarget.lua:162-182):
-			-- boss modules send short names ("Golemagg", "Sulfuron") that are not the mob's full name.
-			local unit = roster[sender]
-			local real = unit and UnitName(unit .. "target")
-			if real and real ~= UNKNOWN then mob = real end
-			klhMaster = mob
-		elseif msg == "cleartarget" then
-			klhMaster = nil
-		else
-			Wipe(sync)
-			Wipe(shared)
-			W:WipeAll()
-			C:Reset()
-		end
+		if mob or msg == "cleartarget" or msg == "clear" then RaidCommand(msg, mob, sender, now) end
 		return
 	end
 	-- K5Threat
@@ -993,6 +1152,14 @@ function T:Tick()
 		asked = now
 		Send("K5Threat", C.exact and "q#" or "q")
 	end
+	-- whoever changed the master target last sends the clear again every 10 s while none is set, as long as they
+	-- are an officer (KTM_MasterTarget.lua:52-85; KTM sends no repeat of a set master target)
+	if now >= pollAt then
+		pollAt = now + 10
+		if not klhMaster and masterAuthor == UnitName("player") and not OwnKtm() and Officer(masterAuthor) then
+			Send("KLHTM", "cleartarget")
+		end
+	end
 	if not askAt then
 		if not OwnKtm() then
 			if not libOff then QuietKtmClassic(true) end
@@ -1032,6 +1199,25 @@ function T:SetMaster(name)
 	elseif klhMaster then Send("KLHTM", "cleartarget") end
 end
 
+-- /ktm mastertarget and the button in the panel title: your target becomes the master target, no target clears it
+-- (KTM_Console.lua:507-516, GUI/KTM_TitleGui.lua:284-286). toggle: a click on the master target clears it.
+function T:MasterCommand(toggle)
+	local name = UnitExists("target") and UnitName("target") or nil
+	if toggle and name and name == Master() then name = nil end
+	local k = OwnKtm()
+	if k and type(k.net) == "table" and type(k.net.sendmastertarget) == "function" then
+		if name then k.net.sendmastertarget() else k.net.clearmastertarget() end
+		return
+	end
+	BuildRoster()
+	if not InGroup() then return end
+	if not Officer(UnitName("player")) then
+		Print("You need to be the raid leader or an assistant to do that!")
+		return
+	end
+	self:SetMaster(name)
+end
+
 -- true without a master target too, as in KTM (KTM_MasterTarget.lua targetismaster)
 function T:IsMaster(name)
 	return klhMaster == nil or klhMaster == C.Name(name)
@@ -1043,7 +1229,11 @@ function T:OnDeath(msg)
 	local _, _, mob = string.find(text, "^(.+) dies%.$")
 	if not mob then _, _, mob = string.find(text, "^You have slain (.+)!$") end
 	if not mob then _, _, mob = string.find(text, "^(.+) is slain by .+!$") end
-	if mob and not roster[mob] then deaths[C.Key(mob)] = GetTime() + 0.5 end
+	if mob and not roster[mob] then
+		deaths[C.Key(mob)] = GetTime() + 0.5
+		-- the world boss master target died: tell the raid (KTM_Bosses.lua:221-228, 5 s cooldown in C:Event)
+		if masterBoss and mob == Master() then C:Event("bossdeath") end
+	end
 end
 
 ------------------------------
@@ -1080,13 +1270,25 @@ function T:SetupFrames()
 		end
 		T:SavePosition()
 	end)
+	-- the title is the shown mob's name; a fixed size cuts a long name, as the 1.12.1 target frame does
+	-- (FrameXML/TargetFrame.xml:152-155 TargetName)
 	f.title = S.Panel(f, "Threat")
+	f.title:SetHeight(14)
+	f.title:SetJustifyH("LEFT")
 	f:SetAccent(S.COLOR.accent[1], S.COLOR.accent[2], S.COLOR.accent[3])
+	S.CloseButton(f, function() T.db.profile.enabled = false T:Refresh() end)
+	-- master target: lit while the shown mob is the raid's master target; a click sets your target as the master
+	-- target or clears it (raid leader or assistant)
+	local mt = S.FlatButton(f, 24, 18, "MT")
+	mt:SetPoint("TOPRIGHT", f, "TOPRIGHT", -27, -6)
+	mt:SetScript("OnClick", function() T:MasterCommand(true) end)
+	mt.tipTitle = "Master target"
+	mt.tipText = "Lit: this is the raid's master target. Click: your target becomes the master target, a click on the master target clears it. Raid leader or assistant only."
+	f.mt = mt
 	f.note = S.Text(f, GameFontHighlightSmall)
-	f.note:SetPoint("TOPRIGHT", f, "TOPRIGHT", -30, -10)
+	f.note:SetPoint("TOPRIGHT", f, "TOPRIGHT", -56, -10)
 	f.note:SetJustifyH("RIGHT")
 	f.note:SetTextColor(S.COLOR.muted[1], S.COLOR.muted[2], S.COLOR.muted[3])
-	S.CloseButton(f, function() T.db.profile.enabled = false T:Refresh() end)
 	f.scalebadge = S.ScaleWheel(f,
 		function() return T.db.profile.scale or 1 end,
 		function(v) T.db.profile.scale = v T:ApplyScale() end, 28, true)
@@ -1126,9 +1328,26 @@ function T:SetupFrames()
 		r.val = S.Text(r, GameFontHighlightSmall)
 		r.val:SetPoint("RIGHT", r, "RIGHT", -40, 0)
 		r.val:SetJustifyH("RIGHT")
+		-- "Show all mobs": player, raid icon, mob, percent (OmenClassic Overview.lua:115-120 labelsWithIcons)
+		r.who = S.Text(r, GameFontHighlightSmall)
+		r.who:SetPoint("LEFT", r, "LEFT", 4, 0)
+		r.who:SetWidth(66)
+		r.who:SetHeight(ROW_H)
+		r.who:SetJustifyH("LEFT")
+		r.icon = S.Tex(r, "OVERLAY")
+		r.icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+		r.icon:SetWidth(12)
+		r.icon:SetHeight(12)
+		r.icon:SetPoint("LEFT", r, "LEFT", 72, 0)
+		r.mob = S.Text(r, GameFontHighlightSmall)
+		r.mob:SetPoint("LEFT", r, "LEFT", 86, 0)
+		r.mob:SetWidth(56)
+		r.mob:SetHeight(ROW_H)
+		r.mob:SetJustifyH("LEFT")
 		r:Hide()
 		rows[i] = r
 	end
+	f.rows = rows
 	anchor = f
 	self:ScaleFrames(self:CurrentScale())
 	local x, y = self.db.profile.posx, self.db.profile.posy
@@ -1173,6 +1392,12 @@ local DEMO = {
 	{"Healbot", 190, 1, 1, 1},
 }
 
+-- "Show all mobs" in config mode
+local DEMO_ALL = {
+	{"Tankadin", "Ragnaros", 100, 8}, {"Stabsworth", "Son of Flame", 100, 1}, {"Magefire", "Ragnaros", 91, 8},
+	{"Lockjaw", "Son of Flame", 72, 1}, {"Shotgun", "Ragnaros", 43, 8}, {"Healbot", "Son of Flame", 19, 1},
+}
+
 local function NumText(v)
 	if v >= 10000 then return math.floor(v / 1000 + 0.5) .. "k" end
 	if v >= 1000 then return (math.floor(v / 100 + 0.5) / 10) .. "k" end
@@ -1205,6 +1430,8 @@ local function Paint(list, holder, label, me)
 				if sorted[j].name == me then e = sorted[j] break end
 			end
 		end
+		r.who:Hide() r.mob:Hide() r.icon:Hide()
+		r.name:Show() r.val:Show()
 		if i <= shown and e then
 			local unit = roster[e.name]
 			local cr, cg, cb = 0.6, 0.6, 0.6
@@ -1229,13 +1456,89 @@ local function Paint(list, holder, label, me)
 	return ref
 end
 
+-- raid icon i (1-8) of the 4 x 4 icon texture, as SetRaidTargetIconTexture cuts it (1.12.1 TargetFrame.lua:475-484)
+local function IconCoord(t, i)
+	i = i - 1
+	local l, top = math.mod(i, 4) * 0.25, math.floor(i / 4) * 0.25
+	t:SetTexCoord(l, l + 0.25, top, top + 0.25)
+end
+
+-- "Show all mobs": rows from AllRows, the bar is the percent of that mob's top threat
+local function PaintAll(list, label, me)
+	local S = BigWigsK5Config
+	local n = table.getn(list)
+	local want = T.db.profile.rows
+	if want > MAX_ROWS then want = MAX_ROWS end
+	local shown = n < want and n or want
+	local i
+	for i = 1, MAX_ROWS do
+		local r = rows[i]
+		local e = list[i]
+		r.name:Hide() r.val:Hide()
+		if i <= shown and e then
+			local unit = roster[e.name]
+			local cr, cg, cb = 0.6, 0.6, 0.6
+			if unit then cr, cg, cb = ClassColor(unit) end
+			if e.demoColor then cr, cg, cb = e.demoColor[1], e.demoColor[2], e.demoColor[3] end
+			S.Solid(r.fill, cr, cg, cb, e.name == me and 0.95 or 0.7)
+			local frac = e.pct / 100
+			if frac > 1 then frac = 1 end
+			r.fill:SetWidth(math.max(1, (WIDTH - 2 * PAD) * frac))
+			r.who:SetText(e.name)
+			r.who:Show()
+			r.mob:SetText(C.Name(e.mob))
+			r.mob:Show()
+			if e.icon and e.icon >= 1 and e.icon <= 8 then
+				IconCoord(r.icon, e.icon)
+				r.icon:Show()
+			else
+				r.icon:Hide()
+			end
+			r.pct:SetText(e.pct .. "%")
+			r:Show()
+		else
+			r.who:Hide() r.mob:Hide() r.icon:Hide()
+			r:Hide()
+		end
+	end
+	anchor:SetHeight(TITLE_H + math.max(shown, 1) * (ROW_H + ROW_GAP) + 6)
+	anchor.note:SetText(label or "")
+	anchor.allRows = list -- what the rows show, with numbers (read by the test harness)
+end
+
+-- title: the shown mob, cut before the note; the MT button lights while it is the master target
+local function Title(text, isMaster)
+	local S = BigWigsK5Config
+	anchor.title:SetText(text)
+	local w = WIDTH - 10 - 56 - (anchor.note:GetStringWidth() or 0) - 6
+	anchor.title:SetWidth(w > 40 and w or 40)
+	local mt = anchor.mt
+	mt.lit = isMaster and true or false
+	local c = isMaster and S.COLOR.accent or S.COLOR.control
+	local k = isMaster and 0.55 or 1
+	S.Solid(mt.bg, c[1] * k, c[2] * k, c[3] * k, 1)
+	if isMaster then mt.text:SetTextColor(1, 1, 1) else mt.text:SetTextColor(S.COLOR.muted[1], S.COLOR.muted[2], S.COLOR.muted[3]) end
+end
+
 function T:ShowDemo()
 	local list, holder = {}, "Tankadin"
 	local k
+	local me = "Healbot"
+	if self.db.profile.allMobs then
+		for k = 1, table.getn(DEMO_ALL) do
+			local d, j = DEMO_ALL[k]
+			local c = DEMO[1]
+			for j = 1, table.getn(DEMO) do if DEMO[j][1] == d[1] then c = DEMO[j] end end
+			table.insert(list, {name = d[1], mob = d[2], pct = d[3], icon = d[4], demoColor = {c[3], c[4], c[5]}})
+		end
+		PaintAll(list, "demo", me)
+		Title("All mobs", true)
+		return
+	end
 	for k = 1, table.getn(DEMO) do list[DEMO[k][1]] = DEMO[k][2] end
 	-- Paint reads class colors from the roster; the demo supplies its own through demoColor.
-	local me = "Healbot"
 	Paint(list, holder, "demo", me)
+	Title("Ragnaros", true)
 	for k = 1, MAX_ROWS do
 		local r = rows[k]
 		if DEMO[k] and r:IsShown() then
@@ -1255,31 +1558,40 @@ function T:Refresh()
 		self:ShowDemo()
 		return
 	end
-	if not self.db.profile.enabled or not active or not InGroup() or not Hostile() then
+	local unit, mobKey
+	if self.db.profile.enabled and active and InGroup() then unit, mobKey = Shown() end
+	if not mobKey then
 		anchor:Hide()
 		warned = false
 		return
 	end
 	BuildRoster()
 	local list, src = {}, {}
-	local holder = Collect(list, src)
+	local holder = Collect(list, src, unit, mobKey)
 	local me = UnitName("player")
-	if not next(list) then
+	local now = GetTime()
+	local all = self.db.profile.allMobs and AllRows(now, mobKey)
+	if not next(list) and not (all and all[1]) then
 		anchor:Hide()
 		return
 	end
 	anchor:Show()
-	local ref = Paint(list, holder, SourceLabel(src), me)
-	local now = GetTime()
-	-- mob changed target. Switching your own target to another mob is no change: only take its holder.
+	local master = Master()
+	if all then
+		PaintAll(all, SourceLabel(src), me)
+		Title("All mobs", master ~= nil)
+	else
+		Paint(list, holder, SourceLabel(src), me)
+		Title(C.Name(mobKey), master ~= nil and C.Name(mobKey) == master)
+	end
+	-- mob changed target. Switching to another mob is no change: only take its holder.
 	-- A mob with no target for a moment (casting) keeps the last holder, so a switch through it still shows.
-	local mobKey = TargetKey()
 	if mobKey ~= lastMob then
 		lastMob = mobKey
 		lastHolder = holder
 	elseif holder and holder ~= lastHolder then
 		if lastHolder and self.db.profile.switchMsg then
-			self:Message(UnitName("target") .. " now on " .. (holder == me and "YOU" or holder), holder == me and "Urgent" or "Attention")
+			self:Message(C.Name(mobKey) .. " now on " .. (holder == me and "YOU" or holder), holder == me and "Urgent" or "Attention")
 		end
 		lastHolder = holder
 		warned = false
@@ -1289,7 +1601,7 @@ function T:Refresh()
 	local line = 0
 	if holder and holder ~= me and list[holder] then
 		local melee = false
-		local ok, r = pcall(CheckInteractDistance, "target", 3)
+		local ok, r = pcall(CheckInteractDistance, unit, 3)
 		if ok and r then melee = true end
 		line = list[holder] * (melee and 1.1 or 1.3)
 	end
@@ -1374,8 +1686,8 @@ function T:OnCast(who, mob, kind, id)
 	C.event = nil
 end
 
-function T:OnYell(msg)
-	C:Yell(msg or arg1)
+function T:OnYell(msg, speaker)
+	C:Yell(msg or arg1, speaker or arg2)
 end
 
 function T:PLAYER_DEAD() C:Reset() end
@@ -1501,6 +1813,19 @@ C.AllReset = function(mult)
 	end
 end
 C.NewTexts = function() W:Setup() end
+-- a boss phase yell names the master target on every client (KTM_MasterTarget.lua:23-35 automastertarget)
+C.AutoMaster = function(name)
+	if klhMaster ~= name then Note("The master target has been automatically set to " .. name .. ".") end
+	klhMaster = name
+	masterBoss = true
+	masterTime = GetTime()
+end
+-- "bossdeath" confirmed (KTM_MasterTarget.lua:41-50)
+C.MasterDied = function()
+	klhMaster = nil
+	masterBoss = false
+	masterTime = GetTime()
+end
 -- the player this mob attacks, as any group member sees it
 C.HolderOf = function(mob)
 	if tank.mob == mob then return tank.holder end
