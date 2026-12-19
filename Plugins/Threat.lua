@@ -249,6 +249,8 @@ local function KeyOf(unit)
 	return key
 end
 
+local function TargetKey() return KeyOf("target") end
+
 -- The mob the panel shows, one per refresh, and its unit (nil when nobody in the group targets it).
 -- 1. The master target, as KTM shows only it (KTM_Combat.lua:121, 282, 428): your target, your target's target, or
 --    any group member's target with its name (KTM_MasterTarget.lua:296-310). Nobody targets it: its key, no unit.
@@ -644,6 +646,49 @@ local function Gone(name)
 	for k, s in pairs(shared) do s.v[name] = nil end
 end
 
+-- KLHTM raid commands: "target <mob>", "cleartarget" (master target) and "clear" (raid threat reset)
+local function RaidCommand(msg, mob, sender, now)
+	BuildRoster()
+	if msg == "clear" then
+		if not Officer(sender) then return end
+		Wipe(sync)
+		Wipe(shared)
+		W:WipeAll()
+		C:Reset()
+		return
+	end
+	if not MayTarget(sender) then return end
+	if mob then
+		-- The sender's own target wins over the name in the message, as in KTM (KTM_MasterTarget.lua:162-208
+		-- setrequest): boss modules send short names ("Golemagg", "Sulfuron") that are not the mob's full name.
+		local unit = roster[sender]
+		local real = unit and UnitName(unit .. "target")
+		if real == UNKNOWN then real = nil end
+		local warn
+		if not real then
+			warn = "Could not confirm the master target " .. mob .. ", because " .. sender .. " has no target."
+		elseif real ~= mob then
+			warn = sender .. " sets the master target to " .. mob .. ", but their own target is " .. real .. ". Using their own target instead, check this!"
+			mob = real
+		end
+		masterBoss = unit and UnitClassification(unit .. "target") == "worldboss" or false
+		if mob ~= klhMaster then
+			klhMaster = mob
+			if warn then Note(warn) end
+			Note("The master target has been set to " .. mob .. " by " .. sender .. ".")
+		end
+	else
+		-- a clear within 2 s of a change is a sync error (KTM_MasterTarget.lua:133-136 clearrequest)
+		if now < masterTime + 2 then return end
+		if klhMaster then
+			klhMaster = nil
+			Note("The master target has been cleared by " .. sender .. ".")
+		end
+		masterBoss = false
+	end
+	masterAuthor, masterTime = sender, now
+end
+
 local function Receive(prefix, msg, sender)
 	local now = GetTime()
 	if prefix == "KLHTM" then
@@ -673,46 +718,7 @@ local function Receive(prefix, msg, sender)
 			return
 		end
 		local _, _, mob = string.find(msg, "^target (.+)$")
-		if not mob and msg ~= "cleartarget" and msg ~= "clear" then return end
-		BuildRoster()
-		if msg == "clear" then
-			if not Officer(sender) then return end
-			Wipe(sync)
-			Wipe(shared)
-			W:WipeAll()
-			C:Reset()
-			return
-		end
-		if not MayTarget(sender) then return end
-		if mob then
-			-- The sender's own target wins over the name in the message, as in KTM (KTM_MasterTarget.lua:162-208
-			-- setrequest): boss modules send short names ("Golemagg", "Sulfuron") that are not the mob's full name.
-			local unit = roster[sender]
-			local real = unit and UnitName(unit .. "target")
-			if real == UNKNOWN then real = nil end
-			local warn
-			if not real then
-				warn = "Could not confirm the master target " .. mob .. ", because " .. sender .. " has no target."
-			elseif real ~= mob then
-				warn = sender .. " sets the master target to " .. mob .. ", but their own target is " .. real .. ". Using their own target instead, check this!"
-				mob = real
-			end
-			masterBoss = unit and UnitClassification(unit .. "target") == "worldboss" or false
-			if mob ~= klhMaster then
-				klhMaster = mob
-				if warn then Note(warn) end
-				Note("The master target has been set to " .. mob .. " by " .. sender .. ".")
-			end
-		else
-			-- a clear within 2 s of a change is a sync error (KTM_MasterTarget.lua:133-136 clearrequest)
-			if now < masterTime + 2 then return end
-			if klhMaster then
-				klhMaster = nil
-				Note("The master target has been cleared by " .. sender .. ".")
-			end
-			masterBoss = false
-		end
-		masterAuthor, masterTime = sender, now
+		if mob or msg == "cleartarget" or msg == "clear" then RaidCommand(msg, mob, sender, now) end
 		return
 	end
 	-- K5Threat
