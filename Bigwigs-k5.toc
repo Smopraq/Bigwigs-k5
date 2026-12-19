@@ -73,6 +73,7 @@ Plugins\Proximity.lua
 Plugins\ThreatCount.lua
 Plugins\ThreatWatch.lua
 Plugins\Threat.lua
+Plugins\HealSender.lua
 Plugins\Pulltimer.lua
 Plugins\RaidIcon.lua
 Plugins\RaidWarn.lua
