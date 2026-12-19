@@ -170,11 +170,19 @@ local BOSS_HIT = {
 	["Sand Blast"] = {0, 0},
 }
 local MARKS = {["Mark of Blaumeux"] = 1, ["Mark of Korth'azz"] = 1, ["Mark of Mograine"] = 1, ["Mark of Zeliek"] = 1}
--- yells and emotes that start a phase with a clean threat list (KTM_enUS.lua boss speech)
-local RESET_TEXT = {
-	"flee as the controlling power of the orb is drained", "It seems you'll need another lesson",
-	"fill me with your RAGE", "Impudent fool! I will kill you myself!", "Come, little ones",
-	"Burn, you wretches! Burn!", "EAT YOUR BONES", "BREAK YOU!", "KILL!", "Pray for mercy!",
+-- Boss yells and emotes, as KTM handles them (KTM_Bosses.lua:55-150, texts KTM_enUS.lua:160-173).
+-- reset: the phase starts with a clean threat list. master: the speaker becomes the master target on every client,
+-- nothing is sent (KTM_MasterTarget.lua:23-35 automastertarget); a name instead of true is used as it is.
+local SPEECH = {
+	{"flee as the controlling power of the orb is drained", reset = true, master = "Razorgore the Untamed"},
+	{"It seems you'll need another lesson", reset = true},
+	{"fill me with your RAGE", reset = true, master = true},
+	{"Impudent fool! I will kill you myself!", reset = true, master = true},
+	{"Come, little ones", reset = true},
+	{"Burn, you wretches! Burn!", reset = true, master = true},
+	{"EAT YOUR BONES", reset = true}, {"BREAK YOU!", reset = true}, {"KILL!", reset = true},
+	{"Die, trespasser!", master = true}, {"Glory to the master!", master = true}, {"Your life is forfeit!", master = true},
+	{"Pray for mercy!", reset = true, master = true},
 }
 
 -- localized spell name -> English name
@@ -757,13 +765,19 @@ end
 
 function C:Text(ev, text) C.Parse(parsers[ev], HANDLER, text) end
 
-function C:Yell(text)
+-- speaker: arg2 of CHAT_MSG_MONSTER_YELL / _EMOTE, the boss' name on both clients
+function C:Yell(text, speaker)
 	if type(text) ~= "string" then return end
 	local i
-	for i = 1, table.getn(RESET_TEXT) do
-		if string.find(text, RESET_TEXT[i], 1, true) then
-			self:Reset()
-			if C.AllReset then C.AllReset() end
+	for i = 1, table.getn(SPEECH) do
+		local t = SPEECH[i]
+		if string.find(text, t[1], 1, true) then
+			if t.reset then
+				self:Reset()
+				if C.AllReset then C.AllReset() end
+			end
+			local name = t.master == true and speaker or t.master
+			if type(name) == "string" and name ~= "" and C.AutoMaster then C.AutoMaster(name) end
 			return true
 		end
 	end
@@ -796,7 +810,11 @@ function C:Reported(id, who)
 	end
 	lastEvent[id] = now
 	reporter[id] = nil
-	if id == "bossdeath" then return end
+	if id == "bossdeath" then
+		-- the world boss master target died: it is cleared (KTM_Bosses.lua:433-434, KTM_MasterTarget.lua:41-50)
+		if C.MasterDied then C.MasterDied() end
+		return
+	end
 	if id == "fourhorsemenmark" then
 		self:Scale(0.5, 0)
 		if C.AllReset then C.AllReset(0.5) end
