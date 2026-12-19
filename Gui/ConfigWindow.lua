@@ -1027,18 +1027,20 @@ local PLUGIN_PAGES = {
 		{"BigWigsWarningSign", "Warning sign"},
 		{"BigWigsBossBlock", "Chat filter"},
 	}},
-	{id = "raidtools", label = "Raid tools", desc = "Raid icons, pull timer, the proximity panel with its Frost Blast list, the threat meter, threat reset and raid checks.", members = {
+	{id = "raidtools", label = "Raid tools", desc = "Raid icons, pull timer, the proximity panel with its Frost Blast list and raid checks.", members = {
 		{"BigWigsRaidIcon", "Raid icons"},
 		{"BigWigsPulltimer", "Pull timer"},
 		{"BigWigsProximity", "Proximity and Frost Blast"},
-		{"BigWigsThreat", "Threat meter"},
-		{"BigWigsKtm", "KTM threat reset"},
 		{"BigWigsCommonAuras", "Common auras"},
 		{"BigWigsCcMonitor", "Crowd control monitor"},
 		{"BigWigsTranq", "Tranquilizing Shot"},
 		{"BigWigsIgnite", "Ignite"},
 		{"BigWigsVersionQuery", "Version check"},
 		{"BigWigsTest", "Sync test"},
+	}},
+	{id = "threat", label = "Threat", desc = "The threat meter, its warnings, the master target and the KTM threat reset.", members = {
+		{"BigWigsThreat", "Threat meter"},
+		{"BigWigsKtm", "KTM threat reset"},
 	}},
 	{id = "encounters", label = "Encounter helpers", desc = "Extra frames and timers for single boss abilities.", members = {
 		{"BigWigsSewageSlime", "Bombard Slime (Grobbulus)"},
