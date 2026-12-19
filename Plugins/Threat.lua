@@ -528,11 +528,12 @@ local function Receive(prefix, msg, sender)
 			e.v = n
 			if e.mob then
 				e.on[e.mob] = n > 0 and n or nil -- Big Wigs says it when everything is gone ("z")
+				if n > 0 and not e.exact then W:NameNumber(sender, e.mob, n) end
 			elseif n <= 0 then
 				Gone(sender)
 			else
 				local unit = roster[sender]
-				W:Number(sender, n, unit and Foe(unit .. "target"))
+				W:Number(sender, n, unit and Foe(unit .. "target"), Master())
 			end
 			return
 		end
@@ -801,25 +802,28 @@ local function SendShared(now)
 			end
 		end
 	end
-	local gap = math.max(2, math.min(n, 5))
+	local gap = math.max(2, math.min(n, 5)) -- 1 second when a number on the panels is far off
 	for mob in pairs(watched) do
 		C.Know(mob)
 		local s = shared[mob]
 		local mine = s and s.from == UnitName("player")
 		local turn = Turn(mob)
 		if not s and not shareAt[mob] then shareAt[mob] = now - gap + 0.5 end -- a new mob: half a second to see who does what
-		if turn and now - (s and s.t or shareAt[mob]) >= gap + (mine and 0 or (s and 1 or 0) + (turn - 1) * 4) then
+		local late = now - (s and s.t or shareAt[mob]) - (mine and 0 or (s and 1 or 0) + (turn and turn - 1 or 0) * 4)
+		if turn and late >= (s and 1 or gap) then
 			local list = {}
-			local changed = false
+			local changed, far = false, false
 			local old = shareSent[mob]
 			for name, unit in pairs(roster) do
 				if not UnitIsDeadOrGhost(unit) then
 					local v, est = Counted(name, mob, now)
-					if v and est and now - W:Since(name) <= 3 then v = nil end -- give a threat meter time to speak first
+					if v and est and not sync[name] and now - W:Since(name) <= 1 then v = nil end -- give a threat meter time to speak first
 					if v then
 						table.insert(list, {n = name, v = v, s = est and "~" or "="})
 						local o = s and s.v[name]
 						if not o or math.abs(o - v) > math.max(20, o * 0.03) then changed = true end
+						o = o or Synced(name, mob, now) or 0
+						if math.abs(o - v) > math.max(1000, math.max(o, v) * 0.25) then far = true end
 					end
 				end
 			end
@@ -831,7 +835,7 @@ local function SendShared(now)
 			end
 			if table.getn(list) == 0 and not (mine and next(s.v)) then changed = false end
 			if not changed and table.getn(list) > 0 and now - s.t >= SHARE_AGE - 4 then changed = true end
-			if changed then
+			if changed and (far or late >= gap) then
 				table.sort(list, function(a, b) if a.v == b.v then return a.n < b.n end return a.v > b.v end)
 				local body, first = "", "0"
 				local i
@@ -1471,7 +1475,18 @@ C.GetThreat = function(name, mob)
 	end
 	local unit = name and roster[name]
 	if not unit then return nil end
+	if not C.exact and mob == C.UnitKey("target") then mob = TargetKey() end -- which of the mobs with this name
 	return (Known(name, mob, GetTime()))
+end
+-- for the taunt of another player: the threat of the player the mob was on, which can be you
+C.ThreatOf = function(name, mob)
+	if roster[name] then return (Known(name, mob, GetTime())) end
+	return nil
+end
+-- 1.12.1 without SuperWoW: your part on the mob you taunt, when you fight more mobs with this name
+C.OwnPart = function(mob)
+	if C.exact or OwnKtm() then return C:Value(mob) end
+	return Live(TargetKey()) or C:Value(mob)
 end
 C.Roster = roster
 C.AllReset = function(mult)

@@ -16,7 +16,10 @@ local Compat = BigWigsK5Compat
 
 local on = {}    -- [player][mob key] = threat
 local sum = {}   -- [player] = all of it, dead mobs included, as KLH Threat Meter counts
-local named = {} -- [player][mob name] = the same for all mobs with that name
+local base = {}  -- [player][mob key] = the part of it that came with a taunt: the number of the player who had the mob
+local meter = {} -- [player]["*" or mob name] = {b, d, all}: what that player's own meter says about all mobs (or all with one
+-- name): b at the start and at the last taunt, d counted here since then, all counted here. (number - b) / d is how
+-- much that player's threat differs from the usual talents; info[player].f keeps it.
 local info = {}  -- [player] = modifiers
 local sent = {}  -- [player] = {v, t, total, on = {[mob key] = {v, e}}}: numbers of players without Big Wigs
 local last = {}  -- [player] = time of the last counted event
@@ -98,11 +101,13 @@ end
 --         Counting         --
 ------------------------------
 
-local function Put(who, mob, v)
+-- jump: not something this player did to the mob (a taunt, a boss ability), so a meter with one number for more mobs
+-- may take it up differently: its next number is the new start
+local function Put(who, mob, v, jump)
 	local t = on[who]
 	if not t then
 		t = {}
-		on[who], named[who], sum[who] = t, {}, 0
+		on[who], base[who], meter[who], sum[who] = t, {}, {["*"] = {b = 0, d = 0, all = 0}}, 0
 		if not since[who] then since[who] = GetTime() end
 	end
 	local old = t[mob] or 0
@@ -110,16 +115,49 @@ local function Put(who, mob, v)
 	local n = C.Name(mob)
 	t[mob] = old + v
 	sum[who] = sum[who] + v
-	named[who][n] = (named[who][n] or 0) + v
+	local all = meter[who]
+	if not all[n] then all[n] = {b = 0, d = 0, all = 0} end
+	all["*"].all = all["*"].all + v
+	all[n].all = all[n].all + v
+	if jump then
+		base[who][mob] = t[mob]
+		all["*"].b, all["*"].d, all["*"].at = nil, 0, GetTime()
+		all[n].b, all[n].d, all[n].at = nil, 0, GetTime()
+	else
+		all["*"].d = all["*"].d + v
+		all[n].d = all[n].d + v
+	end
 end
 
 local function Multiply(who, f)
 	local t, k, v = on[who]
 	if not t then return end
-	for k, v in pairs(t) do t[k] = v * f end
-	t = named[who]
-	for k, v in pairs(t) do t[k] = v * f end
+	local b = base[who]
+	for k, v in pairs(t) do t[k] = (b[k] or 0) + (v - (b[k] or 0)) * f end
+	if sent[who] then for k, v in pairs(sent[who].on) do v.e = (b[k] or 0) + (v.e - (b[k] or 0)) * f end end
+	for k, v in pairs(meter[who]) do v.d, v.all = v.d * f, v.all * f end
 	sum[who] = sum[who] * f
+	if info[who].f then info[who].f = info[who].f / f end
+end
+
+-- this player's threat on this mob, corrected with the player's own meter
+local function Scaled(who, mob)
+	local v, b = on[who][mob] or 0, base[who][mob] or 0
+	return b + (v - b) * (info[who] and info[who].f or 1)
+end
+
+-- the number of a meter that counts more mobs together
+local function Learn(who, key, v)
+	local m = meter[who] and meter[who][key]
+	if not m then return end
+	local p = Info(who)
+	local f = p.f or 1
+	if not m.b or m.at and GetTime() - m.at < 1.5 then -- just after a taunt the number can still be from before it
+		m.b = math.max(0, v - f * m.d)
+	elseif m.d >= 300 and not (p.fadeEnd and GetTime() < p.fadeEnd + 1) then
+		f = (v - m.b) / m.d
+		if f > 0.4 and f < 2.5 then p.f = f else m.b, m.d, m.unseen = v, 0, true end -- did much out of range of this client
+	end
 end
 
 -- The first sign of a warrior's stance also says in which stance everything before it was done.
@@ -176,7 +214,7 @@ function W:Cast(who, spell, mob)
 	if not s or not mob then return end
 	if s.taunt then
 		local holder = C.HolderOf(mob)
-		local his = holder and holder ~= who and C.GetThreat(holder, mob)
+		local his = holder and holder ~= who and C.ThreatOf(holder, mob)
 		local v = on[who] and on[who][mob] or 0
 		v = his and his - v or 0
 		if v <= 0 then return end
@@ -192,7 +230,7 @@ function W:Cast(who, spell, mob)
 		return
 	end
 	p.cast, p.castAt, p.castV = spell, GetTime(), part
-	Put(who, mob, part)
+	Put(who, mob, part, s.taunt)
 end
 
 -- The cast was dodged, parried, missed or resisted: take it back. The two lines can come in either order, and a
@@ -203,7 +241,7 @@ function W:Miss(who, spell, mob)
 	local p = Info(who)
 	if p.cast == spell and GetTime() - p.castAt < 1 then
 		p.cast = nil
-		Put(who, mob, -p.castV)
+		Put(who, mob, -p.castV, s.taunt)
 	else
 		p.miss, p.missAt = spell, GetTime()
 	end
@@ -215,7 +253,7 @@ function W:Struck(who, spell, mob)
 	if not b or not on[who] then return end
 	b = b[C.Name(mob)] or b
 	local v = on[who][mob] or 0
-	Put(who, mob, v * b[1] + b[2] - v)
+	Put(who, mob, v * b[1] + b[2] - v, true)
 end
 
 ------------------------------
@@ -223,7 +261,7 @@ end
 ------------------------------
 
 function W:Wipe(who)
-	on[who], sum[who], named[who], sent[who] = nil, nil, nil, nil
+	on[who], sum[who], base[who], meter[who], sent[who] = nil, nil, nil, nil, nil
 end
 
 function W:WipeAll(mult)
@@ -231,7 +269,11 @@ function W:WipeAll(mult)
 	if mult then
 		for who, t in pairs(on) do
 			for k in pairs(t) do t[k] = t[k] * mult end
-			for k in pairs(named[who]) do named[who][k] = named[who][k] * mult end
+			for k in pairs(base[who]) do base[who][k] = base[who][k] * mult end
+			for k in pairs(meter[who]) do
+				local m = meter[who][k]
+				m.b, m.d, m.all = m.b and m.b * mult, m.d * mult, m.all * mult
+			end
 			sum[who] = sum[who] * mult
 		end
 		return
@@ -246,8 +288,8 @@ function W:Died(mob)
 	local left = C.Count(name)
 	local who, t
 	for who, t in pairs(on) do
-		t[mob] = nil
-		if left == 0 then named[who][name] = nil end
+		t[mob], base[who][mob] = nil, nil
+		if left == 0 then meter[who][name] = nil end
 	end
 	for who, t in pairs(sent) do t.on[mob] = nil end
 end
@@ -255,7 +297,7 @@ end
 -- the mob healed to full: it starts again, and nobody gets credit for what was done before
 function W:Evaded(mob)
 	local who, t
-	for who, t in pairs(on) do Put(who, mob, -(t[mob] or 0)) end
+	for who, t in pairs(on) do if t[mob] then Put(who, mob, -t[mob], true) end end
 end
 
 -- out of combat: nothing left
@@ -270,7 +312,8 @@ end
 -- A number from a player without Big Wigs. KLH Threat Meter sends one total for all mobs, KTMClassic and JimsProxy
 -- the number on the player's target. KLH Threat Meter gives itself away: it repeats a number that did not change,
 -- and it sends twice per second; the others never do (KTM_Net.lua, KtmThreatOriginator.cs, LibThreatClassic2.lua).
-function W:Number(who, v, mob)
+-- master: the master target, the only mob KLH Threat Meter counts then.
+function W:Number(who, v, mob, master)
 	local now = GetTime()
 	local e = sent[who]
 	if not e then
@@ -284,39 +327,62 @@ function W:Number(who, v, mob)
 	end
 	e.v, e.t = v, now
 	local t = on[who]
-	if not t then return end
+	if not t then
+		if mob then e.on[mob] = {v = v, e = 0} end
+		return
+	end
 	local here = mob and t[mob] or 0
 	if not e.total and here > 0 and sum[who] > here * 1.3 then
 		-- no proof yet: which reading fits what this player did?
-		local a, b = v / here, v / sum[who]
+		local m = meter[who]["*"]
+		local a, b = v / here, v / (m.b and m.b + m.d or sum[who])
 		if a > 0 then
 			if a < 1 then a = 1 / a end
 			if b < 1 then b = 1 / b end
 			e.guess = b < a
 		end
 	end
+	if e.total or e.guess then Learn(who, master or "*", v) end
 	if mob then e.on[mob] = {v = v, e = here} end
+end
+
+-- A number from a Big Wigs player on a 1.12.1 client without SuperWoW: for all mobs with this name.
+function W:NameNumber(who, name, v)
+	if info[who] then Learn(who, name, v) end
+end
+
+-- one number for more mobs: the part of this mob
+local function Split(who, mob, have, key)
+	local here = on[who][mob] or 0
+	if here <= 0 then return 0 end -- the number is from the others, or from one that died
+	local v, m = Scaled(who, mob), meter[who][key]
+	-- this client did not see everything: divide the number by what it did see
+	if not m then return nil end
+	if W.late or m.unseen then return have * here / math.max(m.all, here) end
+	if m.b and math.abs(m.b + m.d * (info[who] and info[who].f or 1) - v) <= v * 0.02 then return have end -- it is all on this mob
+	local p = info[who]
+	if p and p.fadeEnd and GetTime() < p.fadeEnd then v = math.max(0, v - C.TopFlat("Fade")) end
+	return v
 end
 
 -- Threat of this player on this mob. have: the number this player sent for it, if any; name: that number is the
 -- total of all mobs with this name. Returns nil when nothing is known that is better than "have".
 function W:Value(who, mob, have, name)
 	local t = on[who]
-	if not t then return nil end
+	if not t then
+		if have and not name and sent[who] and next(sent[who].on) and not sent[who].on[mob] then return 0 end -- a number for another mob
+		return nil
+	end
 	local here = t[mob] or 0
 	if not have then
 		local p = info[who]
 		if p and p.fadeEnd and GetTime() < p.fadeEnd then here = math.max(0, here - C.TopFlat("Fade")) end
 		return here
 	end
-	if name then
-		local all = named[who][name] or 0
-		if all <= 0 then return 0 end -- the number is from one that died
-		return have * here / all
-	end
+	if name then return Split(who, mob, have, name) end
 	local e = sent[who]
 	if not e or sum[who] <= 0 then return nil end
-	if e.total or e.guess then return have * here / sum[who] end
+	if e.total or e.guess then return Split(who, mob, have, "*") end
 	-- JimsProxy does not know the threat talents of mages (ThreatTracker.cs GetTalentMultiplier), and it also replaces
 	-- the number KTMClassic sends. The own count with the usual talents is closer.
 	local _, class = UnitClass(C.Roster[who])
