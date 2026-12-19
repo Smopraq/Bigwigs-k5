@@ -71,7 +71,7 @@ Settings are saved under their own names (`BigWigsK5DB` and others), separate fr
 
 ## Threat panel
 
-Raid tools > Threat meter shows every group member's threat on your target and warns before you pull aggro.
+Plugins > Threat shows every group member's threat on your target and warns before you pull aggro.
 
 - Big Wigs counts your own threat on both clients with the same rules and sends it to the group. Every panel shows the number that player sent, so the 1.12.1 and the 1.14.2 client show the same list.
 - It speaks the language of KLH Threat Meter: KTM and KTMClassic users see your number, and you see theirs. If you run KTM yourself on 1.12.1, KTM keeps sending and Big Wigs only listens.
