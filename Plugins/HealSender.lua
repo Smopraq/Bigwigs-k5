@@ -1,7 +1,7 @@
 -- Bigwigs-k5 fallback heal sender.
 -- For healers who have no heal prediction addon: Big Wigs sends their heals in the two formats that raid frames
--- read, so players WITH prediction frames see the heals of players without them. Big Wigs draws nothing, receives
--- nothing and registers no library.
+-- read, so players WITH prediction frames see the heals of players without them. Big Wigs draws nothing and registers
+-- no library. On 1.14.2 it also relays the heals of 1.12.1 players to 1.14.2 frames (see "Relaying 1.12.1 heals").
 --   "HealComm" prefix: the HealComm-1.0 text format (LunaUnitFrames 1.12.1 libs\HealComm-1.0, HealComm-1.0.lua
 --     SendAddonMessage/SPELLCAST_*/TriggerRegrowthHot, read in CHAT_MSG_ADDON). Read by Luna, NotGrid and pfUI on 1.12.1.
 --     Sent from both clients: JimsProxy passes a 1.14.2 addon message to the server as "prefix<tab>text"
@@ -214,6 +214,8 @@ end
 function H:OnEnable()
 	local _, cls = UnitClass("player")
 	healer = HEALERS[cls] and true or nil
+	-- 1.14.2: every class relays the heals of 1.12.1 players (see "Relaying 1.12.1 heals" below)
+	if not vanilla then self:EnableRelay() end
 	if not healer then return end
 	local c = self.db.char
 	c.heals = c.heals or {}
@@ -528,7 +530,6 @@ function H:Enable114()
 	self:RegisterEvent("UNIT_SPELLCAST_DELAYED")
 	self:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
 	self:RegisterEvent("UNIT_SPELLCAST_STOP")
-	self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
 end
 
 function H:UNIT_SPELLCAST_SENT(unit, target, castGUID, id)
@@ -629,8 +630,13 @@ local function MyAura(unit, id)
 end
 
 function H:COMBAT_LOG_EVENT_UNFILTERED()
-	local _, sub, _, sGUID, _, _, _, dGUID, dName, _, _, id, name, _, amount, _, _, crit = CombatLogGetCurrentEventInfo()
-	if sGUID ~= playerGUID or not id then return end
+	local _, sub, _, sGUID, sName, _, _, dGUID, dName, _, _, id, name, _, amount, _, _, crit = CombatLogGetCurrentEventInfo()
+	if not id then return end
+	if sGUID ~= playerGUID then
+		self:RelayLog(sub, sGUID, sName, dGUID, id, name, amount)
+		return
+	end
+	if not healer then return end
 	if sub == "SPELL_HEAL" then
 		if DIRECT[name] then Learn(cache, id, amount, crit) end
 		return
@@ -657,4 +663,313 @@ function H:COMBAT_LOG_EVENT_UNFILTERED()
 	local size = Size(ticks, id)
 	if size then SendLHC(string.format("H:%d:%d:%d::%d:%s", math.floor(dur / 3), id, size, 3, short)) end
 	SendHC(HOT[name].word .. "/" .. who .. "/" .. dur .. "/")
+end
+
+------------------------------
+-- Relaying 1.12.1 heals    --
+------------------------------
+-- 1.14.2 frames read only LHC40, so a 1.12.1 healer's "HealComm" heals (Luna, pfUI or Big Wigs on 1.12.1) are not
+-- shown there. Every Big Wigs on 1.14.2 reads them and:
+--   * puts them into its own LibHealComm-4.0, under the real healer's name, by handing the library the LHC40 message
+--     that healer would send (LibHealComm-4.0.lua HealComm:CHAT_MSG_ADDON takes the caster from the sender name).
+--     Nothing is sent for this.
+--   * one of them, the relayer, also sends them as LHC40 for 1.14.2 players without Big Wigs. LibHealComm-4.0 files a
+--     message under its sender, so those players see the heal under the relayer's name (LibHealComm-4.0.lua
+--     CHAT_MSG_ADDON). The relayer is the 1.14.2 Big Wigs group member with the lowest GUID; when it leaves, the next
+--     one takes over by the same rule.
+--   * a Big Wigs that gets the relayer's copy takes that copy out of its own library again, so it counts each heal once.
+-- LibHealComm-4.0 keeps one heal per caster and spell name (parseDirectHeal wipes the old one), so the relayer sends each
+-- 1.12.1 healer's heal under a spell of its own: a heal of a class the relayer is not, which it cannot cast itself.
+-- HoTs: the 1.12.1 message has only the duration (HealComm-1.0.lua SPELLCAST_STOP "Renew/<target>/<dur>/"). The tick is
+-- measured from the combat log (that healer's SPELL_PERIODIC_HEAL), and the remaining ticks go into the own library
+-- under the healer's name. They are not relayed: LibHealComm-4.0 drops a HoT unless the target has that aura from the
+-- message's sender (findAura in parseHotHeal), and the relayer is never that sender.
+-- Players who already send LHC40 are not relayed: 1.14.2 Big Wigs users (they say so on BWK5Heal) and anyone seen
+-- sending LHC40. Nothing is relayed in a battleground (no LHC40 channel there, see Channel above).
+
+local K5P = "BWK5Heal"
+-- the relayer's spells: the vanilla heals LibHealComm-4.0 names by these IDs (LibHealComm-4.0.lua GetSpellInfo calls),
+-- each with its class. Regrowth, Rejuvenation, Renew and Tranquility are left out (HoTs; LibHealComm-4.0 ticks
+-- Tranquility every 2 s).
+local SLOTS = {
+	{2050, "PRIEST"}, {2054, "PRIEST"}, {2060, "PRIEST"}, {2061, "PRIEST"}, {596, "PRIEST"},
+	{635, "PALADIN"}, {19750, "PALADIN"}, {331, "SHAMAN"}, {8004, "SHAMAN"}, {1064, "SHAMAN"}, {5185, "DRUID"},
+}
+local SLOTCLASS = {}
+do local i, s for i, s in ipairs(SLOTS) do SLOTCLASS[s[1]] = s[2] end end
+-- the spell a 1.12.1 heal goes under in the own library (the message does not name the spell): the class's main heal;
+-- Prayer of Healing for a group heal
+local OWN = {PRIEST = 2054, PALADIN = 635, SHAMAN = 331, DRUID = 5185}
+local GROUPID = 596
+local WORD = {Renew = BS["Renew"], Reju = BS["Rejuvenation"], Regr = BS["Regrowth"]}
+
+local k5 = {}        -- [name] = time from which that 1.14.2 Big Wigs member may be the relayer
+local lhcFrom = {}   -- [name] = true: sends LHC40
+local readyAt        -- time from which this client may be the relayer
+local grouped
+local casts = {}     -- [healer] = {id, slot, start, finish, targets}: the 1.12.1 heal in progress
+local slotUsed = {}  -- [slot spell ID] = healer
+local hotTick = {}   -- ["guid:spellID"] = last tick size of that 1.12.1 healer's HoT
+local waiting = {}   -- ["guid|spell name|target guid"] = {who, finish}: a HoT that waits for its tick size
+local hots = {}      -- the same keys: HoTs put into the own library
+local lib            -- LibHealComm-4.0 of this client, once seen
+
+-- this client's LibHealComm-4.0; takes the relayer's copies out of it (once registered)
+local function Lib()
+	if lib or type(LibStub) ~= "table" then return lib end
+	lib = LibStub("LibHealComm-4.0", true)
+	if lib then lib.RegisterCallback(H, "HealComm_HealStarted", function(ev, caster, id, kind) H:RelayCopy(caster, id, kind) end) end
+	return lib
+end
+
+-- the class of the 1.14.2 Big Wigs member with this GUID
+local function K5Class(guid)
+	local name
+	for name in pairs(k5) do
+		local u = UnitFor(name)
+		if u and UnitGUID(u) == guid then
+			local _, cls = UnitClass(u)
+			return cls
+		end
+	end
+	return nil
+end
+
+-- a relayer's copy of a 1.12.1 heal reached this library: this client has the heal under the healer's own name
+function H:RelayCopy(caster, id, kind)
+	if not lib or kind ~= lib.DIRECT_HEALS or not SLOTCLASS[id] then return end
+	local cls = K5Class(caster)
+	if cls and SLOTCLASS[id] ~= cls then lib.parseHealEnd(caster, nil, "name", id, false) end
+end
+
+-- hand the own library the LHC40 message the 1.12.1 healer would send
+local function Inject(who, text)
+	local ch = Channel()
+	if Lib() and ch then lib:CHAT_MSG_ADDON(LHC, text, ch, who) end
+end
+
+-- the relayer's LHC40 message (ChatThrottleLib when loaded, as LibHealComm-4.0 sendMessage does)
+local function SendRelay(text)
+	local ch = Channel()
+	if not ch or string.len(text) > 240 then return end
+	if type(ChatThrottleLib) == "table" and ChatThrottleLib.SendAddonMessage then
+		ChatThrottleLib:SendAddonMessage("ALERT", LHC, text, ch)
+	else
+		Compat:SendAddonMessage(LHC, text, ch)
+	end
+end
+
+local function Hello(kind)
+	local ch = Channel()
+	if ch then Compat:SendAddonMessage(K5P, kind, ch) end
+end
+
+-- the relayer: lowest GUID among the 1.14.2 Big Wigs members that may relay
+function H:Relayer()
+	local now = GetTime()
+	local best, bestGUID
+	if readyAt and now >= readyAt then best, bestGUID = UnitName("player"), playerGUID end
+	local name, at
+	for name, at in pairs(k5) do
+		local u = UnitFor(name)
+		local g = u and UnitGUID(u)
+		if g and now >= at and (not bestGUID or g < bestGUID) then best, bestGUID = name, g end
+	end
+	return best
+end
+
+function H:EnableRelay()
+	playerGUID = UnitGUID("player")
+	Compat:RegisterAddonPrefix(HC)
+	Compat:RegisterAddonPrefix(LHC)
+	Compat:RegisterAddonPrefix(K5P)
+	self:RegisterEvent("CHAT_MSG_ADDON")
+	self:RegisterEvent("GROUP_ROSTER_UPDATE")
+	self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+	Lib()
+	self:GROUP_ROSTER_UPDATE()
+end
+
+-- joining a group: say so, and wait 2 s for the others' answers before relaying
+function H:GROUP_ROSTER_UPDATE()
+	Lib()
+	local now = Compat:GetRaidCount() > 0 or Compat:GetPartyCount() > 0
+	if now and not grouped then
+		readyAt = GetTime() + 2
+		Hello("Q")
+	elseif not now then
+		readyAt = nil
+		local k
+		for k in pairs(k5) do k5[k] = nil end
+	end
+	grouped = now
+end
+
+function H:CHAT_MSG_ADDON(prefix, text, channel, sender)
+	local who = Bare(sender)
+	if not who or who == UnitName("player") then return end
+	if prefix == LHC then
+		lhcFrom[who] = true
+	elseif prefix == K5P then
+		if text == "Q" then
+			-- a new member: it may relay 2 s from now, like it waits itself; answer once
+			k5[who] = GetTime() + 2
+			self:ScheduleEvent("BigWigsHealSenderHello", Hello, 1, "A")
+		elseif text == "A" then
+			k5[who] = GetTime()
+		end
+	elseif prefix == HC then
+		self:Relay112(who, text)
+	end
+end
+
+local function Split(text)
+	local out, pos = {}, 1
+	while true do
+		local a = string.find(text, "/", pos, true)
+		if not a then
+			if pos <= string.len(text) then table.insert(out, string.sub(text, pos)) end
+			return out
+		end
+		table.insert(out, string.sub(text, pos, a - 1))
+		pos = a + 1
+	end
+end
+
+-- "Heal/<target>/<amount>/<ms>/", "GrpHeal/<amount>/<ms>/<t1>/<t2>/...", "Healdelay/<ms>/", "Healstop", the GrpHeal
+-- forms, and "Renew|Reju|Regr/<target>/<duration>/" (HealComm-1.0.lua CHAT_MSG_ADDON)
+function H:Relay112(who, text)
+	-- for 2 s after joining, this client does not know the other Big Wigs members yet; it would count the relayer's copy too
+	if not readyAt or GetTime() < readyAt then return end
+	if k5[who] or lhcFrom[who] or not Channel() then return end
+	local unit = UnitFor(who)
+	local guid = unit and UnitGUID(unit)
+	if not guid then return end
+	local f = Split(text)
+	local cmd = f[1]
+	if cmd == "Heal" then
+		self:RelayStart(who, unit, tonumber(f[3]), tonumber(f[4]), {f[2]}, false)
+	elseif cmd == "GrpHeal" then
+		local list, i = {}
+		for i = 4, table.getn(f) do if f[i] ~= "" then table.insert(list, f[i]) end end
+		self:RelayStart(who, unit, tonumber(f[2]), tonumber(f[3]), list, true)
+	elseif cmd == "Healdelay" or cmd == "GrpHealdelay" then
+		self:RelayDelay(who, tonumber(f[2]))
+	elseif cmd == "Healstop" or cmd == "GrpHealstop" then
+		self:RelayEnd(who, 1)
+	elseif WORD[cmd] then
+		self:RelayHot(who, guid, WORD[cmd], f[2], tonumber(f[3]))
+	end
+end
+
+function H:RelayStart(who, unit, amount, ms, names, group)
+	if not amount or not ms or amount <= 0 then return end
+	amount = math.floor(amount)
+	local list, i, n = ""
+	for i, n in ipairs(names) do
+		local u = UnitFor(n)
+		local s = u and Short(UnitGUID(u))
+		if s then list = list == "" and s or (list .. "," .. s) end
+	end
+	if list == "" then return end
+	if casts[who] then self:RelayEnd(who, 0) end
+	local _, cls = UnitClass(unit)
+	local now = GetTime()
+	local c = {id = group and GROUPID or OWN[cls] or OWN.PRIEST, start = now, finish = now + ms / 1000, targets = list}
+	casts[who] = c
+	Inject(who, string.format("D:%.3f:%d:%d:%s", ms / 1000, c.id, amount, list))
+	if self:Relayer() == UnitName("player") then
+		local _, mine = UnitClass("player")
+		local s
+		for i, s in ipairs(SLOTS) do
+			if s[2] ~= mine and not slotUsed[s[1]] then c.slot = s[1] break end
+		end
+		if c.slot then
+			slotUsed[c.slot] = who
+			SendRelay(string.format("D:%.3f:%d:%d:%s", ms / 1000, c.slot, amount, list))
+		end
+	end
+	-- HealComm-1.0 sends nothing when a heal lands; it ends at its cast time (HealComm-1.0.lua startHeal)
+	self:ScheduleEvent("BigWigsHealSenderRelay" .. who, self.RelayEnd, ms / 1000, self, who, 0)
+end
+
+function H:RelayDelay(who, ms)
+	local c = casts[who]
+	if not c or not ms then return end
+	c.finish = c.finish + ms / 1000
+	local now = GetTime()
+	Inject(who, string.format("F::%d:%.3f:%.3f", c.id, c.start - now, c.finish - now))
+	if c.slot then SendRelay(string.format("F::%d:%.3f:%.3f", c.slot, c.start - now, c.finish - now)) end
+	self:ScheduleEvent("BigWigsHealSenderRelay" .. who, self.RelayEnd, c.finish - now, self, who, 0)
+end
+
+-- the heal landed (0) or was stopped (1)
+function H:RelayEnd(who, stopped)
+	local c = casts[who]
+	if not c then return end
+	casts[who] = nil
+	if self:IsEventScheduled("BigWigsHealSenderRelay" .. who) then self:CancelScheduledEvent("BigWigsHealSenderRelay" .. who) end
+	Inject(who, "S::" .. c.id .. ":" .. stopped)
+	if c.slot then
+		slotUsed[c.slot] = nil
+		SendRelay("S::" .. c.slot .. ":" .. stopped)
+	end
+end
+
+-- a 1.12.1 HoT went on: put its ticks into the own library once the tick size is known
+function H:RelayHot(who, guid, spell, target, dur)
+	if not dur or dur <= 0 or not Lib() then return end
+	local unit = UnitFor(target)
+	local tguid = unit and UnitGUID(unit)
+	local short = Short(tguid)
+	if not short then return end
+	-- the aura's rank: LibHealComm-4.0 needs the spell ID of the aura that this healer put on the target (findAura)
+	local i, id = 1
+	local name, _, _, _, _, _, source, _, _, spellId = UnitAura(unit, i, "HELPFUL")
+	while name do
+		if name == spell and source and UnitGUID(source) == guid then id = spellId break end
+		i = i + 1
+		name, _, _, _, _, _, source, _, _, spellId = UnitAura(unit, i, "HELPFUL")
+	end
+	local key = guid .. "|" .. spell .. "|" .. tguid
+	local tick = id and hotTick[guid .. ":" .. id]
+	if tick then
+		waiting[key] = nil
+		hots[key] = id
+		Inject(who, string.format("H:%d:%d:%d::%d:%s", math.floor(dur / 3), id, tick, 3, short))
+	else
+		waiting[key] = {who = who, finish = GetTime() + dur}
+	end
+end
+
+-- the combat log of other players: tick sizes, the first tick of a waiting HoT, a HoT that ended early
+function H:RelayLog(sub, sGUID, sName, dGUID, id, name, amount)
+	if not HOT[name] or not sGUID then return end
+	local key = sGUID .. "|" .. name .. "|" .. (dGUID or "")
+	if sub == "SPELL_PERIODIC_HEAL" then
+		if amount and amount > 0 then hotTick[sGUID .. ":" .. id] = amount end
+		local w = waiting[key]
+		if w then
+			waiting[key] = nil
+			-- after the library has counted this tick (it reads the same event)
+			self:ScheduleEvent("BigWigsHealSenderHot" .. key, self.RelayTicks, 0.1, self, key, w.who, sGUID, id, w.finish, dGUID)
+		end
+	elseif sub == "SPELL_AURA_REMOVED" then
+		waiting[key] = nil
+		local hid = hots[key]
+		if hid then
+			hots[key] = nil
+			local short = Short(dGUID)
+			if short and sName then Inject(Bare(sName), string.format("HS::%d::%s", hid, short)) end
+		end
+	end
+end
+
+function H:RelayTicks(key, who, guid, id, finish, dGUID)
+	local left = math.floor((finish - GetTime()) / 3 + 0.5)
+	local tick = hotTick[guid .. ":" .. id]
+	local short = Short(dGUID)
+	if left < 1 or not tick or not short then return end
+	hots[key] = id
+	Inject(who, string.format("H:%d:%d:%d::%d:%s", left, id, tick, 3, short))
 end
