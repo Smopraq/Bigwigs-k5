@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.7
+- Options window: new Plugins > Threat page with the whole threat meter and the KTM threat reset. They were on Raid tools before. Your saved settings stay as they are.
+- New "Send my heals" option on Raid tools (on by default; priests, paladins, shamans and druids only): a healer without a heal prediction addon now sends their heals, so other players' raid frames show them. 1.12.1 frames (Luna, NotGrid, pfUI) see healers on both clients; 1.14.2 frames (Luna, ZPerl, Grid2, ElvUI) see 1.14.2 healers. It stays silent while another addon already sends your heals. The first cast of each spell rank only measures its size.
+- 1.14.2: heals of 1.12.1 healers now reach 1.14.2 raid frames. Every 1.14.2 Big Wigs puts them into its own LibHealComm-4.0 under the healer's name, and one Big Wigs player in the group passes them on to frame users without Big Wigs, under that player's name.
+- 1.14.2: Renew, Rejuvenation and Regrowth of 1.12.1 healers are predicted too, with the tick size measured from the combat log. Only Big Wigs players see these; they cannot be passed on to players without Big Wigs.
+
 ## 3.0.6
 - Threat meter: a KLH Threat Meter user who taunts now gets the right number on every mob. The total that player sends was divided wrongly after a taunt, up to a full minute long.
 - Threat meter: in pulls with many mobs the list of a mob is sent again after 1 second when a number on the panels is far off, instead of after up to 5 seconds.
