@@ -170,6 +170,7 @@ BigWigsBars.revision = tonumber(string.sub("$Revision: 20004 $", 12, -3))
 BigWigsBars.defaultDB = {
 	growup = false,
 	scale = 1.0,
+	opacity = 1.0, -- section opacity (Ctrl + mouse wheel over the anchor), 0.2 to 1
 	texture = "K5 Sheen",
 
 	-- Bar style (skinned styles, see "Skinned bar styles" below).
@@ -193,6 +194,7 @@ BigWigsBars.defaultDB = {
 	emphasizePosX = nil,
 	emphasizePosY = nil,
 	emphasizeScale = 1.5,
+	emphasizeOpacity = 1.0,
 	emphasizeGrowup = false,
 
 	duration = 0.5,
@@ -590,12 +592,17 @@ function BigWigsBars:Disable(module)
 			self:CancelScheduledEvent("BigWigsBarMover")
 		end
 	else
+		-- Only this module's bars: a module that started no bar (so has no moduleBars entry) used to stop
+		-- every bar of every other module here, e.g. the Razorgore "Eggs destroyed" bar mid-fight.
+		local keep = {}
 		for i=1, table.getn(barCache) do
-			if barCache[i][2] ~= BigWigs:GetModule(TL["Custom Bars"]) then
+			if barCache[i][2] == module and module ~= BigWigs:GetModule(TL["Custom Bars"]) then
 				BigWigsBars:BigWigs_StopBar(barCache[i][2], barCache[i][1])
+			else
+				table.insert(keep, barCache[i])
 			end
 		end
-		barCache = {}
+		barCache = keep
 	end
 end
 
@@ -1227,6 +1234,36 @@ function BigWigsBars:EmphasizedScale()
 	return (self.db.profile.emphasizeScale or 1) * BigWigsK5Config.GlobalScale()
 end
 
+-- Bar opacity = section opacity (opacity or emphasizeOpacity, set with Ctrl + mouse wheel over the anchor,
+-- Gui\ConfigWindow.lua C.ScaleWheel). It is the alpha of the CandyBar bar frame itself, which neither
+-- CandyBar-2.1 nor this file sets otherwise: the end fade, the red flash and the skins work on the bar's
+-- child regions and frames, so they keep working on top of it.
+function BigWigsBars:BarOpacity(emphasized)
+	local v = emphasized and self.db.profile.emphasizeOpacity or self.db.profile.opacity
+	if type(v) ~= "number" then return 1 end
+	return v
+end
+
+local function SetBarAlpha(id, a)
+	local h = candybar.var.handlers[id]
+	if h and h.frame then h.frame:SetAlpha(a) end
+end
+
+-- Sets the current opacity on every running BigWigs bar; moving bars get it from UpdateBars.
+function BigWigsBars:ApplyOpacity()
+	if not self.db then return end
+	local normal, emph = self:BarOpacity(), self:BarOpacity(true)
+	local ea = self.frames and self.frames.emphasizeAnchor
+	local emGroup = ea and ea.candyBarGroupId
+	for id, h in pairs(candybar.var.handlers) do
+		if type(id) == "string" and string.find(id, "^BigWigsBar ") and h.frame then
+			if not (ea and ea.movingBars and ea.movingBars[id]) then
+				h.frame:SetAlpha((emGroup and h.group == emGroup) and emph or normal)
+			end
+		end
+	end
+end
+
 -- Sets the current scale on every running BigWigs bar. Bars that are moving to the emphasized anchor
 -- get the new start and stop scale and finish their move with it.
 function BigWigsBars:ApplyScale()
@@ -1308,6 +1345,7 @@ function BigWigsBars:BigWigs_StartBar(module, text, time, icon, otherc, c1, c2, 
 
 	local groupId = self.frames.anchor.candyBarGroupId
 	local scale = self:NormalScale()
+	local emphasized = false
 	if self.frames.emphasizeAnchor and self.db.profile.emphasize and (self.db.profile.emphasizeMove or self.db.profile.emphasizeFlash) then
 		-- If the bar is started at more than 15 seconds, it won't be emphasized
 		-- right away, but if it's started at 15 or less, it will be.
@@ -1334,6 +1372,7 @@ function BigWigsBars:BigWigs_StartBar(module, text, time, icon, otherc, c1, c2, 
 				groupId = self.frames.emphasizeAnchor.candyBarGroupId
 				if not self.frames.emphasizeAnchor then self:SetupFrames(true) end
 				scale = self:EmphasizedScale()
+				emphasized = true
 			end
 			if self.db.profile.emphasizeFlash then
 				self:FlashBar(module, id)
@@ -1372,6 +1411,7 @@ function BigWigsBars:BigWigs_StartBar(module, text, time, icon, otherc, c1, c2, 
 	self:SetCandyBarScale(id, scale)
 
 	self:StartCandyBar(id, true)
+	SetBarAlpha(id, self:BarOpacity(emphasized))
 	self:SkinBar(id)
 	tinsert(barCache,{text, module})
 	--[[
@@ -1453,12 +1493,19 @@ function BigWigsBars:BigWigs_SetCounterBar(module, text, value)
 end
 
 function BigWigsBars:BigWigs_HideCounterBars()
-	-- forces to hide all counter bars cached, used on bosskills
+	-- Called from every module's Disengage (kill, wipe, reboot). Hides the counter bars of modules that are no
+	-- longer in a fight; a module still engaged (Razorgore while another module disengages) keeps its bar.
+	local keep = {}
 	for i=1, table.getn(counterBarCache) do
-		BigWigsBars:BigWigs_StopCounterBar(counterBarCache[i][2], counterBarCache[i][1])
+		local m = counterBarCache[i][2]
+		if m and m.engaged then
+			table.insert(keep, counterBarCache[i])
+		else
+			BigWigsBars:BigWigs_StopCounterBar(m, counterBarCache[i][1])
+		end
 	end
 
-	counterBarCache = {}
+	counterBarCache = keep
 end
 
 function BigWigsBars:BigWigs_StartHPBar(module, text, max, bar, icon, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
@@ -1585,12 +1632,14 @@ function BigWigsBars:UpdateBars()
 			if opt.stop <= now then
 				ea.movingBars[bar] = del(ea.movingBars[bar])
 				self:SetCandyBarScale(bar, self:EmphasizedScale())
+				SetBarAlpha(bar, self:BarOpacity(true))
 				self:RegisterCandyBarWithGroup(bar, ea.candyBarGroupId)
 			else
 				local p = 1 - ((opt.stop - now) / opt.duration)
 				if p < 0 then p = 0 end
 				local scale = CosineInterpolate(opt.startScale, opt.stopScale, p)
 				self:SetCandyBarScale(bar, scale)
+				SetBarAlpha(bar, CosineInterpolate(self:BarOpacity(), self:BarOpacity(true), p))
 				local effscale = self:GetCandyBarEffectiveScale(bar)
 				if type(effscale) == "number" and effscale > 0 then
 					local x = CosineInterpolate(opt.startX, opt.targetX, p)
@@ -1701,11 +1750,14 @@ function BigWigsBars:SetupFrames(emphasize)
 	frame:SetScript("OnDragStart", function(frame) frame = frame or this frame:StartMoving() end)
 	frame:SetScript("OnDragStop", function(frame) frame = frame or this frame:StopMovingOrSizing() frame.owner:SavePosition() end)
 	local scaleKey = emphasize and "emphasizeScale" or "scale"
+	local opacityKey = emphasize and "emphasizeOpacity" or "opacity"
 	frame.cheader, frame.leftbutton, frame.rightbutton = BigWigsK5Config.AnchorBox(frame, L["Bars"],
 		function() self:TriggerEvent("BigWigs_Test") end,
 		function() self:BigWigs_HideAnchors() end,
 		function() return self.db.profile[scaleKey] or 1 end,
-		function(v) self.db.profile[scaleKey] = v self:ApplyScale() end)
+		function(v) self.db.profile[scaleKey] = v self:ApplyScale() end,
+		function() return self:BarOpacity(emphasize) end,
+		function(v) self.db.profile[opacityKey] = v self:ApplyOpacity() end)
 
 	if emphasize then
 		self.frames.emphasizeAnchor = frame

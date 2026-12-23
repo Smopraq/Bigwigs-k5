@@ -4,7 +4,7 @@ local victor = AceLibrary("Babble-Boss-2.2")["Lord Victor Nefarius"]
 
 module.revision = 20042
 module.enabletrigger = {boss, victor}
-module.toggleoptions = {"bigicon", "sounds", "curse", "mc", "icon", "shadowflame", "tail", "fear", "classcall", "otherwarn", "bosskill"}
+module.toggleoptions = {"bigicon", "sounds", "curse", "mc", "icon", "shadowflame", "tail", "fear", "volley", "classcall", "otherwarn", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Nefarian",
@@ -22,6 +22,10 @@ L:RegisterTranslations("enUS", function() return {
 	fear_cmd = "fear",
 	fear_name = "Warn for Fear",
 	fear_desc = "Warn when Nefarian casts AoE Fear",
+
+	volley_cmd = "volley",
+	volley_name = "Shadow Bolt Volley",
+	volley_desc = "Phase 1: warn for Lord Victor Nefarius' Shadow Bolt Volley and show a bar for the next one (log data, 16.5 to 23.5 s).",
 
 	icon_cmd = "icon",
 	icon_name = "MC icon",
@@ -65,6 +69,15 @@ L:RegisterTranslations("enUS", function() return {
 	fear_soon_warning = "Possible fear in ~5 sec",
 	fear_bar = "Fear CD",
 	fearsoon_bar = "Fear Soon...",
+
+	-- Phase 1, Lord Victor Nefarius (Kronos V 1.14.2 log 2026-12-20, cast starts per attempt)
+	victorfear_trigger = "^Lord Victor Nefarius begins to cast Fear%.",
+	victorfear_warn = "Victor's Fear incoming!",
+	victorfear_bar = "Next Victor Fear",
+	volley_trigger = "^Lord Victor Nefarius begins to cast Shadow Bolt Volley",
+	volley_warn = "Shadow Bolt Volley incoming!",
+	volley_bar = "Next Shadow Bolt Volley",
+	mccd_bar = "Next Mind Control",
 	
 	shadowcurseyou_trigger = "You are afflicted by Veil of Shadow\.",
 	shadowcurseother_trigger = "(.+) is afflicted by Veil of Shadow\.",
@@ -142,6 +155,12 @@ local timer = {
 	sheep = 0.7,
 	firstTail = 18,
 	tail = 10,
+	-- Kronos V 1.14.2 log 2026-12-20 (F:\WOW1142-3, WoWCombatLog-122026_191806), gaps between cast starts:
+	victorFear = {13, 29.5},  -- 13.4 to 20.2 s, twice 28.1 and 29.2 s (3 attempts)
+	volley = {16.5, 23.5},    -- 16.5 to 23 s (3 attempts)
+	mccd = {16, 28.5},        -- Shadow Command 16.2 to 22.4 s, once 28.1 s (3 attempts)
+	victorGap = 5,            -- one alert per cast: own lines and syncs closer than this are the same cast
+	victorSync = 2,           -- the sync for players out of range is spread over this many seconds
 }
 
 local icon = {
@@ -153,6 +172,7 @@ local icon = {
 	landing = "INV_Misc_Head_Dragon_Black",
 	curse = "Spell_Shadow_GatherShadows",
 	sheep = "Spell_Nature_Polymorph",
+	volley = "Spell_Shadow_ShadowBolt",
 }
 
 local syncName = {
@@ -162,6 +182,8 @@ local syncName = {
 	landed = "NefarianLanded"..module.revision,
 	addDead = "NefCounter"..module.revision,
 	curse = "NefarianCurse"..module.revision,
+	victorFear = "NefarianVictorFear"..module.revision,
+	volley = "NefarianVolley"..module.revision,
 	mc = "NefarianMC"..module.revision.."_",
 	mcEnd = "NefarianMCEnd"..module.revision.."_",
 }
@@ -171,6 +193,7 @@ local warnpairs = nil
 local nefCounter = nil
 local lastTail = 0
 local nefCounterMax = 42
+local victorSeen = {} -- GetTime() of the last alert per Victor cast (own line or sync)
 
 module:RegisterYellEngage(L["engage_trigger"])
 
@@ -208,12 +231,17 @@ function module:OnEnable()
 	self:ThrottleSync(15, syncName.fear)
 	self:ThrottleSync(0, syncName.addDead)
 	self:ThrottleSync(5, syncName.curse)
+	self:ThrottleSync(timer.victorGap, syncName.victorFear)
+	self:ThrottleSync(timer.victorGap, syncName.volley)
 end
 
 function module:OnSetup()
 	self.started = nil
 	self.phase2 = nil
 	nefCounter = 0
+	victorSeen.victorFear = nil
+	victorSeen.volley = nil
+	victorSeen.mc = nil
 	self:RegisterEvent("CHAT_MSG_COMBAT_HOSTILE_DEATH")
 end
 
@@ -229,9 +257,13 @@ end
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 	BigWigs:CheckForBossDeath(msg, self)
 	local _, _, drakonid = string.find(msg, L["NefCounter_Trigger"])
-	if drakonid and L:HasReverseTranslation(drakonid) then
-		self:DebugMessage("Drakonids dead: " .. tostring(nefCounter + 1) .. " Name: " .. drakonid)
-		self:Sync(syncName.addDead .. " " .. tostring(nefCounter + 1))
+	-- Every death line counts once in this player's own log, so two drakonids dying together count twice.
+	-- The sync sends this player's own total; others take the higher number (players out of range catch up).
+	if drakonid and L:HasReverseTranslation(drakonid) and not self.phase2 and nefCounter < nefCounterMax then
+		nefCounter = nefCounter + 1
+		self:DebugMessage("Drakonids dead: " .. tostring(nefCounter) .. " Name: " .. drakonid)
+		self:TriggerEvent("BigWigs_SetCounterBar", self, L["Drakonids dead"], (nefCounterMax - nefCounter))
+		self:Sync(syncName.addDead .. " " .. tostring(nefCounter))
 	end
 end
 
@@ -317,6 +349,11 @@ function module:Event(msg)
 	if string.find(msg, L["shadowflame_trigger"]) then
 		self:Sync(syncName.shadowflame)
 	end
+	if string.find(msg, L["victorfear_trigger"]) then
+		self:VictorCast("victorFear")
+	elseif string.find(msg, L["volley_trigger"]) then
+		self:VictorCast("volley")
+	end
 	if self.db.profile.tail and string.find(msg, L["tail_trigger"]) then
 		if GetTime() - lastTail > 3 then
 			self:Bar(L["tail_bar"], timer.tail, icon.shadowflame, true, "Orange")
@@ -361,9 +398,22 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 		self:NefCounter(rest)
 	elseif sync == syncName.curse then
 		self:Curse()
+	elseif (sync == syncName.victorFear or sync == syncName.volley) and not self.phase2 then
+		local key = (sync == syncName.volley) and "volley" or "victorFear"
+		local late = tonumber(rest) or 0
+		local now = GetTime()
+		if not victorSeen[key] or now - victorSeen[key] >= timer.victorGap then
+			victorSeen[key] = now - late
+			self:VictorAlert(key, late)
+		end
 	elseif string.find(sync, syncName.mc) then
 		if self.db.profile.mc then
 			chosenone = string.sub(sync,17)
+			-- every raid member sends this sync, and a refresh of the same Shadow Command applies it again: one bar per cast
+			if not self.phase2 and (not victorSeen.mc or GetTime() - victorSeen.mc >= timer.victorGap) then
+				victorSeen.mc = GetTime()
+				self:IntervalBar(L["mccd_bar"], timer.mccd[1], timer.mccd[2], icon.mc, true, "purple")
+			end
 			if chosenone == UnitName("player") then
 				self:Message(L["mindcontrol_message_you"], "Attention")
 				self:Bar(string.format(L["mindcontrol_bar"], UnitName("player")), timer.mc, icon.mc)
@@ -430,17 +480,48 @@ function module:Landing()
 		self.phase2 = true
 		self:RemoveBar(L["land"])
 		self:TriggerEvent("BigWigs_StopCounterBar", self, L["Drakonids dead"])
+		self:RemoveBar(L["victorfear_bar"])
+		self:RemoveBar(L["volley_bar"])
+		self:RemoveBar(L["mccd_bar"])
 		self:Bar(L["shadowflamecast_bar"], timer.landingShadowflame, icon.shadowflame, true, "red")
 		self:Bar(L["landing_warning"], timer.landing, icon.landing, true, "white")
 		self:Message(L["landing_warning"], "Important", nil, "Beware")
 	end
 end
 
+-- Victor's phase 1 casts: this player's own line starts the alert at once; the sync (spread like
+-- Golemagg's Pyroblast, lesson 66) only reaches players too far away to see the line.
+function module:VictorCast(key)
+	if self.phase2 then return end
+	local now = GetTime()
+	if victorSeen[key] and now - victorSeen[key] < timer.victorGap then return end
+	victorSeen[key] = now
+	self:VictorAlert(key, 0)
+	local delay = now / timer.victorSync
+	delay = (delay - math.floor(delay)) * timer.victorSync
+	self:DelayedSync(delay, syncName[key] .. " " .. string.format("%.1f", delay))
+end
+
+function module:VictorAlert(key, late)
+	if key == "victorFear" then
+		if self.db.profile.fear then
+			self:Message(L["victorfear_warn"], "Important", nil, "Info") -- nil: raid warning for leader/officers with Broadcast on
+			self:IntervalBar(L["victorfear_bar"], timer.victorFear[1] - late, timer.victorFear[2] - late, icon.fear, true, "blue")
+		end
+	elseif key == "volley" then
+		if self.db.profile.volley then
+			self:Message(L["volley_warn"], "Urgent", nil, "Alert") -- nil: raid warning for leader/officers with Broadcast on
+			self:IntervalBar(L["volley_bar"], timer.volley[1] - late, timer.volley[2] - late, icon.volley, true, "black")
+		end
+	end
+end
+
 function module:NefCounter(n)
 	n = tonumber(n)
-	if not self.phase2 and n == (nefCounter + 1) and nefCounter <= nefCounterMax then
-		nefCounter = nefCounter + 1
-
+	if not n then return end
+	if n > nefCounterMax then n = nefCounterMax end
+	if not self.phase2 and n > nefCounter then
+		nefCounter = n
 		self:TriggerEvent("BigWigs_SetCounterBar", self, L["Drakonids dead"], (nefCounterMax - nefCounter))
 	end
 end

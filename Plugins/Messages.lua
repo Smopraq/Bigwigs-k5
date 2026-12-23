@@ -115,6 +115,7 @@ BigWigsMessages.defaultDB = {
 	display = L["BigWigs frame"],
 	usecolors = true,
 	scale = 1.0,
+	opacity = 1.0, -- message frame opacity (Ctrl + mouse wheel over the anchor), 0.2 to 1
 }
 BigWigsMessages.consoleCmd = L["msg"]
 BigWigsMessages.consoleOptions = {
@@ -208,12 +209,25 @@ function BigWigsMessages:ApplyScale()
 	if self.msgframe then self.msgframe:SetScale(self:CurrentScale()) end
 end
 
+-- Opacity of the message frame (Ctrl + mouse wheel over the anchor, Gui\ConfigWindow.lua C.ScaleWheel).
+-- The MessageFrame fades each message on its own, so the fade keeps working on top of the frame alpha.
+function BigWigsMessages:CurrentOpacity()
+	local v = self.db.profile.opacity
+	if type(v) ~= "number" then return 1 end
+	return v
+end
+
+function BigWigsMessages:ApplyOpacity()
+	if self.msgframe then self.msgframe:SetAlpha(self:CurrentOpacity()) end
+end
+
 function BigWigsMessages:CreateMsgFrame()
 	self.msgframe = CreateFrame("MessageFrame")
 	self.msgframe:SetWidth(512)
 	self.msgframe:SetHeight(80)
 
 	self.msgframe:SetScale(self:CurrentScale())
+	self.msgframe:SetAlpha(self:CurrentOpacity())
 	self.msgframe:SetInsertMode("TOP")
 	self.msgframe:SetFrameStrata("HIGH")
 	self.msgframe:SetToplevel(true)
@@ -321,7 +335,9 @@ function BigWigsMessages:SetupFrames()
 		function() self:TriggerEvent("BigWigs_Test") end,
 		function() self:BigWigs_HideAnchors() end,
 		function() return self.db.profile.scale or 1 end,
-		function(v) self.db.profile.scale = v self:ApplyScale() end)
+		function(v) self.db.profile.scale = v self:ApplyScale() end,
+		function() return self:CurrentOpacity() end,
+		function(v) self.db.profile.opacity = v self:ApplyOpacity() end)
 
 	self:RestorePosition()
 end

@@ -45,7 +45,7 @@ L:RegisterTranslations("enUS", function() return {
 	firstbreaths_warning = "Breath in 10s hide LEFT of OffTank!",
 	breath_warning = "%s in 10s hide LEFT of OffTank!",
 	breath_message = "%s is casting!",
-	vulnerability_message = "Vulnerability: %s!",
+	vulnerability_message = "%s Vulnerability: %s!",
 	vulnerability_warning = "Spell vulnerability changed!",
 	frenzy_message = "Frenzy! TRANQ NOW!",
 	enrage_warning = "Enrage at 20%!",
@@ -144,6 +144,8 @@ function module:OnEnable()
 	self:ThrottleSync(25, syncName.breath)
 	self:ThrottleSync(5, syncName.frenzy)
 	self:ThrottleSync(5, syncName.frenzyOver)
+	-- The Frenzy bar shows how long the frenzy lasts (8 s); the timer check leaves it alone.
+	self.timerCheckIgnore = {[L["frenzy_bar"]] = true}
 end
 
 function module:OnSetup()
@@ -241,9 +243,10 @@ function module:CHAT_MSG_SPELL_AURA_GONE_OTHER(msg)
 	end
 end
 
+-- every hit is checked, also while a vulnerability is known: a vulnerable hit of another school is the next one
 function module:CHAT_MSG_SPELL_PERIODIC_CREATURE_DAMAGE(msg)
 	if not self.db.profile.vulnerability then return end
-	if not vulnerability then
+	do
 		local _, _, dmg, school, userspell, partial = string.find(msg, L["vulnerability_dots_test"])
 		if dmg and school and userspell then
 			if school == L["arcane"] then
@@ -305,7 +308,7 @@ end
 
 function module:PlayerDamageEvents(msg)
 	if not self.db.profile.vulnerability then return end
-	if not vulnerability then
+	do
 		local _, _, userspell, stype, dmg, school, partial = string.find(msg, L["vulnerability_direct_test"])
 		if stype and dmg and school then
 			if school == L["arcane"] then
@@ -351,25 +354,14 @@ function module:PlayerDamageEvents(msg)
 					end
 				end
 			elseif school == L["nature"] then
-				if string.find(userspell, L["thunderfury"]) then
-					if partial and partial ~= "" then
-						if (tonumber(dmg)+tonumber(partial) >= 800 and stype == L["hit"]) or (tonumber(dmg)+tonumber(partial) >= 1200 and stype == L["crit"]) then
-							self:IdentifyVulnerability(school)
-						end
-					else
-						if (tonumber(dmg) >= 800 and stype == L["hit"]) or (tonumber(dmg) >= 1200 and stype == L["crit"]) then
-							self:IdentifyVulnerability(school)
-						end
+				-- 300/600, as Raids/BWL/Wyrmguards.lua directMin explains (Instant Poison; Thunderfury needs no own value)
+				if partial and partial ~= "" then
+					if (tonumber(dmg)+tonumber(partial) >= 300 and stype == L["hit"]) or (tonumber(dmg)+tonumber(partial) >= 600 and stype == L["crit"]) then
+						self:IdentifyVulnerability(school)
 					end
 				else
-					if partial and partial ~= "" then
-						if (tonumber(dmg)+tonumber(partial) >= 900 and stype == L["hit"]) or (tonumber(dmg)+tonumber(partial) >= 1800 and stype == L["crit"]) then
-							self:IdentifyVulnerability(school)
-						end
-					else
-						if (tonumber(dmg) >= 900 and stype == L["hit"]) or (tonumber(dmg)>= 1800 and stype == L["crit"]) then
-							self:IdentifyVulnerability(school)
-						end
+					if (tonumber(dmg) >= 300 and stype == L["hit"]) or (tonumber(dmg) >= 600 and stype == L["crit"]) then
+						self:IdentifyVulnerability(school)
 					end
 				end
 			elseif school == L["shadow"] then
@@ -425,10 +417,12 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 		self:DelayedBar(timer.breathCast, spellName, timer.breathInterval, L["icon"..rest], true, L["breathcolor"..rest])
 		-- Fallback: if a cast is missed (not seen/synced), keep predicting the next
 		-- breath bar so the countdown never disappears. A real cast cancels and
-		-- replaces these (re-sync). Two cycles ahead.
+		-- replaces these (re-sync). Two cycles ahead. Each starts where a real cast's bar would start (after the
+		-- cast time), with the same length: started at the cast moment itself, it ran into the real cast and the
+		-- bar started twice, 2 s apart (TimerCheck 2026-12-20: "Corrosive Acid" restarted after 2.0 of 60.0 s).
 		local cycle = timer.breathInterval + timer.breathCast
 		for i = 1, 2 do
-			self:ScheduleEvent("BigWigsChromaggusBreathFB"..rest..i, "BigWigs_StartBar", cycle * i, self, spellName, cycle, "Interface\\Icons\\"..L["icon"..rest], true, L["breathcolor"..rest])
+			self:ScheduleEvent("BigWigsChromaggusBreathFB"..rest..i, "BigWigs_StartBar", cycle * i + timer.breathCast, self, spellName, timer.breathInterval, "Interface\\Icons\\"..L["icon"..rest], true, L["breathcolor"..rest])
 		end
 		if self.db.profile.breathcd then
 			self:DelayedSound(timer.breathInterval+timer.breathCast - 10, "hide", spellName)
@@ -460,14 +454,22 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 	end
 end
 
+-- The vulnerability changes on every shimmer emote. A vulnerable hit of another school than the known one is a
+-- new vulnerability too, so a change is called out also when this client missed the emote (it is not in the combat log).
 function module:IdentifyVulnerability(school)
-	if not self.db.profile.vulnerability or not type(school) == "string" then return end
+	if not self.db.profile.vulnerability or type(school) ~= "string" then return end
 	if (lastVuln + 5) > GetTime() then return end
+	if school == vulnerability then return end
 
+	local old = vulnerability
 	vulnerability = school
-	self:Message(format(L["vulnerability_message"], school), "Positive")
-	if lastVuln then
-		self:RemoveBar(format(L["vuln_bar"], "???"))
-		self:Bar(format(L["vuln_bar"], school), (lastVuln + timer.vulnerability) - GetTime(), icon.vulnerability, true, "yellow")
+	self:Message(format(L["vulnerability_message"], module.translatedName, school), "Positive")
+	self:RemoveBar(format(L["vuln_bar"], "???"))
+	if old then
+		self:RemoveBar(format(L["vuln_bar"], old))
+	end
+	local left = (lastVuln + timer.vulnerability) - GetTime()
+	if left > 0 then
+		self:Bar(format(L["vuln_bar"], school), left, icon.vulnerability, true, "yellow")
 	end
 end

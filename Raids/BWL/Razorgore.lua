@@ -91,7 +91,7 @@ L:RegisterTranslations("enUS", function() return {
 	
 	warstomp_bar = "War Stomp",
 	
-	destroyegg_yell1 = "You'll pay for forcing me to do this.",
+	destroyegg_yell1 = "You'll pay for forcing me to do this!",
 	destroyegg_yell2 = "Fools! These eggs are more precious than you know!",
 	destroyegg_yell3 = "No - not another one! I'll have your heads for this atrocity!",
 } end)
@@ -118,6 +118,8 @@ local icon = {
 
 local syncName = {
 	egg = "RazorgoreEgg"..module.revision,
+	-- one sync name per total, so a lower total (a late joiner's own count) never throttles the right one away
+	eggTotal = "RazorgoreEggTotal"..module.revision.."_",
 	eggStart = "RazorgoreEggStart"..module.revision,
 	orb = "RazorgoreOrbStart_"..module.revision,
 	orbOver = "RazorgoreOrbStop_"..module.revision,
@@ -130,9 +132,24 @@ local doCheckForWipe = false
 -- during phase 1 used to reset the counter to 0 and restart the bar). A real pull (start yell) clears it.
 local eggState = { count = 0, t = 0 }
 local EGG_KEEP = 300
+-- Eggs are counted from what each client sees itself; a sync carries the total and every client keeps the
+-- higher number (a late joiner catches up at the next egg). 1.14.2: every egg is a Destroy Egg cast success
+-- in the combat log (30 of 30 in both recorded kills), and the 30th egg (phase 2) also casts Warming Flames.
+-- 1.12.1 prints neither (Spell.dbc effects 86 and 3 and a creature self-heal have no combat log line), so a
+-- 1.12 client counts the eggs Razorgore yells about (the server yells on half of them) plus the syncs.
+-- Matched by spell name: the 1.14.2 client hands addons spell id 0 for every combat log event (the log file
+-- keeps 19873 and 23040; these names carry no other id in L's logs of 12 to 23 December).
+local SPELL_DESTROY_EGG = "Destroy Egg"
+local SPELL_WARMING_FLAMES = "Warming Flames"
+local SYNC_SPREAD = 2
+local useCombatLog = false
 module:RegisterYellEngage(L["start_trigger"])
 
 function module:OnEnable()
+	useCombatLog = BigWigsK5Compat and not BigWigsK5Compat.isVanilla and BigWigsK5Compat.hasCombatLog and true or false
+	if useCombatLog then
+		self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED", "CombatLog")
+	end
 	self:RegisterEvent("CHAT_MSG_MONSTER_YELL")
 	self:RegisterEvent("CHAT_MSG_SPELL_AURA_GONE_SELF", "Events")
 	self:RegisterEvent("CHAT_MSG_SPELL_AURA_GONE_PARTY", "Events")
@@ -146,9 +163,13 @@ function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_FRIENDLYPLAYER_DAMAGE")
 	
 	self:ThrottleSync(5, syncName.egg)
+	for n = 1, 30 do
+		self:ThrottleSync(5, syncName.eggTotal .. n)
+	end
 	self:ThrottleSync(5, syncName.orb .. "(.+)")
 	self:ThrottleSync(5, syncName.orbOver .. "(.+)")
 	self:ThrottleSync(3, syncName.volley)
+	self:ThrottleSync(10, syncName.phase2)
 end
 
 function module:OnSetup()
@@ -216,8 +237,53 @@ function module:CHAT_MSG_MONSTER_YELL(msg)
 			self:TriggerEvent("BigWigs_SetCounterBar", self, "Eggs destroyed", (30 - 0.1))
 		end
 	end
-	if msg == L["destroyegg_yell1"] or msg == L["destroyegg_yell2"] or msg == L["destroyegg_yell3"] then
-		self:Sync(syncName.egg .. " " .. tostring(self.eggs + 1))
+	-- 1.14.2 counts every egg from the combat log, so the yells (half of the eggs) would count twice there.
+	if not useCombatLog and (msg == L["destroyegg_yell1"] or msg == L["destroyegg_yell2"] or msg == L["destroyegg_yell3"]) then
+		self:EggDestroyed(self.eggs + 1, true)
+	end
+end
+
+function module:CombatLog()
+	local _, sub, _, _, srcName, _, _, _, _, _, _, _, spellName = CombatLogGetCurrentEventInfo()
+	if sub ~= "SPELL_CAST_SUCCESS" or srcName ~= self.translatedName then return end
+	if spellName == SPELL_DESTROY_EGG then
+		self:EggDestroyed(self.eggs + 1, true)
+	elseif spellName == SPELL_WARMING_FLAMES then
+		self:PhaseTwo(true)
+	end
+end
+
+-- Every client sees the egg at the same moment: the clock fraction spreads the senders over SYNC_SPREAD
+-- seconds, and the first sync to arrive stops the others' (Comm throttle), as Golemagg's Pyroblast sync does.
+local function SpreadDelay()
+	local d = GetTime() / SYNC_SPREAD
+	return (d - math.floor(d)) * SYNC_SPREAD
+end
+
+-- n = total eggs destroyed; own = seen by this client (then the total is sent to the raid).
+function module:EggDestroyed(n, own)
+	n = tonumber(n)
+	if not n or n <= self.eggs or n > 30 or self.phase == 2 then return end
+	self.eggs = n
+	eggState.count = n
+	eggState.t = GetTime()
+	if self.db.profile.eggs then
+		self:Message(string.format(L["egg_message"], n), "Positive")
+	end
+	self:TriggerEvent("BigWigs_SetCounterBar", self, "Eggs destroyed", (30 - n))
+	if own then
+		self:DelayedSync(SpreadDelay(), syncName.eggTotal .. n)
+	end
+	if n == 30 then
+		self:PhaseTwo(own)
+	end
+end
+
+function module:PhaseTwo(own)
+	if self.phase == 2 then return end
+	self:BigWigs_RecvSync(syncName.phase2)
+	if own then
+		self:DelayedSync(SpreadDelay(), syncName.phase2)
 	end
 end
 
@@ -302,19 +368,10 @@ end
 
 function module:BigWigs_RecvSync(sync, rest, nick)
 	if sync == syncName.egg then
-		rest = tonumber(rest)
-		self:ThirtyEggs(rest)
-		if rest == (self.eggs + 1) and self.eggs <= 30 then
-			self.eggs = self.eggs + 1
-			eggState.count = self.eggs
-			eggState.t = GetTime()
-			if self.db.profile.eggs then
-				self:Message(string.format(L["egg_message"], self.eggs), "Positive")
-			end
-			self:TriggerEvent("BigWigs_SetCounterBar", self, "Eggs destroyed", (30 - self.eggs))
-			elseif rest == (self.eggs + 1) and rest == 30 and self.phase ~= 2 then
-			self:Sync(syncName.phase2)
-		end
+		-- older versions: their yell count, kept only when it is higher
+		self:EggDestroyed(rest, false)
+	elseif string.find(sync, "^" .. syncName.eggTotal .. "%d+$") then
+		self:EggDestroyed(string.sub(sync, string.len(syncName.eggTotal) + 1), false)
 	elseif sync == syncName.eggStart then
 		if self.db.profile.eggs then
 			self:Bar(L["egg_bar"], timer.egg, icon.egg, true, "purple")
@@ -403,8 +460,3 @@ function module:DestroyEggCheck()
 	end
 end
 
-function module:ThirtyEggs(rest)
-	if rest == 30 then
-		self:Sync(syncName.phase2)
-	end
-end

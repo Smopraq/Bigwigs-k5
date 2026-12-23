@@ -181,6 +181,7 @@ end
 
 function W:Hit(who, spell, mob, dmg, crit, school, dot)
 	last[who] = GetTime()
+	C.Did(spell, school, dot, who) -- melee or ranged (ThreatCount.lua C.Melee)
 	C:Seen(mob)
 	Stance(who, spell)
 	local m = Mods(who)
@@ -424,6 +425,7 @@ function W.Log(sub, sGUID, src, dGUID, dst, p1, p2, p3, p4, p5, p6, p7, p10)
 		elseif sub == "DAMAGE_SHIELD" then
 			if mob then W:Hit(who, "shield", mob, p4 or 0, nil, SCHOOL[p6]) end
 		elseif sub == "SPELL_HEAL" or sub == "SPELL_PERIODIC_HEAL" then
+			if sub == "SPELL_HEAL" then C.DidHeal(who) end
 			W:Heal(who, C.En(p2), (p4 or 0) - (p5 or 0))
 		elseif sub == "SPELL_ENERGIZE" or sub == "SPELL_PERIODIC_ENERGIZE" then
 			if src == dst then W:Power(who, C.En(p2), p4 or 0, POWER[p6]) end
@@ -474,8 +476,10 @@ local function Heal(who, spell, target, amount)
 	if amount > room then amount = room end
 	W:Heal(who, C.En(spell), amount)
 end
-function H.heal(who, spell, target, amount) Heal(who, spell, target, amount) end
-function H.healme(who, spell, amount) Heal(who, spell, UnitName("player"), amount) end
+-- a direct heal counts as ranged (ThreatCount.lua C.Melee); ticks do not
+local function Direct(who) if Player(who) then C.DidHeal(who) end end
+function H.heal(who, spell, target, amount) Direct(who) Heal(who, spell, target, amount) end
+function H.healme(who, spell, amount) Direct(who) Heal(who, spell, UnitName("player"), amount) end
 function H.hot(target, amount, who, spell) Heal(who, spell, target, amount) end
 function H.hotme(amount, who, spell) Heal(who, spell, UnitName("player"), amount) end
 function H.power(target, amount, kind, who, spell)

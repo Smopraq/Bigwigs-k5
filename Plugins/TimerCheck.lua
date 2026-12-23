@@ -210,6 +210,8 @@ local function Track(module, text, min, max)
 		return
 	end
 	if type(text) ~= "string" or type(min) ~= "number" then return end
+	-- A boss module lists bars that are no timers to check here (for example a buff duration bar).
+	if type(module.timerCheckIgnore) == "table" and module.timerCheckIgnore[text] then return end
 	local now = GetTime()
 	local bars = last[module]
 	if not bars then

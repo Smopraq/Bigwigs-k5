@@ -79,6 +79,7 @@ BigWigsWarningSign.defaultDB = {
 	disabled = false,
 	scale = 1.0, -- section scale on top of size (mouse wheel over the anchor), times the global scale
 	alpha = 0.8,
+	opacity = 1.0, -- section opacity (Ctrl + mouse wheel over the anchor), times alpha
 	size = 64,
 	style = "Icon card",
 }
@@ -143,9 +144,7 @@ BigWigsWarningSign.consoleOptions = {
 			get = function() return BigWigsWarningSign.db.profile.alpha end,
 			set = function(v)
 				BigWigsWarningSign.db.profile.alpha = v
-				if BigWigsWarningSign.frames then
-					BigWigsWarningSign.frames.sign:SetAlpha(v)
-				end
+				BigWigsWarningSign:ApplyOpacity()
 			end,
 		},
 		reset = {
@@ -394,7 +393,10 @@ function BigWigsWarningSign:CreateAnchor()
 	-- (Gui/ConfigWindow.lua C.ScaleWheel).
 	self.frames.scalebadge = S.ScaleWheel(a,
 		function() return self.db.profile.scale or 1 end,
-		function(v) self.db.profile.scale = v self:ApplyScale() end)
+		function(v) self.db.profile.scale = v self:ApplyScale() end,
+		nil, nil,
+		function() return self:CurrentOpacity() end,
+		function(v) self.db.profile.opacity = v self:ApplyOpacity() end)
 
 	self.frames.leftbutton = S.FlatButton(a, 86, 22, L["Test"], "accent")
 	self.frames.leftbutton:SetPoint("BOTTOMLEFT", a, "BOTTOMLEFT", 10, 10)
@@ -419,6 +421,19 @@ end
 function BigWigsWarningSign:ApplyScale()
 	if not self.frames or not self.frames.sign then return end
 	self.frames.sign:SetScale((self.db.profile.scale or 1) * BigWigsK5Config.GlobalScale())
+end
+
+-- Sign alpha = the Transparency option (alpha) x the section opacity (Ctrl + mouse wheel over the anchor,
+-- Gui\ConfigWindow.lua C.ScaleWheel). The pulse and glow work on the sign's child regions on top of it.
+function BigWigsWarningSign:CurrentOpacity()
+	local v = self.db.profile.opacity
+	if type(v) ~= "number" then return 1 end
+	return v
+end
+
+function BigWigsWarningSign:ApplyOpacity()
+	if not self.frames or not self.frames.sign then return end
+	self.frames.sign:SetAlpha((self.db.profile.alpha or 0.8) * self:CurrentOpacity())
 end
 
 function BigWigsWarningSign:CreateWarningSignFrame()
@@ -493,7 +508,7 @@ function BigWigsWarningSign:ApplyStyle()
 	local below = 0 -- height of a countdown placed under the sign
 
 	f:SetScale((db.scale or 1) * BigWigsK5Config.GlobalScale())
-	f:SetAlpha(db.alpha or 0.8)
+	f:SetAlpha((db.alpha or 0.8) * self:CurrentOpacity())
 	f:ClearAllPoints()
 	f:SetPoint("BOTTOM", self.frames.anchor, "TOP", 0, 8)
 	f.iconBox:ClearAllPoints()

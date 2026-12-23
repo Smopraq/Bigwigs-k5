@@ -95,6 +95,7 @@ function Demo:Start()
 	running = true
 	BigWigs:Proximity()
 	if BigWigsThreat and BigWigsThreat.SetDemo then BigWigsThreat:SetDemo(true) end
+	if BigWigsRes and BigWigsRes.SetDemo then BigWigsRes:SetDemo(true) end
 	for i = 1, table.getn(BARS) do
 		self:StartBar(i)
 		self:ScheduleRepeatingEvent("BigWigsK5ConfigBar" .. i, self.StartBar, BARS[i][2] - RESTART_EARLY, self, i)
@@ -105,7 +106,7 @@ function Demo:Start()
 	self:ScheduleRepeatingEvent("BigWigsK5DemoLoop", self.Cycle, LOOP_SECONDS, self)
 	if BigWigsK5Config and BigWigsK5Config.ShowConfigRows then BigWigsK5Config.ShowConfigRows(true) end
 	if BigWigsK5Config and BigWigsK5Config.RefreshScaleRows then BigWigsK5Config.RefreshScaleRows() end
-	BigWigs:Print("Config mode on. Drag the anchors to move them and scroll the mouse wheel over an anchor to scale it (Shift for fine steps); positions and scales are saved.")
+	BigWigs:Print("Config mode on. Drag the anchors to move them and scroll the mouse wheel over an anchor to scale it (Shift for fine steps, Ctrl for its opacity); positions, scales and opacities are saved.")
 end
 
 function Demo:Stop()
@@ -125,6 +126,7 @@ function Demo:Stop()
 	self:RemoveWarningSign("Spell_Fire_Fireball", true)
 	BigWigs:RemoveProximity()
 	if BigWigsThreat and BigWigsThreat.SetDemo then BigWigsThreat:SetDemo(false) end
+	if BigWigsRes and BigWigsRes.SetDemo then BigWigsRes:SetDemo(false) end
 	if BigWigsFrostBlast and BigWigsFrostBlast.FBClose then BigWigsFrostBlast:FBClose() end
 	self:TriggerEvent("BigWigs_HideAnchors")
 	if BigWigsWarningSign and BigWigsWarningSign.HideAnchor then BigWigsWarningSign:HideAnchor() end

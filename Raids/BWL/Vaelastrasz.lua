@@ -112,10 +112,14 @@ local syncName = {
 	adrenaline = "VaelAdrenaline",
 	flamebreath = "VaelBreath",
 	tankburn = "VaelTankBurn",
+	whisper = "VaelWhisper",
 }
 
 local _, playerClass = UnitClass("player")
 local lastCleave, lastTail, lastNova = 0, 0, 0
+local whispered = {} -- player name -> time a raid member took the whisper for that bomb
+local bombSeen = {} -- player name -> time of the bomb line in this client's own combat log
+local ownAlert -- time of the last warning for the player's own bomb
 
 function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_MONSTER_YELL")
@@ -129,6 +133,7 @@ function module:OnEnable()
 	self:ThrottleSync(2, syncName.adrenaline)
 	self:ThrottleSync(3, syncName.flamebreath)
 	self:ThrottleSync(5, syncName.tankburn)
+	self:ThrottleSync(0, syncName.whisper)
 end
 
 function module:OnSetup()
@@ -194,6 +199,7 @@ function module:CHAT_MSG_COMBAT_FRIENDLY_DEATH(msg)
 	end
 	local _, _, deathother = string.find(msg, L["deathother_trigger"])
 	if msg == L["deathyou_trigger"] then
+		ownAlert = nil
 		if self.db.profile.adrenaline then
 			self:RemoveBar(string.format(L["adrenaline_bar"], UnitName("player")))
 		end
@@ -222,7 +228,13 @@ function module:Event(msg)
 		if detect == L["are"] then
 			name = UnitName("player")
 		end
+		bombSeen[name] = GetTime()
 		self:Sync(syncName.adrenaline .. " "..name)
+		if detect == L["are"] then
+			self:OwnBomb(1)
+		elseif self.db.profile.whisper and name ~= UnitName("player") then
+			self:ClaimWhisper(name)
+		end
 	end
 end
 
@@ -230,9 +242,73 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 	if sync == syncName.flamebreath then
 		self:Flamebreath()
 	elseif sync == syncName.adrenaline and rest and rest ~= "" then
-		self:Adrenaline(rest, nick)
+		self:Adrenaline(rest)
 	elseif sync == syncName.tankburn then
 		self:Tankburn()
+	elseif sync == syncName.whisper and rest and rest ~= "" then
+		self:WhisperClaimed(rest, nick)
+	end
+end
+
+-- One whisper per bomb for the whole raid. Every client sees the bomb in its combat log at the same moment, so
+-- the client whispering cannot be picked from who saw it first. Each client with the option on claims the whisper
+-- with an addon message. The server hands all addon messages to everybody in one order, the sender included, so
+-- the first claim that arrives is the same one on every client, and only its sender whispers.
+-- The clock differs on every computer: its fraction spreads the claims over 1 s, and a client that already got
+-- somebody's claim sends none.
+-- A name from a sync is never enough. A client claims and whispers only for a bomb that it saw in its own combat
+-- log and that it can still read on that raid member at that moment (HasBomb).
+function module:HasBomb(name)
+	if not bombSeen[name] or GetTime() - bombSeen[name] >= timer.adrenaline then return false end
+	for i = 1, BigWigsK5Compat:GetRaidCount() do
+		local unit = "raid" .. i
+		if UnitName(unit) == name then
+			return not UnitIsDeadOrGhost(unit) and self:HasBombDebuff(unit)
+		end
+	end
+	return false
+end
+
+-- 1.12 UnitDebuff returns only the icon file, 1.14.2 returns the spell id (10th). The bomb is spell 23620 or 18173.
+function module:HasBombDebuff(unit)
+	for i = 1, 40 do
+		if BigWigsK5Compat.isVanilla then
+			local texture = UnitDebuff(unit, i)
+			if not texture then return false end
+			if string.find(string.lower(texture), string.lower(icon.adrenaline), 1, true) then return true end
+		else
+			local debuff, _, _, _, _, _, _, _, _, spellId = UnitDebuff(unit, i)
+			if not debuff then return false end
+			if spellId == 23620 or spellId == 18173 then return true end
+		end
+	end
+	return false
+end
+
+function module:WhisperTaken(name)
+	return whispered[name] and GetTime() - whispered[name] < timer.adrenaline
+end
+
+function module:ClaimWhisper(name)
+	if self:WhisperTaken(name) then return end
+	local now = GetTime()
+	self:ScheduleEvent("BigWigsVaelWhisper" .. name, self.SendWhisperClaim, now - math.floor(now), self, name)
+end
+
+function module:SendWhisperClaim(name)
+	if self:WhisperTaken(name) or not self:HasBomb(name) then return end
+	-- not self:Sync: that hands the message to this client at once, before the server's order is known
+	BigWigsK5Compat:SendAddonMessage("BigWigs", syncName.whisper .. " " .. name, "RAID")
+end
+
+function module:WhisperClaimed(name, nick)
+	if not nick then return end
+	local dash = string.find(nick, "-", 1, true)
+	if dash then nick = string.sub(nick, 1, dash - 1) end
+	if nick == name or self:WhisperTaken(name) then return end -- the bombed player cannot whisper themselves
+	whispered[name] = GetTime()
+	if nick == UnitName("player") and self.db.profile.whisper and self:HasBomb(name) then
+		self:TriggerEvent("BigWigs_SendTell", name, L["adrenaline_message_you"], true)
 	end
 end
 
@@ -250,41 +326,54 @@ function module:Flamebreath()
 	end
 end
 
-function module:Adrenaline(name, nick)
-	if name then
-		-- Only the client whose sync was accepted whispers (no duplicates), and it works
-		-- for anyone in the raid, not just leader/assist.
-		if self.db.profile.whisper and name ~= UnitName("player") and (not nick or nick == UnitName("player")) then
-			self:TriggerEvent("BigWigs_SendTell", name, L["adrenaline_message_you"], true)
+-- The player's own bomb: only from the "You are afflicted" line in the own combat log, and only while the debuff is
+-- on the player. A sync that names the player does nothing here. The debuff is read again for up to 1 s in case the
+-- line comes before it.
+function module:OwnBomb(try)
+	if UnitIsDeadOrGhost("player") or (ownAlert and GetTime() - ownAlert < timer.adrenaline) then return end
+	if not self:HasBombDebuff("player") then
+		if try < 10 then self:ScheduleEvent("BigWigsVaelOwnBomb", self.OwnBomb, 0.1, self, try + 1) end
+		return
+	end
+	ownAlert = GetTime()
+	if self.db.profile.saychat then
+		SendChatMessage(L["adrenaline_say"], "SAY")
+	end
+	if self.db.profile.adrenaline then
+		if playerClass == "WARRIOR" and self.db.profile.tankwarnings then
+			self:WarningSign(icon.laststand, 3)
+			self:Sound("laststand")
+			self:DelayedWarningSign(timer.adrenaline - 11, icon.shieldwall, 3)
+			self:DelayedSound(timer.adrenaline - 11, "shieldwall")
+		else
+			self:Message(L["adrenaline_message_you"], "Attention", true, "RunAway")
+			self:WarningSign(icon.adrenaline, timer.adrenaline)
 		end
-		if self.db.profile.saychat and name == UnitName("player") then
-			SendChatMessage(L["adrenaline_say"], "SAY")
-		end
+	end
+	self:ShowBomb(UnitName("player"))
+end
+
+function module:Adrenaline(name)
+	if name and name ~= UnitName("player") then
 		if self.db.profile.adrenaline then
-			self:Bar(string.format(L["adrenaline_bar"], name), timer.adrenaline, icon.adrenaline, true, "White")
-			self:SetCandyBarOnClick("BigWigsBar "..string.format(L["adrenaline_bar"], name), function(name, button, extra) BigWigsK5Compat:TargetByName(extra) end, name)
-			if name == UnitName("player") then
-				if playerClass == "WARRIOR" and self.db.profile.tankwarnings then
-					self:WarningSign(icon.laststand, 3)
-					self:Sound("laststand")
-					self:DelayedWarningSign(timer.adrenaline - 11, icon.shieldwall, 3)
-					self:DelayedSound(timer.adrenaline - 11, "shieldwall")
-				else
-					self:Message(L["adrenaline_message_you"], "Attention", true, "RunAway")
-					self:WarningSign(icon.adrenaline, timer.adrenaline)
-				end
-			else
-				self:Message(string.format(L["adrenaline_message"], name), "Urgent")
-			end
+			self:Message(string.format(L["adrenaline_message"], name), "Urgent")
 		end
-		if self.db.profile.icon then
-			self:TriggerEvent("BigWigs_SetRaidIcon", name)
-		end
-		for i = 1, BigWigsK5Compat:GetRaidCount() do
-			if UnitExists("raid" .. i .. "target") and UnitName("raid" .. i .. "target") == self.translatedName and UnitExists("raid" .. i .. "targettarget") and UnitName("raid" .. i .. "targettarget") == name then
-				self:Sync(syncName.tankburn)
-				break
-			end
+		self:ShowBomb(name)
+	end
+end
+
+function module:ShowBomb(name)
+	if self.db.profile.adrenaline then
+		self:Bar(string.format(L["adrenaline_bar"], name), timer.adrenaline, icon.adrenaline, true, "White")
+		self:SetCandyBarOnClick("BigWigsBar "..string.format(L["adrenaline_bar"], name), function(name, button, extra) BigWigsK5Compat:TargetByName(extra) end, name)
+	end
+	if self.db.profile.icon then
+		self:TriggerEvent("BigWigs_SetRaidIcon", name)
+	end
+	for i = 1, BigWigsK5Compat:GetRaidCount() do
+		if UnitExists("raid" .. i .. "target") and UnitName("raid" .. i .. "target") == self.translatedName and UnitExists("raid" .. i .. "targettarget") and UnitName("raid" .. i .. "targettarget") == name then
+			self:Sync(syncName.tankburn)
+			break
 		end
 	end
 end

@@ -155,20 +155,22 @@ local T = {
 	VSRESISTSELFOTHER = "You attack. %s resists all the damage.", -- 5424
 }
 
--- 1.12.1 GlobalStrings.lua SPELL_SCHOOLn_NAME (lines 4100-4112), keyed by 1.14.2 SCHOOL_MASK_* globals.
+-- 1.12.1 GlobalStrings.lua SPELL_SCHOOLn_CAP (lines 4099-4111), keyed by 1.14.2 SCHOOL_MASK_* globals.
+-- The 1.12.1 combat text writes the school capitalized ("hits Firelord for 917 Fire damage.",
+-- "suffers 41 Physical damage from", "reflects 18 Nature damage to": L's 1.12 MC log WoWCombatLog2.zip).
 local schoolNames = {}
 local function School(mask, name)
 	if mask then schoolNames[mask] = name end
 end
-School(SCHOOL_MASK_PHYSICAL, "physical")
-School(SCHOOL_MASK_HOLY, "holy")
-School(SCHOOL_MASK_FIRE, "fire")
-School(SCHOOL_MASK_NATURE, "nature")
-School(SCHOOL_MASK_FROST, "frost")
-School(SCHOOL_MASK_SHADOW, "shadow")
-School(SCHOOL_MASK_ARCANE, "arcane")
+School(SCHOOL_MASK_PHYSICAL, "Physical")
+School(SCHOOL_MASK_HOLY, "Holy")
+School(SCHOOL_MASK_FIRE, "Fire")
+School(SCHOOL_MASK_NATURE, "Nature")
+School(SCHOOL_MASK_FROST, "Frost")
+School(SCHOOL_MASK_SHADOW, "Shadow")
+School(SCHOOL_MASK_ARCANE, "Arcane")
 local function SchoolName(mask)
-	return schoolNames[mask] or "physical"
+	return schoolNames[mask] or "Physical"
 end
 
 -- Unit categories, as the 1.12.1 event names use them.

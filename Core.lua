@@ -1029,6 +1029,12 @@ function BigWigs:SetupModule(moduleName)
 		m.engaged = false
 
 		m:OnSetup()
+
+		-- Set up while the player is already fighting (module rebooted, UI reloaded, module enabled mid-fight):
+		-- no PLAYER_REGEN_DISABLED follows, so look for the boss now or the module never engages.
+		if UnitAffectingCombat("player") then
+			m:CheckForEngage()
+		end
 	end
 end
 

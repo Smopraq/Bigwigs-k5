@@ -272,6 +272,26 @@ BigWigsBattlegrounds.defaultDB = {
 
 local PaintChips = AceLibrary("PaintChips-2.0")
 
+-- Battleground state. All of it belongs to one battleground and is cleared when the player
+-- leaves it (BigWigsBattlegrounds:ZoneCheck below).
+local currentBg -- GetRealZoneText() of the battleground the state belongs to, nil outside one
+local bgBars = {} -- texts of the bars started for that battleground (the queue bars are not in it)
+local hordeFc, allianceFc -- current flag carriers in Warsong Gulch
+-- Resurrection wave syncs: 1 once this client sends the wave sync itself, then syncs from
+-- others are ignored.
+local wsgResTimerScheduled = 0
+local abFarmResTimerScheduled, abBlacksmithResTimerScheduled, abGoldMineResTimerScheduled = 0, 0, 0
+local abLumberMillResTimerScheduled, abStablesResTimerScheduled = 0, 0
+-- Every repeating or delayed event this module schedules.
+local bgEvents = {
+	"wsgResTimerStart",
+	"abFarmResDelayedTimerStart", "abFarmResTimerStart",
+	"abBlacksmithResDelayedTimerStart", "abBlacksmithResTimerStart",
+	"abGoldMineResDelayedTimerStart", "abGoldMineResTimerStart",
+	"abLumberMillResDelayedTimerStart", "abLumberMillResTimerStart",
+	"abStablesResDelayedTimerStart", "abStablesResTimerStart",
+}
+
 local function BarsOff()
 	return not BigWigsBattlegrounds.db.profile.bars
 end
@@ -414,6 +434,7 @@ end
 
 function BigWigsBattlegrounds:PvPBar(kind, text, time, icon, otherc, c1)
 	if not PvPBarOn(kind) then return end
+	if kind ~= "queuePop" then bgBars[text] = true end
 	-- The flag carrier bars pass the faction color as 4th argument; Plugins/Bars.lua only uses a
 	-- color when the 4th argument is true, so move it to c1.
 	if otherc == color.hordeColor or otherc == color.allianceColor then
@@ -458,35 +479,17 @@ function BigWigsBattlegrounds:OnEnable()
 	
 	self:RegisterEvent("CHAT_MSG_MONSTER_YELL", "AvYell")
 	self:RegisterEvent("UPDATE_BATTLEFIELD_STATUS", "BattlefieldStatus")
+	self:RegisterEvent("ZONE_CHANGED_NEW_AREA", "ZoneCheck")
+	self:RegisterEvent("PLAYER_ENTERING_WORLD", "ZoneCheck")
 	self:PowerUpEnable()
 	--self:RegisterEvent("UPDATE_WORLD_STATES", "WorldStates")
-	
-	--WSG
-	wsgResTimerScheduled = 0
-	
-	--AB
-	abFarmResTimerScheduled = 0
-	abBlacksmithResTimerScheduled = 0
-	abGoldMineTimerScheduled = 0
-	abLumberMillTimerScheduled = 0
-	abStablesTimerScheduled = 0
-	
-	--AV
+	self:ZoneCheck()
 end
 
 function BigWigsBattlegrounds:OnDisable()
 	self:PowerUpDisable()
-	--WSG
-	wsgResTimerScheduled = 0
-	
-	--AB
-	abFarmResTimerScheduled = 0
-	abBlacksmithResTimerScheduled = 0
-	abGoldMineTimerScheduled = 0
-	abLumberMillTimerScheduled = 0
-	abStablesTimerScheduled = 0
-	
-	--AV
+	self:ResetBattleground()
+	currentBg = nil
 end
 
 function BigWigsBattlegrounds:OnSetup()
@@ -558,11 +561,12 @@ end
 -- The aura names are shared with other spells (1.12.1 Spell.dbc): Speed = Swiftness Potion 2379
 -- (15 s) and Nifty Stopwatch 14530 (10 s); Restoration = Restorative Potion 11359 (30 s);
 -- Berserking = troll racial (10 s). So the name alone never starts a bar:
--- 1.14.2: the combat log gives the spell id, which is exact.
+-- 1.14.2: the combat log hands addons spell id 0, so it gives the name only; the spell id of the buff
+--   (UnitBuff 10th value, as LibHealComm-4.0 reads it) is checked on the player who gained it instead.
 -- 1.12.1: the buff icon is checked on the player who gained it (player, raid, party, target,
 --   mouseover or a raid member's target). Icons in 1.12.1 SpellIcon.dbc: 23451
 --   INV_Enchant_EssenceNetherLarge, 23493 INV_Misc_Fork&Knife, 23505 Spell_Nature_BloodLust; the
---   colliding spells use other icons. When the player cannot be found, Restoration (10 s) and
+--   colliding spells use other icons. On both clients, when the player cannot be found, Restoration (10 s) and
 --   Berserking (60 s) are still confirmed when the buff fades after exactly its own duration, which
 --   no colliding spell of that name has; the bar then starts with the time already passed taken off.
 --   Speed has no such fallback (Nifty Stopwatch also lasts 10 s).
@@ -571,9 +575,8 @@ local powerUps = {
 	{ id = 23493, name = "Restoration", bar = "wsgRestorationBar", respawn = 20, duration = 10, icon = "inv_misc_fork&knife", fade = true },
 	{ id = 23505, name = "Berserking", bar = "wsgBerserkingBar", respawn = 120, duration = 60, icon = "spell_nature_bloodlust", fade = true },
 }
-local powerUpById, powerUpByName = {}, {}
+local powerUpByName = {}
 for _, data in ipairs(powerUps) do
-	powerUpById[data.id] = data
 	powerUpByName[data.name] = data
 end
 local powerUpPending = {}
@@ -587,7 +590,7 @@ function BigWigsBattlegrounds:PowerUpBar(data, player, left)
 	self:PvPBar("wsgPowerUp", L[data.bar] .. player, left, data.icon, true, "White")
 end
 
--- 1.12.1 only: unit id of a player name, or nil.
+-- unit id of a player name, or nil.
 local function PowerUpUnit(name)
 	if name == UnitName("player") then return "player" end
 	local raid = BigWigsK5Compat:GetRaidCount()
@@ -605,14 +608,24 @@ local function PowerUpUnit(name)
 	return nil
 end
 
--- 1.12.1 only: true when the unit has a buff with this icon (UnitBuff returns the texture path).
-local function PowerUpHasIcon(unit, iconName)
+-- true when the unit has this power-up's buff: 1.12.1 by its icon (UnitBuff returns the texture path),
+-- 1.14.2 by its spell id (UnitBuff: 1 name, 10 spell id).
+local function PowerUpHasBuff(unit, data)
 	local i = 1
-	local texture = UnitBuff(unit, i)
-	while texture do
-		if string.find(string.lower(texture), iconName, 1, true) then return true end
-		i = i + 1
-		texture = UnitBuff(unit, i)
+	if BigWigsK5Compat.isVanilla then
+		local texture = UnitBuff(unit, i)
+		while texture do
+			if string.find(string.lower(texture), data.icon, 1, true) then return true end
+			i = i + 1
+			texture = UnitBuff(unit, i)
+		end
+	else
+		local name, _, _, _, _, _, _, _, _, id = UnitBuff(unit, i)
+		while name do
+			if id == data.id then return true end
+			i = i + 1
+			name, _, _, _, _, _, _, _, _, id = UnitBuff(unit, i)
+		end
 	end
 	return false
 end
@@ -624,10 +637,14 @@ function BigWigsBattlegrounds:PowerUpGain(msg)
 		_, _, spell = string.find(msg, "^You gain (.+)%.$")
 		player = UnitName("player")
 	end
+	self:PowerUpGained(player, spell)
+end
+
+function BigWigsBattlegrounds:PowerUpGained(player, spell)
 	local data = spell and powerUpByName[spell]
 	if not data then return end
 	local unit = PowerUpUnit(player)
-	if unit and PowerUpHasIcon(unit, data.icon) then
+	if unit and PowerUpHasBuff(unit, data) then
 		powerUpPending[player .. ":" .. spell] = nil
 		self:PowerUpBar(data, player, data.respawn)
 	elseif data.fade then
@@ -640,6 +657,10 @@ function BigWigsBattlegrounds:PowerUpFade(msg)
 	local _, _, spell, player = string.find(msg, "^(.+) fades from (.+)%.$")
 	if not spell then return end
 	if player == "you" then player = UnitName("player") end
+	self:PowerUpGone(player, spell)
+end
+
+function BigWigsBattlegrounds:PowerUpGone(player, spell)
 	local key = player .. ":" .. spell
 	local started = powerUpPending[key]
 	powerUpPending[key] = nil
@@ -666,12 +687,13 @@ function BigWigsBattlegrounds:PowerUpEnable()
 			powerUpFrame = CreateFrame("Frame")
 			powerUpFrame:SetScript("OnEvent", function()
 				if not InWsg() then return end
-				local _, sub, _, _, _, _, _, _, dName, _, _, spellId = CombatLogGetCurrentEventInfo()
-				if sub ~= "SPELL_AURA_APPLIED" then return end
-				local data = powerUpById[spellId]
-				if data and dName then
-					local _, _, short = string.find(dName, "^([^%-]+)")
-					BigWigsBattlegrounds:PowerUpBar(data, short or dName, data.respawn)
+				local _, sub, _, _, _, _, _, _, dName, _, _, _, spell = CombatLogGetCurrentEventInfo()
+				if not dName or not spell or not powerUpByName[spell] then return end
+				local _, _, short = string.find(dName, "^([^%-]+)")
+				if sub == "SPELL_AURA_APPLIED" then
+					BigWigsBattlegrounds:PowerUpGained(short or dName, spell)
+				elseif sub == "SPELL_AURA_REMOVED" then
+					BigWigsBattlegrounds:PowerUpGone(short or dName, spell)
 				end
 			end)
 		end
@@ -682,6 +704,36 @@ end
 function BigWigsBattlegrounds:PowerUpDisable()
 	powerUpPending = {}
 	if powerUpFrame then powerUpFrame:UnregisterEvent("COMBAT_LOG_EVENT_UNFILTERED") end
+end
+
+-- Stops every timer, bar and flag of the battleground. The queue invitation bars stay: an
+-- invitation is still open after leaving a battleground (BattlefieldStatus keeps those).
+function BigWigsBattlegrounds:ResetBattleground()
+	for _, id in ipairs(bgEvents) do
+		self:CancelScheduledEvent(id)
+	end
+	for text in pairs(bgBars) do
+		self:RemoveBar(text)
+	end
+	bgBars = {}
+	hordeFc, allianceFc = nil, nil
+	wsgResTimerScheduled = 0
+	abFarmResTimerScheduled, abBlacksmithResTimerScheduled, abGoldMineResTimerScheduled = 0, 0, 0
+	abLumberMillResTimerScheduled, abStablesResTimerScheduled = 0, 0
+	powerUpPending = {}
+end
+
+-- Leaving a battleground by any route (match end, /afk, hearthstone, portal, a move straight into
+-- the next battleground) changes the zone. Both clients fire ZONE_CHANGED_NEW_AREA with the new
+-- zone already set (the game's own zone banner reads GetZoneText there: 1.12.1 FrameXML
+-- ZoneText.xml:88-98, 1.14.2 interface framexml zonetext.lua:78-86), and PLAYER_ENTERING_WORLD
+-- after the loading screen. A logout clears everything anyway.
+function BigWigsBattlegrounds:ZoneCheck()
+	local zone = BigWigs:InBattleground() and GetRealZoneText() or nil
+	if zone ~= currentBg then
+		self:ResetBattleground()
+		currentBg = zone
+	end
 end
 
 function BigWigsBattlegrounds:Event(msg)
@@ -1006,9 +1058,7 @@ end
 
 --WSG res
 function BigWigsBattlegrounds:BigWigs_Battlegrounds_WsgResTimerStart()
-	if PvPBarOn("wsgRes") then
-		self:Bar(L["wsgResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-	end
+	self:PvPBar("wsgRes", L["wsgResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 	wsgResTimerScheduled = 1
 	BigWigsK5Compat:SendAddonMessage("BigWigs","wsgResTimerStart", "BATTLEGROUND")
 end
@@ -1016,128 +1066,104 @@ end
 --AB res
 	--Farm
 function BigWigsBattlegrounds:BigWigs_Battlegrounds_AbFarmResDelayedTimerStart()
-	if PvPBarOn("abRes") then
-		self:Bar(L["abFarmResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-	end
+	self:PvPBar("abRes", L["abFarmResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 	self:ScheduleRepeatingEvent("abFarmResTimerStart", self.BigWigs_Battlegrounds_AbFarmResTimerStart, 30, self)
 	self:CancelScheduledEvent("abFarmResDelayedTimerStart")
 end
 
 function BigWigsBattlegrounds:BigWigs_Battlegrounds_AbFarmResTimerStart()
-	if PvPBarOn("abRes") then
-		self:Bar(L["abFarmResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-	end
+	self:PvPBar("abRes", L["abFarmResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 	abFarmResTimerScheduled = 1
 	BigWigsK5Compat:SendAddonMessage("BigWigs","abFarmResTimerStart", "BATTLEGROUND")
 end
 
 	--Blacksmith
 function BigWigsBattlegrounds:BigWigs_Battlegrounds_AbBlacksmithResDelayedTimerStart()
-	if PvPBarOn("abRes") then
-		self:Bar(L["abBlacksmithResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-	end
+	self:PvPBar("abRes", L["abBlacksmithResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 	self:ScheduleRepeatingEvent("abBlacksmithResTimerStart", self.BigWigs_Battlegrounds_AbBlacksmithResTimerStart, 30, self)
 	self:CancelScheduledEvent("abBlacksmithResDelayedTimerStart")
 end
 
 function BigWigsBattlegrounds:BigWigs_Battlegrounds_AbBlacksmithResTimerStart()
-	if PvPBarOn("abRes") then
-		self:Bar(L["abBlacksmithResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-	end
+	self:PvPBar("abRes", L["abBlacksmithResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 	abBlacksmithResTimerScheduled = 1
 	BigWigsK5Compat:SendAddonMessage("BigWigs","abBlacksmithResTimerStart", "BATTLEGROUND")
 end
 
 	--GoldMine
 function BigWigsBattlegrounds:BigWigs_Battlegrounds_AbGoldMineResDelayedTimerStart()
-	if PvPBarOn("abRes") then
-		self:Bar(L["abGoldMineResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-	end
+	self:PvPBar("abRes", L["abGoldMineResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 	self:ScheduleRepeatingEvent("abGoldMineResTimerStart", self.BigWigs_Battlegrounds_AbGoldMineResTimerStart, 30, self)
 	self:CancelScheduledEvent("abGoldMineResDelayedTimerStart")
 end
 
 function BigWigsBattlegrounds:BigWigs_Battlegrounds_AbGoldMineResTimerStart()
-	if PvPBarOn("abRes") then
-		self:Bar(L["abGoldMineResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-	end
+	self:PvPBar("abRes", L["abGoldMineResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 	abGoldMineResTimerScheduled = 1
 	BigWigsK5Compat:SendAddonMessage("BigWigs","abGoldMineResTimerStart", "BATTLEGROUND")
 end
 
 	--LumberMill
 function BigWigsBattlegrounds:BigWigs_Battlegrounds_AbLumberMillResDelayedTimerStart()
-	if PvPBarOn("abRes") then
-		self:Bar(L["abLumberMillResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-	end
+	self:PvPBar("abRes", L["abLumberMillResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 	self:ScheduleRepeatingEvent("abLumberMillResTimerStart", self.BigWigs_Battlegrounds_AbLumberMillResTimerStart, 30, self)
 	self:CancelScheduledEvent("abLumberMillResDelayedTimerStart")
 end
 
 function BigWigsBattlegrounds:BigWigs_Battlegrounds_AbLumberMillResTimerStart()
-	if PvPBarOn("abRes") then
-		self:Bar(L["abLumberMillResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-	end
+	self:PvPBar("abRes", L["abLumberMillResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 	abLumberMillResTimerScheduled = 1
 	BigWigsK5Compat:SendAddonMessage("BigWigs","abLumberMillResTimerStart", "BATTLEGROUND")
 end
 
 	--Stables
 function BigWigsBattlegrounds:BigWigs_Battlegrounds_AbStablesResDelayedTimerStart()
-	if PvPBarOn("abRes") then
-		self:Bar(L["abStablesResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-	end
+	self:PvPBar("abRes", L["abStablesResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 	self:ScheduleRepeatingEvent("abStablesResTimerStart", self.BigWigs_Battlegrounds_AbStablesResTimerStart, 30, self)
 	self:CancelScheduledEvent("abStablesResDelayedTimerStart")
 end
 
 function BigWigsBattlegrounds:BigWigs_Battlegrounds_AbStablesResTimerStart()
-	if PvPBarOn("abRes") then
-		self:Bar(L["abStablesResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-	end
+	self:PvPBar("abRes", L["abStablesResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 	abStablesResTimerScheduled = 1
 	BigWigsK5Compat:SendAddonMessage("BigWigs","abStablesResTimerStart", "BATTLEGROUND")
 end
 
 --AddonMsg aka BattlegroundSync
 function BigWigsBattlegrounds:AddonMsg(prefix,text,target,author)
+	-- A sync only counts in the battleground it belongs to: one that arrives after leaving
+	-- (or after moving on to another battleground) must not start its timers again.
+	if prefix ~= "BigWigs" or type(text) ~= "string" then return end
+	if string.find(text, "^wsg") then
+		if currentBg ~= "Warsong Gulch" then return end
+	elseif string.find(text, "^ab") then
+		if currentBg ~= "Arathi Basin" then return end
+	end
 	--WSG
 	if prefix == "BigWigs" and text =="wsgResTimerStart" and wsgResTimerScheduled == 0 then
-		if PvPBarOn("wsgRes") then
-			self:Bar(L["wsgResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-		end
+		self:PvPBar("wsgRes", L["wsgResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 		self:ScheduleRepeatingEvent("wsgResTimerStart", self.BigWigs_Battlegrounds_WsgResTimerStart, 30, self)
 	
 	--AB
 		--Farm
 	elseif prefix == "BigWigs" and text =="abFarmResTimerStart" and abFarmResTimerScheduled == 0 then
-		if PvPBarOn("abRes") then
-			self:Bar(L["abFarmResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-		end
+		self:PvPBar("abRes", L["abFarmResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 		self:ScheduleRepeatingEvent("abFarmResTimerStart", self.BigWigs_Battlegrounds_AbFarmResTimerStart, 30, self)
 		--Blacksmith
 	elseif prefix == "BigWigs" and text =="abBlacksmithResTimerStart" and abBlacksmithResTimerScheduled == 0 then
-		if PvPBarOn("abRes") then
-			self:Bar(L["abBlacksmithResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-		end
+		self:PvPBar("abRes", L["abBlacksmithResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 		self:ScheduleRepeatingEvent("abBlacksmithResTimerStart", self.BigWigs_Battlegrounds_AbBlacksmithResTimerStart, 30, self)
 		--GoldMin
 	elseif prefix == "BigWigs" and text =="abGoldMineResTimerStart" and abGoldMineResTimerScheduled == 0 then
-		if PvPBarOn("abRes") then
-			self:Bar(L["abGoldMineResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-		end
+		self:PvPBar("abRes", L["abGoldMineResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 		self:ScheduleRepeatingEvent("abGoldMineResTimerStart", self.BigWigs_Battlegrounds_AbGoldMineResTimerStart, 30, self)
 		--LumberMill
 	elseif prefix == "BigWigs" and text =="abLumberMillResTimerStart" and abLumberMillResTimerScheduled == 0 then
-		if PvPBarOn("abRes") then
-			self:Bar(L["abLumberMillResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-		end
+		self:PvPBar("abRes", L["abLumberMillResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 		self:ScheduleRepeatingEvent("abLumberMillResTimerStart", self.BigWigs_Battlegrounds_AbLumberMillResTimerStart, 30, self)
 		--Stables
 	elseif prefix == "BigWigs" and text =="abStablesResTimerStart" and abStablesResTimerScheduled == 0 then
-		if PvPBarOn("abRes") then
-			self:Bar(L["abStablesResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
-		end
+		self:PvPBar("abRes", L["abStablesResBar"], timer.resTimer, icon.resIcon, true, color.resColor)
 		self:ScheduleRepeatingEvent("abStablesResTimerStart", self.BigWigs_Battlegrounds_AbStablesResTimerStart, 30, self)
 	
 	--AV

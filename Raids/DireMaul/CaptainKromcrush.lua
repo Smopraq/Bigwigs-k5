@@ -5,9 +5,9 @@ module.revision = 20059
 module.enabletrigger = module.translatedName
 module.toggleoptions = {"retaliation", "adds", "fear", "bosskill"}
 module.zonename = {
-	AceLibrary("AceLocale-2.2"):new("BigWigs")["Outdoor Raid Bosses Zone"],
 	AceLibrary("Babble-Zone-2.2")["Dire Maul"],
 	AceLibrary("Babble-Zone-2.2")["Dire Maul (North)"],
+	AceLibrary("AceLocale-2.2"):new("BigWigs")["Outdoor Raid Bosses Zone"],
 }
 
 L:RegisterTranslations("enUS", function() return {

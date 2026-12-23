@@ -57,6 +57,7 @@ local icon = {
 
 local syncName = {
 	suppression = "SuppressionArmed",
+	whisper = "SuppressionWhisper",
 }
 
 local count = {}
@@ -64,7 +65,9 @@ local bars = {}
 local hits = {}
 local windowStart = 0
 local lastHit = 0
-local alerted = false
+local alerted = false  -- the device is armed: this client saw it or got the sync
+local ownArmed = false -- this client's own combat log saw the aura hit minPlayers players
+local claimed = false  -- a raid member took the rogue whisper for this armed device
 
 function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_COMBAT_HOSTILE_DEATH")
@@ -72,6 +75,7 @@ function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_PARTY_DAMAGE", "Event")
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_FRIENDLYPLAYER_DAMAGE", "Event")
 	self:ThrottleSync(10, syncName.suppression)
+	self:ThrottleSync(0, syncName.whisper) -- every claim must arrive; the first one wins
 end
 
 function module:OnSetup()
@@ -79,6 +83,8 @@ function module:OnSetup()
 	windowStart = 0
 	lastHit = 0
 	alerted = false
+	ownArmed = false
+	claimed = false
 end
 
 function module:OnEngage()
@@ -124,11 +130,14 @@ function module:Event(msg)
 	if not name then return end
 
 	local now = GetTime()
-	if alerted and now - lastHit > timer.quiet then
+	if now - lastHit > timer.quiet then
+		-- no hit for timer.quiet: the device was disarmed, the next burst is a new armed device
 		alerted = false
+		ownArmed = false
+		claimed = false
 	end
 	lastHit = now
-	if alerted then return end
+	if ownArmed then return end
 
 	if now - windowStart > timer.window then
 		hits = {}
@@ -138,19 +147,27 @@ function module:Event(msg)
 	local n = 0
 	for _ in pairs(hits) do n = n + 1 end
 	if n >= timer.minPlayers then
-		alerted = true
+		ownArmed = true
 		hits = {}
-		self:Sync(syncName.suppression)
+		if not alerted then
+			alerted = true
+			self:Sync(syncName.suppression)
+		end
+		if self.db.profile.whisper then
+			self:ClaimWhisper()
+		end
 	end
 end
 
 function module:BigWigs_RecvSync(sync, rest, nick)
 	if sync == syncName.suppression then
-		self:Armed(nick)
+		self:Armed()
+	elseif sync == syncName.whisper then
+		self:WhisperClaimed(nick)
 	end
 end
 
-function module:Armed(nick)
+function module:Armed()
 	alerted = true
 	lastHit = GetTime()
 	-- Local alert on every rogue's own client (the sync reaches everyone); nobody else sees it.
@@ -158,8 +175,34 @@ function module:Armed(nick)
 	if self.db.profile.rogue and myClass == "ROGUE" then
 		self:Message(L["message_rogue"], "Urgent", true, "Alarm")
 	end
-	-- Only the client whose sync was accepted whispers (no duplicates).
-	if self.db.profile.whisper and (not nick or nick == UnitName("player")) then
+end
+
+-- One rogue whisper per armed device for the whole raid, the same way as the Vaelastrasz bomb whisper.
+-- Every client sees the aura in its combat log at the same moment, so the client whispering cannot be picked
+-- from whose sync arrived first (Comm hands each client its own sync at once). Each client with the option on
+-- claims the whisper with an addon message. The server hands all addon messages to everybody in one order, the
+-- sender included, so the first claim that arrives is the same one on every client, and only its sender whispers.
+-- The clock differs on every computer: its fraction spreads the claims over 1 s, and a client that already got
+-- somebody's claim sends none. Only a client whose own combat log saw the aura hit minPlayers players claims.
+function module:ClaimWhisper()
+	if claimed then return end
+	local now = GetTime()
+	self:ScheduleEvent("BigWigsSuppressionWhisper", self.SendWhisperClaim, now - math.floor(now), self)
+end
+
+function module:SendWhisperClaim()
+	if claimed or not ownArmed or not self.db.profile.whisper then return end
+	-- not self:Sync: that hands the message to this client at once, before the server's order is known
+	BigWigsK5Compat:SendAddonMessage("BigWigs", syncName.whisper, "RAID")
+end
+
+function module:WhisperClaimed(nick)
+	if not nick or claimed then return end
+	local dash = string.find(nick, "-", 1, true)
+	if dash then nick = string.sub(nick, 1, dash - 1) end
+	claimed = true
+	lastHit = GetTime()
+	if nick == UnitName("player") and ownArmed and self.db.profile.whisper then
 		for i = 1, BigWigsK5Compat:GetRaidCount() do
 			local unit = "raid" .. i
 			local name = UnitName(unit)
