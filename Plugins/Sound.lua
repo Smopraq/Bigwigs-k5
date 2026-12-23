@@ -48,6 +48,25 @@ local sounds = {
 	incoming = "Interface\\AddOns\\Bigwigs-k5\\Sounds\\incoming.mp3",
 }
 
+-- Victory sound: the sound of the boss kill message (sound key "Victory", Core.lua
+-- modulePrototype:Victory). The player picks any file of the Sounds folder or None.
+local VICTORY_DIR = "Interface\\AddOns\\Bigwigs-k5\\Sounds\\"
+local VICTORY_DEFAULT = "lekkerwinnen.mp3"
+local VICTORY_NONE = "None"
+local victorySounds = {
+	"lekkerwinnen.mp3",
+	"1.ogg", "2.ogg", "3.ogg", "4.ogg", "5.ogg", "6.ogg", "7.ogg", "8.ogg", "9.ogg", "10.ogg",
+	"21.mp3", "22.mp3", "23.mp3",
+	"Alarm.mp3", "Alert.mp3", "bandage.wav", "beep.mp3", "Beware.wav", "divine.wav",
+	"dontlootgetaway.mp3", "eat.mp3", "fire.mp3", "goforbuff.wav", "gogogo.mp3",
+	"healthstone.wav", "hide.mp3", "iceblock.wav", "incoming.mp3", "Info.ogg",
+	"laststand.mp3", "Long.mp3", "meleeout.mp3", "potion.wav", "potionandbandage.wav",
+	"RunAway.wav", "shieldwall.mp3", "stacks.mp3", "stopcasting.mp3", "Victory.mp3",
+	"None",
+}
+local victoryValid = {}
+for i = 1, table.getn(victorySounds) do victoryValid[victorySounds[i]] = true end
+
 
 ----------------------------
 --      Localization      --
@@ -64,6 +83,8 @@ L:RegisterTranslations("enUS", function() return {
 	["default"] = true,
 	["Default only"] = true,
 	["Use only the default sound."] = true,
+	["Victory sound"] = true,
+	["The sound played when a boss dies."] = true,
 } end)
 
 L:RegisterTranslations("koKR", function() return {
@@ -93,6 +114,7 @@ BigWigsSound = BigWigs:NewModule(L["Sounds"])
 BigWigsSound.defaultDB = {
 	defaultonly = false,
 	sound = true,
+	victory = VICTORY_DEFAULT,
 }
 BigWigsSound.consoleCmd = L["sounds"]
 BigWigsSound.consoleOptions = {
@@ -117,6 +139,15 @@ BigWigsSound.consoleOptions = {
 			get = function() return BigWigsSound.db.profile.defaultonly end,
 			set = function(v) BigWigsSound.db.profile.defaultonly = v end,
 		},
+		victory = {
+			type = "text",
+			name = L["Victory sound"],
+			desc = L["The sound played when a boss dies."],
+			validate = victorySounds,
+			get = function() return BigWigsSound.db.profile.victory end,
+			set = function(v) BigWigsSound.db.profile.victory = v end,
+			disabled = function() return not BigWigsSound.db.profile.sound or BigWigsSound.db.profile.defaultonly end,
+		},
 	}
 }
 
@@ -135,6 +166,13 @@ end
 function BigWigsSound:BigWigs_Message(text, color, noraidsay, sound, broadcastonly)
 	if self.db.profile.sound then
 		if not text or sound == false or broadcastonly then return end
+
+		if sound == "Victory" and not self.db.profile.defaultonly then
+			local v = self.db.profile.victory
+			if not victoryValid[v] then v = VICTORY_DEFAULT end
+			if v ~= VICTORY_NONE then PlaySoundFile(VICTORY_DIR .. v) end
+			return
+		end
 
 		if sounds[sound] and not self.db.profile.defaultonly then PlaySoundFile(sounds[sound])
 		else BigWigsK5Compat:PlayRaidWarningSound() end

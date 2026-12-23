@@ -5,9 +5,9 @@ module.revision = 30001
 module.enabletrigger = module.translatedName
 module.toggleoptions = {"adds", "bosskill", "bigicon", "icon", -1, "conflagSelf", "conflagProxy", "flamestrike"}
 module.zonename = {
-	AceLibrary("AceLocale-2.2"):new("BigWigs")["Outdoor Raid Bosses Zone"],
-	AceLibrary("Babble-Zone-2.2")["Blackrock Spire"],
 	AceLibrary("Babble-Zone-2.2")["Upper Blackrock Spire"],
+	AceLibrary("Babble-Zone-2.2")["Blackrock Spire"],
+	AceLibrary("AceLocale-2.2"):new("BigWigs")["Outdoor Raid Bosses Zone"],
 }
 
 --[[Testing stuff

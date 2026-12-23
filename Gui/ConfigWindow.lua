@@ -228,8 +228,8 @@ end
 
 function C.ApplyAllScales()
 	-- The Frost Blast list is a section of the Proximity panel and scales with it.
-	local list = {BigWigsBars, BigWigsMessages, BigWigsWarningSign, BigWigsProximity, BigWigsThreat}
-	for i = 1, 5 do
+	local list = {BigWigsBars, BigWigsMessages, BigWigsWarningSign, BigWigsProximity, BigWigsThreat, BigWigsRes}
+	for i = 1, 6 do
 		local p = list[i]
 		if p and p.db and p.ApplyScale then p:ApplyScale() end
 	end
@@ -252,7 +252,8 @@ function C.ShowConfigRows(on)
 		local r = scaleRows[i]
 		if r.configOnly then
 			r.owner:EnableMouseWheel(on and true or false)
-			if on then r:Show() else r:Hide() end
+			r.configShown = on and true or nil
+			r:Sync()
 		end
 	end
 end
@@ -269,14 +270,27 @@ function C.SetScaleKeepTopLeft(f, scale)
 	end
 end
 
--- Mouse wheel scaling for an anchor or panel: wheel up/down over the frame scales its section by
--- 5 percent, with Shift by 1 percent, from 50 to 200 percent. A small badge in the title bar shows the
--- section scale; it lights up in the accent color while scrolling or hovering and fades back after.
+-- Mouse wheel over an anchor or panel: wheel up/down scales its section by 5 percent, with Shift by
+-- 1 percent, from 50 to 200 percent. With Ctrl held the wheel sets the opacity of the section's frames
+-- instead (alphaGet/alphaSet): 5 percent a step, from 20 to 100 percent. A small badge in the title bar
+-- shows the section scale; it lights up in the accent color while scrolling or hovering and fades back
+-- after. After a Ctrl wheel step it shows the opacity, with a small swatch drawn at that opacity, for
+-- ALPHA_SHOW seconds, then the scale again.
 -- The wheel delta is arg1 on 1.12.1 (FrameXML UIPanelTemplates.xml:208-209) and the second handler
 -- argument on 1.14.2 (framexml floatingchatframe.lua:124), the same "a2 or arg1" this window uses.
+-- IsControlKeyDown exists on both clients (1.12.1 Blizzard_AuctionUI.lua:1096, 1.14.2 framexml chatframe.lua:962).
+-- Frame alpha passes down to every child frame and region on both clients (1.12.1 FrameXML ComboFrame.lua:14
+-- fades ComboFrame, whose combo points are child frames, ComboFrame.xml:63-64), so each plugin sets its opacity
+-- on its top frame and its own fades and flashes keep working on the children.
+-- The badge is its own frame on UIParent that follows its owner (shown, scale, strata, level): the Proximity and
+-- Threat panels are both the anchor and the frame that gets the opacity, and a badge inside them would fade too.
+-- It takes no mouse, so the wheel and hover still reach the owner under it.
 local BADGE_FADE = 0.8
-function C.ScaleWheel(f, get, set, rightInset, configOnly)
-	local badge = CreateFrame("Frame", nil, f)
+local ALPHA_SHOW = 1.5
+C.ALPHA_MIN, C.ALPHA_MAX, C.ALPHA_STEP = 0.2, 1, 0.05
+function C.ScaleWheel(f, get, set, rightInset, configOnly, alphaGet, alphaSet)
+	local badge = CreateFrame("Frame", nil, UIParent)
+	badge:Hide()
 	badge:SetWidth(46)
 	badge:SetHeight(16)
 	badge:SetPoint("TOPRIGHT", f, "TOPRIGHT", -(rightInset or 8), -8)
@@ -284,8 +298,18 @@ function C.ScaleWheel(f, get, set, rightInset, configOnly)
 	badge.bg:SetAllPoints(badge)
 	badge.text = Text(badge, GameFontHighlightSmall)
 	badge.text:SetPoint("CENTER", badge, "CENTER", 0, 0)
+	-- Opacity swatch: a muted frame with an accent fill drawn at the section opacity.
+	badge.swatch = Tex(badge, "BORDER", COLOR.muted)
+	badge.swatch:SetWidth(7)
+	badge.swatch:SetHeight(7)
+	badge.swatch:SetPoint("LEFT", badge, "LEFT", 5, 0)
+	badge.fill = Tex(badge, "ARTWORK", COLOR.accent)
+	badge.fill:SetWidth(5)
+	badge.fill:SetHeight(5)
+	badge.fill:SetPoint("CENTER", badge.swatch, "CENTER", 0, 0)
 	badge.owner = f
 	badge.configOnly = configOnly
+	badge.configShown = ConfigModeOn() and true or nil
 	badge.glow = 0
 	local function Paint()
 		local g = badge.glow
@@ -293,13 +317,45 @@ function C.ScaleWheel(f, get, set, rightInset, configOnly)
 		badge.text:SetTextColor(m[1] + (a[1] - m[1]) * g, m[2] + (a[2] - m[2]) * g, m[3] + (a[3] - m[3]) * g)
 		Solid(badge.bg, COLOR.control[1], COLOR.control[2], COLOR.control[3], 0.6 + 0.4 * g)
 	end
+	-- Shown only while the owner is visible (and, for a config only badge, in config mode), at the owner's
+	-- scale and one step above its frame level.
+	badge.Sync = function(self)
+		if f:IsVisible() and (not configOnly or self.configShown) then
+			self:SetFrameStrata(f:GetFrameStrata())
+			self:SetFrameLevel(f:GetFrameLevel() + 10)
+			self:SetScale(f:GetEffectiveScale() / UIParent:GetEffectiveScale())
+			self:Show()
+		else
+			self:Hide()
+		end
+	end
 	badge.Refresh = function(self)
-		local v = get() or 1
-		self.text:SetText(string.format("%d%%", math.floor(v * 100 + 0.5)))
+		if self.alphaLeft and alphaGet then
+			local v = alphaGet() or 1
+			self.text:SetText(string.format("%d%%", math.floor(v * 100 + 0.5)))
+			self.text:SetPoint("CENTER", self, "CENTER", 5, 0)
+			Solid(self.fill, COLOR.accent[1], COLOR.accent[2], COLOR.accent[3], v)
+			self.swatch:Show()
+			self.fill:Show()
+		else
+			local v = get() or 1
+			self.text:SetText(string.format("%d%%", math.floor(v * 100 + 0.5)))
+			self.text:SetPoint("CENTER", self, "CENTER", 0, 0)
+			self.swatch:Hide()
+			self.fill:Hide()
+		end
+		if self:IsShown() then self:SetScale(f:GetEffectiveScale() / UIParent:GetEffectiveScale()) end
 		Paint()
 	end
 	badge:SetScript("OnUpdate", function(a1, a2)
 		local elapsed = a2 or arg1 or 0
+		if badge.alphaLeft then
+			badge.alphaLeft = badge.alphaLeft - elapsed
+			if badge.alphaLeft <= 0 then
+				badge.alphaLeft = nil
+				badge:Refresh()
+			end
+		end
 		if badge.hover or badge.glow <= 0 then return end
 		badge.glow = badge.glow - elapsed / BADGE_FADE
 		if badge.glow < 0 then badge.glow = 0 end
@@ -309,18 +365,29 @@ function C.ScaleWheel(f, get, set, rightInset, configOnly)
 	f:SetScript("OnMouseWheel", function(a1, a2)
 		local delta = a2 or arg1
 		if not delta or delta == 0 then return end
-		local step = IsShiftKeyDown() and 0.01 or C.SCALE_STEP
-		local v = get() or 1
-		local n = math.floor((v + (delta > 0 and step or -step)) * 100 + 0.5) / 100
-		if n < C.SCALE_MIN then n = math.min(v, C.SCALE_MIN) end
-		if n > C.SCALE_MAX then n = math.max(v, C.SCALE_MAX) end
-		set(n)
+		if alphaSet and IsControlKeyDown() then
+			local v = alphaGet() or 1
+			local n = math.floor((v + (delta > 0 and C.ALPHA_STEP or -C.ALPHA_STEP)) * 100 + 0.5) / 100
+			if n < C.ALPHA_MIN then n = math.min(v, C.ALPHA_MIN) end
+			if n > C.ALPHA_MAX then n = math.max(v, C.ALPHA_MAX) end
+			alphaSet(n)
+			badge.alphaLeft = ALPHA_SHOW
+		else
+			local step = IsShiftKeyDown() and 0.01 or C.SCALE_STEP
+			local v = get() or 1
+			local n = math.floor((v + (delta > 0 and step or -step)) * 100 + 0.5) / 100
+			if n < C.SCALE_MIN then n = math.min(v, C.SCALE_MIN) end
+			if n > C.SCALE_MAX then n = math.max(v, C.SCALE_MAX) end
+			set(n)
+			badge.alphaLeft = nil
+		end
 		badge.glow = 1
 		badge:Refresh()
 	end)
 	-- Hover lights the badge so it is clear the frame reacts to the wheel. HookScript does not exist on
-	-- 1.12.1, so any OnEnter/OnLeave the frame already has is called from here.
+	-- 1.12.1, so any OnEnter/OnLeave/OnShow/OnHide the frame already has is called from here.
 	local oldEnter, oldLeave = f:GetScript("OnEnter"), f:GetScript("OnLeave")
+	local oldShow, oldHide = f:GetScript("OnShow"), f:GetScript("OnHide")
 	f:SetScript("OnEnter", function(a1)
 		if oldEnter then oldEnter(a1) end
 		badge.hover = true
@@ -331,8 +398,17 @@ function C.ScaleWheel(f, get, set, rightInset, configOnly)
 		if oldLeave then oldLeave(a1) end
 		badge.hover = nil
 	end)
-	if configOnly and not ConfigModeOn() then badge:Hide() end
+	f:SetScript("OnShow", function(a1)
+		if oldShow then oldShow(a1) end
+		badge:Sync()
+	end)
+	f:SetScript("OnHide", function(a1)
+		if oldHide then oldHide(a1) end
+		badge.hover = nil
+		badge:Hide()
+	end)
 	badge:Refresh()
+	badge:Sync()
 	table.insert(scaleRows, badge)
 	return badge
 end
@@ -372,8 +448,9 @@ end
 
 -- Movable anchor box: panel, drag grip, title and the flat Test and Close buttons. With scaleGet and scaleSet the
 -- mouse wheel over the box scales its section (C.ScaleWheel) and a badge in the title bar shows the
--- scale. Returns the title, the Test button, the Close button and the badge.
-function C.AnchorBox(f, title, onTest, onClose, scaleGet, scaleSet)
+-- scale; with alphaGet and alphaSet, Ctrl and the wheel set the section opacity.
+-- Returns the title, the Test button, the Close button and the badge.
+function C.AnchorBox(f, title, onTest, onClose, scaleGet, scaleSet, alphaGet, alphaSet)
 	f:SetWidth(200)
 	f:SetHeight(68)
 	f:SetFrameStrata("DIALOG")
@@ -384,7 +461,7 @@ function C.AnchorBox(f, title, onTest, onClose, scaleGet, scaleSet)
 	fs:ClearAllPoints()
 	fs:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -9)
 	local badge
-	if scaleGet then badge = C.ScaleWheel(f, scaleGet, scaleSet) end
+	if scaleGet then badge = C.ScaleWheel(f, scaleGet, scaleSet, nil, nil, alphaGet, alphaSet) end
 	local test = FlatButton(f, 86, 22, "Test", "accent")
 	test:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 10, 10)
 	test:SetScript("OnClick", onTest)
@@ -910,7 +987,7 @@ local function GeneralOptions()
 			demo = {
 				type = "toggle", order = 3,
 				name = "Config mode",
-				desc = "Shows every anchor and keeps every test bar on screen (bars restart before they run out), plus test messages, the warning sign, the proximity frame and sounds in a loop. Drag the anchors to move them; scroll the mouse wheel over an anchor to scale it (Shift for 1 percent steps). Nothing is sent to the raid.",
+				desc = "Shows every anchor and keeps every test bar on screen (bars restart before they run out), plus test messages, the warning sign, the proximity frame and sounds in a loop. Drag the anchors to move them; scroll the mouse wheel over an anchor to scale it (Shift for 1 percent steps, Ctrl for its opacity). Nothing is sent to the raid.",
 				get = function() return BigWigsK5Demo and BigWigsK5Demo:IsRunning() or false end,
 				set = function(v) if BigWigsK5Demo then BigWigsK5Demo:Toggle(v) end end,
 			},
@@ -1027,10 +1104,11 @@ local PLUGIN_PAGES = {
 		{"BigWigsWarningSign", "Warning sign"},
 		{"BigWigsBossBlock", "Chat filter"},
 	}},
-	{id = "raidtools", label = "Raid tools", desc = "Raid icons, pull timer, the proximity panel with its Frost Blast list, the heal sender and raid checks.", members = {
+	{id = "raidtools", label = "Raid tools", desc = "Raid icons, pull timer, the proximity panel with its Frost Blast list, the res panel, the heal sender and raid checks.", members = {
 		{"BigWigsRaidIcon", "Raid icons"},
 		{"BigWigsPulltimer", "Pull timer"},
 		{"BigWigsProximity", "Proximity and Frost Blast"},
+		{"BigWigsRes", "Res panel"},
 		{"BigWigsHealSender", "Heal sender"},
 		{"BigWigsCommonAuras", "Common auras"},
 		{"BigWigsCcMonitor", "Crowd control monitor"},
@@ -2042,7 +2120,7 @@ local function CreateWindow()
 	local demo = FlatButton(header, 150, 28, "CONFIG MODE: OFF")
 	demo:SetPoint("RIGHT", close, "LEFT", -10, 0)
 	demo.tipTitle = "Config mode"
-	demo.tipText = "Shows every anchor and keeps every test bar on screen, with test messages, the warning sign, the proximity frame and sounds in a loop. Drag the anchors to move them and scroll the mouse wheel over an anchor to scale that section (Shift for 1 percent steps); positions and scales are saved. Nothing is sent to the raid."
+	demo.tipText = "Shows every anchor and keeps every test bar on screen, with test messages, the warning sign, the proximity frame and sounds in a loop. Drag the anchors to move them and scroll the mouse wheel over an anchor to scale that section (Shift for 1 percent steps, Ctrl for its opacity); positions, scales and opacities are saved. Nothing is sent to the raid."
 	demo.glow = demo:CreateTexture(nil, "BORDER")
 	demo.glow:SetPoint("TOPLEFT", demo, "TOPLEFT", -3, 3)
 	demo.glow:SetPoint("BOTTOMRIGHT", demo, "BOTTOMRIGHT", 3, -3)
@@ -2225,6 +2303,8 @@ do
 		SlashCmdList["BIGWIGSKFIVE"] = function(msg)
 			if msg == nil or string.find(msg, "^%s*$") then
 				C:Toggle()
+			elseif string.find(string.lower(msg), "^%s*banan%s*$") then
+				DEFAULT_CHAT_FRAME:AddMessage("An egg is not a baloon.")
 			else
 				original(msg)
 			end

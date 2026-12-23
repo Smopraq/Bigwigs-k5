@@ -86,6 +86,13 @@ function BigWigsPulltimer:OnRegister()
 			},
 		},
 	})
+	-- /pull starts the same pull timer, always 10 seconds.
+	if SlashCmdList then
+		SlashCmdList["BWPULL_SHORTHAND"] = function(msg)
+			BigWigsPulltimer:BigWigs_PullCommand("10")
+		end
+		setglobal("SLASH_BWPULL_SHORTHAND1", "/pull")
+	end
 end
 
 function BigWigsPulltimer:OnEnable()

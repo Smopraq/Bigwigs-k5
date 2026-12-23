@@ -164,7 +164,7 @@ local SETS = {
 
 -- boss abilities that change your threat on the boss: {multiplier, extra threat}
 local BOSS_HIT = {
-	["Knock Away"] = {0.5, 0, Onyxia = {0.67, 0}},
+	["Knock Away"] = {0.5, 0, Onyxia = {0.75, 0}}, -- Onyxia: -25% (vmangos boss_onyxia.cpp:400, cmangos SpellEffects.cpp 19633)
 	["Wing Buffet"] = {0.5, 0, Onyxia = {1, 0}},
 	["Hateful Strike"] = {1, 1000},
 	["Sand Blast"] = {0, 0},
@@ -483,8 +483,34 @@ function C.CastThreat(m, name, flat)
 	return v
 end
 
+-- Melee or ranged for the pull point (Plugins/Threat.lua: 110% in melee, 130% at range): your own last attack
+-- decides. A melee swing or a physical melee ability counts as melee; a ranged shot, a spell with a school or a
+-- direct heal counts as ranged. A spell line less than 0.5 s after a melee hit is a weapon proc (poison, seal,
+-- Thunderfury) and changes nothing. Ticks and damage shields change nothing. Before your first attack: melee.
+-- The same rule for every other raid member, from their lines in your combat log (ThreatWatch.lua W:Hit, W.Log,
+-- H.heal), so the threat panel can show each player's bar against that player's own pull point.
+local SHOT = {["Auto Shot"] = 1, ["Shoot"] = 1, ["Shoot Bow"] = 1, ["Shoot Gun"] = 1, ["Shoot Crossbow"] = 1,
+	["Throw"] = 1, ["Multi-Shot"] = 1, ["Aimed Shot"] = 1, ["Scatter Shot"] = 1}
+local meleeAt, ranged = {}, {} -- [player name] = time of the last melee hit, true while the last attack was ranged
+local function Did(melee, who)
+	who = who or UnitName("player")
+	local now = GetTime()
+	if melee then ranged[who], meleeAt[who] = nil, now elseif now - (meleeAt[who] or 0) > 0.5 then ranged[who] = true end
+end
+-- who: a player name; nil is you
+function C.Melee(who) return not ranged[who or UnitName("player")] end
+-- an attack of who (nil is you). name: English spell name, "white" or "shield"; school: lower case English name or nil
+function C.Did(name, school, dot, who)
+	if not dot and name ~= "shield" then
+		Did(name == "white" or ((not school or school == "physical") and not SHOT[name]), who)
+	end
+end
+-- a direct heal of who (nil is you)
+function C.DidHeal(who) Did(false, who) end
+
 -- name: English spell name, "white", "shield" or nil. school: lower case English name
 local function Attack(name, mob, dmg, crit, school, dot)
+	C.Did(name, school, dot)
 	Mods()
 	mods.weapon = rockbiter > 0 and ROCKBITER[rockbiter] * UnitAttackSpeed("player") or nil
 	local v = C.AttackThreat(mods, class, name, dmg, crit, school, dot, Flat)
@@ -599,9 +625,9 @@ function HANDLER.cast(spell, mob)
 end
 function HANDLER.perform(spell) if En(spell) == "Vanish" then C:Reset() end end
 function HANDLER.miss(spell) Retract(En(spell)) end
-function HANDLER.healself(spell, amount) Heal(En(spell), UnitName("player"), amount) end
+function HANDLER.healself(spell, amount) Did(false) Heal(En(spell), UnitName("player"), amount) end
 function HANDLER.hotself(amount, spell) Heal(En(spell), UnitName("player"), amount) end
-function HANDLER.heal(spell, target, amount) Heal(En(spell), target, amount) end
+function HANDLER.heal(spell, target, amount) Did(false) Heal(En(spell), target, amount) end
 function HANDLER.hot(target, amount, spell) Heal(En(spell), target, amount) end
 function HANDLER.power(amount, kind, spell) Power(En(spell), amount, string.lower(kind)) end
 function HANDLER.none() end

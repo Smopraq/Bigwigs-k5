@@ -71,7 +71,7 @@ L:RegisterTranslations("enUS", function() return {
 	blizzardLost = "Chill fades from you.",
 } end )
 
-module.proximityCheck = function(unit) return CheckInteractDistance(unit, 2) end
+module.proximityRange = 11 -- CheckInteractDistance index 2 (Plugins/Proximity.lua RANGES)
 module.proximitySilent = true
 
 local timer = {

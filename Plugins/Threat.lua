@@ -6,8 +6,11 @@
 -- Every mob has its own numbers, also when mobs share a name: a mob is "name#id" (ThreatCount.lua, Mobs).
 -- Players who send nothing, and players whose meter cannot say which mob a number is for, are counted by one Big
 -- Wigs player per mob (Plugins\ThreatWatch.lua), who sends the result to all.
--- Alerts follow the mob: "mob now on X" comes from the target of your target. The pre-pull warning measures
--- against the server's pull line (110% of the holder's threat in melee, 130% at range).
+-- Alerts follow the mob and are only for you: "Aggro on you!" when a boss turns to you (from the target of your
+-- target, not on trash), and "High threat: 92%" before you pull aggro of an elite or boss, measured against the threat that
+-- pulls aggro on the server (110% of the holder's threat in melee, 130% at range).
+-- Three more alerts, each off until switched on: "Aggro in 4s" (when you will pull aggro within 5 seconds at
+-- the current gains), a failed Taunt or Growl, and a Salvation check on a ready check (Alliance groups).
 -- Lua 5.0 syntax only.
 
 BigWigsThreat = BigWigs:NewModule("Threat")
@@ -19,12 +22,17 @@ T.defaultDB = {
 	enabled = true,
 	rows = 6,
 	warn = true,
-	warnAt = 90, -- percent of the pull line (110% melee, 130% ranged of the holder's threat)
-	switchMsg = true, -- tell me when the mob changes target
+	warnAt = 90, -- percent of the threat that pulls aggro (110% melee, 130% ranged of the holder's threat)
+	switchMsg = true, -- "Aggro on you!" when a boss turns to you
+	otherMsg = false, -- also when a boss turns to another player (a new key: no old saved setting turns it on)
+	countdown = false, -- "Aggro in 4s": when you pull aggro at the current rates of gain (new key, starts off)
+	tauntFail = false, -- a failed Taunt or Growl: yours, and a group member's on your target (new key, starts off)
+	salvation = false, -- ready check, Alliance with a paladin: Salvation on tanks, and who has none (new key, starts off)
 	log = false, -- record a threat log in the saved variables (for comparing meters)
 	warnSound = true,
 	allMobs = false, -- one row per player and mob, for every mob (OmenClassic Overview)
 	scale = 1.0, -- section scale (mouse wheel in config mode), times the global scale
+	skin = "K5", -- panel look: "K5" or "KTM" (KLH Threat Meter style), switched on the panel in config mode
 	posx = nil,
 	posy = nil,
 }
@@ -71,6 +79,7 @@ local SHARE_AGE = 12 -- seconds a shared number of a silent player stays valid
 local anchor, rows
 local accum = 0
 local lastWarn = 0
+local lastAggro = -100 -- time of the last "Aggro on you!"
 local warned = false
 local demo = false
 local active = false -- in combat
@@ -98,14 +107,14 @@ T.consoleOptions = {
 		warn = {
 			type = "toggle", order = 3,
 			name = "Aggro warning",
-			desc = "Warn you when your threat comes close to the threat of the player who has aggro.",
+			desc = "Warn you when your threat comes close to the threat of the player who has aggro. Elites and bosses only.",
 			get = function() return T.db.profile.warn end,
 			set = function(v) T.db.profile.warn = v end,
 		},
 		warnAt = {
 			type = "range", order = 4,
 			name = "Warn at (percent)",
-			desc = "Warn when your threat reaches this percent of the pull line: 110% of the holder's threat in melee, 130% at range.",
+			desc = "Warn when your threat reaches this percent of the threat that pulls aggro: 110% of the holder's threat in melee, 130% at range.",
 			min = 50, max = 100, step = 5,
 			get = function() return T.db.profile.warnAt end,
 			set = function(v) T.db.profile.warnAt = v end,
@@ -113,13 +122,41 @@ T.consoleOptions = {
 		},
 		switchMsg = {
 			type = "toggle", order = 6,
-			name = "Mob target change",
-			desc = "Show a message when the mob changes to another target.",
+			name = "Aggro on you",
+			desc = "Show \"Aggro on you!\" when a boss turns to you. Trash gets no such message.",
 			get = function() return T.db.profile.switchMsg end,
 			set = function(v) T.db.profile.switchMsg = v end,
 		},
-		log = {
+		otherMsg = {
 			type = "toggle", order = 7,
+			name = "Aggro on others",
+			desc = "Also show a message when a boss turns to another player. Trash gets no such message.",
+			get = function() return T.db.profile.otherMsg end,
+			set = function(v) T.db.profile.otherMsg = v end,
+		},
+		countdown = {
+			type = "toggle", order = 7.1,
+			name = "Aggro countdown",
+			desc = "Show \"Aggro in 4s\" when you will pull aggro within 5 seconds, at your and the holder's threat gain of the last 5 seconds. Elites and bosses only. Only for you, never sent to the raid.",
+			get = function() return T.db.profile.countdown end,
+			set = function(v) T.db.profile.countdown = v end,
+		},
+		tauntFail = {
+			type = "toggle", order = 7.3,
+			name = "Failed taunt",
+			desc = "Show a message when your Taunt or Growl is resisted (or immune, evaded, missed, dodged, parried), and when a group member's taunt on your target fails. Only for you, never sent to the raid.",
+			get = function() return T.db.profile.tauntFail end,
+			set = function(v) T.db.profile.tauntFail = v end,
+		},
+		salvation = {
+			type = "toggle", order = 7.4,
+			name = "Salvation check",
+			desc = "On a ready check, in an Alliance group with a paladin: lists in your chat who has Blessing of Salvation while in Defensive Stance, Bear Form or Righteous Fury, and who has no Salvation. Only for you, never sent to the raid.",
+			get = function() return T.db.profile.salvation end,
+			set = function(v) T.db.profile.salvation = v end,
+		},
+		log = {
+			type = "toggle", order = 7.5,
 			name = "Record threat log",
 			desc = "Records every second: mob, its target and every player's number with its source. Saved on reload or logout.",
 			get = function() return T.db.profile.log end,
@@ -1247,10 +1284,192 @@ local function ClassColor(unit)
 	return 0.6, 0.6, 0.6
 end
 
+------------------------------
+--     Skins: K5 and KTM    --
+------------------------------
+-- The KTM skin follows the raid view of KLH Threat Meter (F:\WOW111200 KLHThreatMeter 17.35, Code\GUI): a black
+-- tooltip backdrop (KTM_Frame.xml:282-296, KTM_Gui.lua:227-228), a title bar 15 high inset 5 (KTM_Frame.xml:300-313,
+-- KTM_Gui.lua:78), the trade skill border as a line under it (KTM_Frame.xml:586-598), headers 14 high and rows 12
+-- high in GameFontNormal white with an outline, columns Name 90, Threat 45, %Max 40 (KTM_RaidGui.lua:39-60,
+-- 104-124), class colored bars with the target frame texture, your own bar red (KTM_RaidGui.lua:446-448, 491-492).
+-- KTM's own button images are not used (no license in the addon); the K5 buttons stay. Only the look changes.
+local KTM_W = 187      -- 175 of columns plus 12 (KTM_Gui.lua:500)
+local KTM_X = 6        -- 5 inset plus 1 gap (KTM_Frame.xml:302-305, 576-578)
+local KTM_ROWW = 175   -- 90 + 45 + 40
+local KTM_HEAD = 21    -- top of the headers: 5 + title 15 + 1
+local KTM_HEAD_H = 14
+local KTM_TOP = 35     -- top of the first row: headers + 14
+local KTM_ROW = 12
+local KTM_BACKDROP = {bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+	tile = true, tileSize = 16, edgeSize = 16, insets = {left = 4, right = 4, top = 4, bottom = 4}}
+
+local function Ktm() return T.db.profile.skin == "KTM" end
+
+-- KTM border: black, or the warning color while the pre-pull warning recolors the accent (SetAccent in SetupFrames)
+local function KtmBorder(f)
+	if not f.kback then return end
+	if not Ktm() then
+		f:SetBackdropBorderColor(0, 0, 0, 0)
+		return
+	end
+	local c = BigWigsK5Config.COLOR.accent
+	if not f.accR or (f.accR == c[1] and f.accG == c[2] and f.accB == c[3]) then
+		f:SetBackdropBorderColor(0, 0, 0, 1)
+	else
+		f:SetBackdropBorderColor(f.accR, f.accG, f.accB, 1)
+	end
+end
+
+-- KTM bar of a row: frac of the row width, class color, your own bar red
+local function KtmBar(r, cr, cg, cb, mine, frac)
+	if frac > 1 then frac = 1 end
+	r.kbar:SetWidth(math.max(1, KTM_ROWW * frac))
+	if mine then r.kbar:SetVertexColor(1, 0, 0, 1) else r.kbar:SetVertexColor(cr, cg, cb, 1) end
+end
+
+local function SetFontOf(fs, font, outline)
+	if font and font[1] then fs:SetFont(font[1], font[2], outline and "OUTLINE" or font[3]) end
+end
+
+-- Panel height for this many rows, and which column headers the KTM skin shows
+local function Layout(shown, all)
+	local f = anchor
+	if shown < 1 then shown = 1 end
+	if Ktm() then
+		f:SetHeight(KTM_TOP + KTM_ROW * shown + 8) -- = 43 + 12 per row (KTM_RaidGui.lua:463-476)
+		f.khead[1]:Show() f.khead[3]:Show()
+		if all then f.khead[2]:Hide() f.khead[4]:Show() else f.khead[2]:Show() f.khead[4]:Hide() end
+	else
+		f:SetHeight(TITLE_H + shown * (ROW_H + ROW_GAP) + 6)
+	end
+end
+
+-- Title bar, right side: the X, then the MT button while it shows, then the note. Returns the room they take.
+local function TitleRight(f)
+	local right = 27
+	if f.mt:IsShown() then right = 27 + (T.mtW or 24) + 5 end
+	f.note:ClearAllPoints()
+	f.note:SetPoint("TOPRIGHT", f, "TOPRIGHT", -right, T.noteY or -10)
+	return right
+end
+
+-- Puts every part of the panel in the place and look of the current skin. K5 values are the ones SetupFrames uses.
+function T:ApplySkin()
+	local f = anchor
+	if not f then return end
+	local S = BigWigsK5Config
+	local k = Ktm()
+	local i
+	for i = 1, table.getn(f.k5parts) do
+		if k then f.k5parts[i]:Hide() else f.k5parts[i]:Show() end
+	end
+	if k then
+		if not f.kback then
+			f:SetBackdrop(KTM_BACKDROP)
+			f.kback = true
+		end
+		f:SetBackdropColor(0, 0, 0, 1)
+		f.kline:Show()
+	else
+		if f.kback then f:SetBackdropColor(0, 0, 0, 0) end
+		f.kline:Hide()
+		for i = 1, 4 do f.khead[i]:Hide() end
+	end
+	KtmBorder(f)
+	for i = 1, 4 do SetFontOf(f.khead[i], f.titleFont, true) end
+	f:SetWidth(k and KTM_W or WIDTH)
+	-- title bar: mob name left, buttons and note right
+	f.title:ClearAllPoints()
+	f.close:ClearAllPoints()
+	f.mt:ClearAllPoints()
+	if k then
+		f.title:SetPoint("TOPLEFT", f, "TOPLEFT", KTM_X + 1, -5)
+		f.title:SetHeight(15)
+		f.title:SetTextColor(1, 1, 1)
+		SetFontOf(f.title, f.titleFont, true)
+		-- same widths as K5 (the MT button is as wide as its label, Title), 15 high to fit the title bar
+		f.close:SetWidth(18) f.close:SetHeight(15)
+		f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
+		f.mt:SetHeight(15)
+		f.mt:SetPoint("TOPRIGHT", f, "TOPRIGHT", -27, -5)
+		T.noteY = -7
+	else
+		f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -9)
+		f.title:SetHeight(14)
+		f.title:SetTextColor(S.COLOR.text[1], S.COLOR.text[2], S.COLOR.text[3])
+		SetFontOf(f.title, f.titleFont, false)
+		f.close:SetWidth(18) f.close:SetHeight(18)
+		f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -6)
+		f.mt:SetHeight(18)
+		f.mt:SetPoint("TOPRIGHT", f, "TOPRIGHT", -27, -6)
+		T.noteY = -10
+	end
+	TitleRight(f)
+	-- rows
+	for i = 1, MAX_ROWS do
+		local r = rows[i]
+		r:ClearAllPoints()
+		r.name:ClearAllPoints()
+		r.pct:ClearAllPoints()
+		r.who:ClearAllPoints()
+		if k then
+			r:SetWidth(KTM_ROWW)
+			r:SetHeight(KTM_ROW)
+			r:SetPoint("TOPLEFT", f, "TOPLEFT", KTM_X, -(KTM_TOP + (i - 1) * KTM_ROW))
+			r.bg:Hide()
+			r.fill:Hide()
+			r.kbar:Show()
+			-- the name column is 90 wide and its text may run 10 into the next one (KTM_Frame.xml:42-55), then it is cut
+			r.name:SetPoint("LEFT", r, "LEFT", 1, 0)
+			r.name:SetPoint("RIGHT", r, "LEFT", 100, 0)
+			r.pct:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+			r.who:SetPoint("LEFT", r, "LEFT", 1, 0)
+		else
+			r:SetWidth(WIDTH - 2 * PAD)
+			r:SetHeight(ROW_H)
+			r:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -(TITLE_H + (i - 1) * (ROW_H + ROW_GAP)))
+			r.bg:Show()
+			r.fill:Show()
+			r.kbar:Hide()
+			r.name:SetPoint("LEFT", r, "LEFT", 4, 0)
+			r.pct:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+			r.who:SetPoint("LEFT", r, "LEFT", 4, 0)
+		end
+		r.who:SetHeight(k and KTM_ROW or ROW_H)
+		r.mob:SetHeight(k and KTM_ROW or ROW_H)
+		SetFontOf(r.name, k and f.titleFont or f.rowFont, k)
+		SetFontOf(r.val, k and f.titleFont or f.rowFont, k)
+		SetFontOf(r.pct, k and f.titleFont or f.rowFont, k)
+		SetFontOf(r.who, k and f.titleFont or f.rowFont, k)
+		SetFontOf(r.mob, k and f.titleFont or f.rowFont, k)
+	end
+	-- the switch: the chosen skin lit in the accent color
+	for i = 1, 2 do
+		local b = f.skinbtn[i]
+		local on = (b.skin == "KTM") == k
+		if on then
+			S.Solid(b.bg, S.COLOR.accent[1] * 0.55, S.COLOR.accent[2] * 0.55, S.COLOR.accent[3] * 0.55, 1)
+			b.text:SetTextColor(1, 1, 1)
+		else
+			S.Solid(b.bg, S.COLOR.control[1], S.COLOR.control[2], S.COLOR.control[3], 1)
+			b.text:SetTextColor(S.COLOR.muted[1], S.COLOR.muted[2], S.COLOR.muted[3])
+		end
+	end
+end
+
+function T:SetSkin(skin)
+	self.db.profile.skin = skin == "KTM" and "KTM" or "K5"
+	self:ApplySkin()
+	self:Refresh()
+end
+
 function T:SetupFrames()
 	if anchor then return end
 	local S = BigWigsK5Config
-	local f = CreateFrame("Frame", "BigWigsThreatAnchor", UIParent)
+	-- The KTM skin draws a backdrop on the panel. 1.12.1 frames have SetBackdrop themselves; on 1.14.2 a frame
+	-- needs the BackdropTemplate (sharedxml\backdrop.xml:5, BackdropTemplateMixin backdrop.lua:127), which does
+	-- nothing until SetBackdrop is called. BackdropTemplateMixin is nil on 1.12.1, so no template is passed there.
+	local f = CreateFrame("Frame", "BigWigsThreatAnchor", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 	f:Hide()
 	f:SetWidth(WIDTH)
 	f:SetHeight(TITLE_H + 3 * (ROW_H + ROW_GAP) + 8)
@@ -1273,17 +1492,36 @@ function T:SetupFrames()
 	-- the title is the shown mob's name; a fixed size cuts a long name, as the 1.12.1 target frame does
 	-- (FrameXML/TargetFrame.xml:152-155 TargetName)
 	f.title = S.Panel(f, "Threat")
+	-- the K5 panel textures (background, border, accent line): every region on the panel so far but the title
+	f.k5parts = {}
+	local regions = {f:GetRegions()}
+	local n
+	for n = 1, table.getn(regions) do
+		if regions[n] ~= f.title then table.insert(f.k5parts, regions[n]) end
+	end
 	f.title:SetHeight(14)
 	f.title:SetJustifyH("LEFT")
+	-- The pre-pull warning recolors the accent line (Refresh); the KTM skin has no accent line and shows the
+	-- warning color on its border instead, black otherwise like the KTM window (KTM_Gui.lua:227-228).
+	local k5accent = f.SetAccent
+	f.SetAccent = function(self, r, g, b)
+		k5accent(self, r, g, b)
+		self.accR, self.accG, self.accB = r, g, b
+		KtmBorder(self)
+	end
 	f:SetAccent(S.COLOR.accent[1], S.COLOR.accent[2], S.COLOR.accent[3])
-	S.CloseButton(f, function() T.db.profile.enabled = false T:Refresh() end)
-	-- master target: lit while the shown mob is the raid's master target; a click sets your target as the master
-	-- target or clears it (raid leader or assistant)
-	local mt = S.FlatButton(f, 24, 18, "MT")
+	-- the X hides the panel until the next fight; only the "Show the threat meter" option turns it off for good
+	f.close = S.CloseButton(f, function() T.panelHidden = true T:Refresh() end)
+	-- master target, shown to the raid leader and assistants only (Title): lit while the shown mob is the raid's
+	-- master target; a click sets your target as the master target, no target or the master target clears it.
+	-- The label is centred on its own, so Title can make the button as wide as the label.
+	local mt = S.FlatButton(f, 24, 18, "Set MT")
+	mt.text:ClearAllPoints()
+	mt.text:SetPoint("CENTER", mt, "CENTER", 0, 0)
 	mt:SetPoint("TOPRIGHT", f, "TOPRIGHT", -27, -6)
 	mt:SetScript("OnClick", function() T:MasterCommand(true) end)
 	mt.tipTitle = "Master target"
-	mt.tipText = "Lit: this is the raid's master target. Click: your target becomes the master target, a click on the master target clears it. Raid leader or assistant only."
+	mt.tipText = "Lit: this is the raid's master target. Click: your target becomes the master target. With no target, or on the master target, a click clears it. Same as /bmt. Raid leader and assistants only."
 	f.mt = mt
 	f.note = S.Text(f, GameFontHighlightSmall)
 	f.note:SetPoint("TOPRIGHT", f, "TOPRIGHT", -56, -10)
@@ -1291,7 +1529,9 @@ function T:SetupFrames()
 	f.note:SetTextColor(S.COLOR.muted[1], S.COLOR.muted[2], S.COLOR.muted[3])
 	f.scalebadge = S.ScaleWheel(f,
 		function() return T.db.profile.scale or 1 end,
-		function(v) T.db.profile.scale = v T:ApplyScale() end, 28, true)
+		function(v) T.db.profile.scale = v T:ApplyScale() end, 28, true,
+		function() return T:CurrentOpacity() end,
+		function(v) T.db.profile.opacity = v T:ApplyOpacity() end)
 	f.grip = S.DragGrip(f)
 	f.grip:SetParent(f.scalebadge)
 	f.grip:SetPoint("RIGHT", f.scalebadge, "LEFT", -6, 0)
@@ -1299,6 +1539,13 @@ function T:SetupFrames()
 	-- so a driver on the panel itself could never show it again.
 	local d = CreateFrame("Frame", nil, UIParent)
 	d:SetScript("OnUpdate", function(a1, a2)
+		-- your bar while close to pulling aggro (T:Drama): alpha 1 down to 0.55 and back, twice a second
+		if T.flash then
+			local t = GetTime() * 2
+			local a = 0.55 + 0.45 * math.abs(1 - 2 * (t - math.floor(t)))
+			T.flash.fill:SetAlpha(a)
+			T.flash.kbar:SetAlpha(a)
+		end
 		accum = accum + (a2 or arg1 or 0)
 		if accum >= REFRESH then
 			accum = 0
@@ -1314,12 +1561,20 @@ function T:SetupFrames()
 		r:SetWidth(WIDTH - 2 * PAD)
 		r:SetHeight(ROW_H)
 		r:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -(TITLE_H + (i - 1) * (ROW_H + ROW_GAP)))
+		r.lvl = r:GetFrameLevel() or 1 -- a grown bar (Grow) lifts its row above the others
 		r.bg = S.Tex(r, "BACKGROUND", S.COLOR.control, 0.7)
 		r.bg:SetAllPoints(r)
 		r.fill = S.Tex(r, "ARTWORK", S.COLOR.accent, 0.85)
 		r.fill:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
 		r.fill:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
 		r.fill:SetWidth(1)
+		-- KTM skin bar: the target frame status bar texture, 1 pixel below the row top (KTM_Frame.xml:211-221)
+		r.kbar = S.Tex(r, "ARTWORK")
+		r.kbar:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+		r.kbar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -1)
+		r.kbar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+		r.kbar:SetWidth(1)
+		r.kbar:Hide()
 		r.name = S.Text(r, GameFontHighlightSmall)
 		r.name:SetPoint("LEFT", r, "LEFT", 4, 0)
 		r.pct = S.Text(r, GameFontHighlightSmall)
@@ -1348,8 +1603,56 @@ function T:SetupFrames()
 		rows[i] = r
 	end
 	f.rows = rows
+	-- fonts: the K5 rows and title as created, the KTM rows and headers GameFontNormal (the panel title's font) with
+	-- an outline (KTM_Frame.xml:16-36, KTM_Gui.lua:398-404 KLHTM_AddOutline)
+	f.rowFont = {rows[1].name:GetFont()}
+	f.titleFont = {f.title:GetFont()}
+	-- KTM skin parts on the panel: the dividing line under the title bar and the column headers
+	f.kline = S.Tex(f, "ARTWORK")
+	f.kline:SetTexture("Interface\\TradeSkillFrame\\UI-TradeSkill-SkillBorder")
+	f.kline:SetTexCoord(0.1, 1.0, 0, 0.25)
+	f.kline:SetPoint("TOPLEFT", f, "TOPLEFT", KTM_X - 2, -(KTM_HEAD - 4))
+	f.kline:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -(KTM_X + 3), -(KTM_HEAD + 3))
+	f.kline:Hide()
+	f.khead = {}
+	local h
+	for h = 1, 4 do
+		local fs = S.Text(f, GameFontNormal)
+		fs:SetHeight(KTM_HEAD_H)
+		fs:SetTextColor(1, 1, 1)
+		fs:Hide()
+		f.khead[h] = fs
+	end
+	-- Name, Threat, %Max (KTM_enUS.lua:221-223) over the name, number and percent; Mob over the mob of "Show all mobs"
+	f.khead[1]:SetText("Name")
+	f.khead[1]:SetPoint("TOPLEFT", f, "TOPLEFT", KTM_X, -KTM_HEAD)
+	f.khead[2]:SetText("Threat")
+	f.khead[2]:SetJustifyH("RIGHT")
+	f.khead[2]:SetPoint("TOPRIGHT", f, "TOPLEFT", KTM_X + KTM_ROWW - 40, -KTM_HEAD)
+	f.khead[3]:SetText("%Max")
+	f.khead[3]:SetJustifyH("RIGHT")
+	f.khead[3]:SetPoint("TOPRIGHT", f, "TOPLEFT", KTM_X + KTM_ROWW, -KTM_HEAD)
+	f.khead[4]:SetText("Mob")
+	f.khead[4]:SetPoint("TOPLEFT", f, "TOPLEFT", KTM_X + 86, -KTM_HEAD)
+	-- Skin switch, config mode only: two small buttons under the panel's bottom right corner. They sit on the scale
+	-- badge, which is its own frame on UIParent that is shown with the panel in config mode and follows its scale
+	-- (Gui\ConfigWindow.lua C.ScaleWheel badge.Sync), so the switch does not fade with the panel opacity.
+	f.skinbtn = {}
+	local labels = {"K5", "KTM"}
+	for h = 1, 2 do
+		local b = S.FlatButton(f.scalebadge, h == 1 and 30 or 40, 16, labels[h])
+		b.skin = labels[h]
+		b.tipTitle = "Threat meter skin"
+		b.tipText = "K5: the flat Big Wigs K5 panel. KTM: the look of the KLH Threat Meter window. Only the look changes; numbers, order, warnings, scale and opacity stay the same."
+		b:SetScript("OnClick", function(a1) local self = a1 or this T:SetSkin(self.skin) end)
+		f.skinbtn[h] = b
+	end
+	f.skinbtn[2]:SetPoint("TOPRIGHT", f, "BOTTOMRIGHT", 0, -3)
+	f.skinbtn[1]:SetPoint("RIGHT", f.skinbtn[2], "LEFT", -2, 0)
 	anchor = f
+	self:ApplySkin()
 	self:ScaleFrames(self:CurrentScale())
+	self:ApplyOpacity()
 	local x, y = self.db.profile.posx, self.db.profile.posy
 	if x and y then
 		local s = f:GetEffectiveScale()
@@ -1362,6 +1665,18 @@ end
 
 function T:CurrentScale()
 	return (self.db.profile.scale or 1) * BigWigsK5Config.GlobalScale()
+end
+
+-- Panel opacity (Ctrl + mouse wheel over the panel in config mode, Gui\ConfigWindow.lua C.ScaleWheel). It is
+-- the alpha of the panel frame; the scale badge and the drag grip are not inside the panel and stay readable.
+function T:CurrentOpacity()
+	local v = self.db.profile.opacity
+	if type(v) ~= "number" then return 1 end
+	return v
+end
+
+function T:ApplyOpacity()
+	if anchor then anchor:SetAlpha(self:CurrentOpacity()) end
 end
 
 function T:ScaleFrames(scale)
@@ -1383,9 +1698,11 @@ function T:SavePosition()
 	self.db.profile.posy = anchor:GetTop() * s
 end
 
+-- name, threat, class color. "You" are Magefire, close to pulling aggro (92% of 130% of Tankadin's), so config mode
+-- shows the red, flashing, grown bar of T:Drama.
 local DEMO = {
 	{"Tankadin", 1000, 0.96, 0.55, 0.73},
-	{"Magefire", 910, 0.41, 0.8, 0.94},
+	{"Magefire", 1200, 0.41, 0.8, 0.94},
 	{"Stabsworth", 760, 1, 0.96, 0.41},
 	{"Lockjaw", 540, 0.58, 0.51, 0.79},
 	{"Shotgun", 430, 0.67, 0.83, 0.45},
@@ -1404,20 +1721,50 @@ local function NumText(v)
 	return tostring(math.floor(v + 0.5))
 end
 
-local function Paint(list, holder, label, me)
+-- Each bar is the player's share of the threat that pulls aggro: 110% of the holder's threat for a player whose last
+-- attack was melee, 130% for a cast, shot or heal (ThreatCount.lua C.Melee, read from every player's own lines). So a
+-- full bar means pulling aggro and the holder's bar is always full; no bar passes the holder's without aggro.
+-- A holder's number that is too low (someone has more than 1.5 times it) is not used: the top number counts as the
+-- holder's, as in the pull warning (Refresh). Without a holder's number: share of the top number, as before.
+-- multOf(name): 1.1 or 1.3, only for the config mode demo.
+local function Paint(list, holder, label, me, multOf)
 	local S = BigWigsK5Config
 	local sorted = {}
 	local name, v
-	for name, v in pairs(list) do table.insert(sorted, {name = name, v = v}) end
-	-- equal numbers: by name, so every client has the same order
-	table.sort(sorted, function(a, b) if a.v == b.v then return a.name < b.name end return a.v > b.v end)
+	local top = 0
+	for name, v in pairs(list) do
+		table.insert(sorted, {name = name, v = v})
+		if v > top then top = v end
+	end
+	local base = holder and list[holder]
+	if base and base > 0 and base * 1.5 < top then base = top end
+	local k, e
+	for k, e in ipairs(sorted) do
+		local s
+		if not base or base <= 0 then
+			s = top > 0 and e.v / top or 0
+		elseif e.name == holder then
+			s = 1
+		else
+			local m
+			if multOf then m = multOf(e.name) else m = C.Melee(e.name) and 1.1 or 1.3 end
+			s = e.v / (base * m)
+		end
+		if s > 1 then s = 1 end
+		e.s = s
+	end
+	-- the bigger share first, the holder first among equal shares, then the bigger number, then by name, so every
+	-- client has the same order
+	table.sort(sorted, function(a, b)
+		if a.s ~= b.s then return a.s > b.s end
+		if (a.name == holder) ~= (b.name == holder) then return a.name == holder end
+		if a.v ~= b.v then return a.v > b.v end
+		return a.name < b.name
+	end)
 	local n = table.getn(sorted)
 	local want = T.db.profile.rows
 	if want > MAX_ROWS then want = MAX_ROWS end
-	-- reference: the aggro holder's threat, else the highest value
-	local ref = (holder and list[holder]) or 0
-	if n > 0 and sorted[1].v > ref then ref = sorted[1].v end
-	if ref <= 0 then ref = 1 end
+	T.myRow = nil
 	local shown = n < want and n or want
 	local i
 	for i = 1, MAX_ROWS do
@@ -1438,28 +1785,57 @@ local function Paint(list, holder, label, me)
 			if unit then cr, cg, cb = ClassColor(unit) end
 			if e.demoColor then cr, cg, cb = e.demoColor[1], e.demoColor[2], e.demoColor[3] end
 			S.Solid(r.fill, cr, cg, cb, e.name == me and 0.95 or 0.7)
-			local frac = e.v / ref
-			if frac > 1 then frac = 1 end
-			r.fill:SetWidth(math.max(1, (WIDTH - 2 * PAD) * frac))
+			r.fill:SetWidth(math.max(1, (WIDTH - 2 * PAD) * e.s))
+			KtmBar(r, cr, cg, cb, e.name == me, e.s)
 			r.name:SetText(e.name .. (e.name == holder and "  *" or ""))
-			local p = math.floor(e.v / ref * 100 + 0.5)
-			if p > 999 then p = 999 end
-			r.pct:SetText(p .. "%")
+			r.pct:SetText(math.floor(e.s * 100 + 0.5) .. "%")
 			r.val:SetText(NumText(e.v))
 			r:Show()
+			if e.name == me and e.name ~= holder then T.myRow = r end
 		else
 			r:Hide()
 		end
 	end
-	anchor:SetHeight(TITLE_H + math.max(shown, 1) * (ROW_H + ROW_GAP) + 6)
+	Layout(shown, false)
 	anchor.note:SetText(label or "")
-	return ref
+end
+
+-- Close to pulling aggro (the pull warning of Refresh): your bar turns red, flashes a little and grows 2 pixels above
+-- and below its row. The flash runs on the refresh driver (SetupFrames). on = false puts every bar back.
+local function Grow(r, on)
+	if (r.grown or false) == on then return end
+	r.grown = on
+	local g = on and 2 or 0
+	r.fill:ClearAllPoints()
+	r.fill:SetPoint("TOPLEFT", r, "TOPLEFT", 0, g)
+	r.fill:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, -g)
+	r.kbar:ClearAllPoints()
+	r.kbar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, on and 1 or -1)
+	r.kbar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, on and -1 or 0)
+	r:SetFrameLevel(on and r.lvl + 2 or r.lvl)
+	if not on then
+		r.fill:SetAlpha(1)
+		r.kbar:SetAlpha(1)
+	end
+end
+
+function T:Drama(on)
+	local mine = on and T.myRow and T.myRow:IsShown() and T.myRow or nil
+	local i
+	for i = 1, MAX_ROWS do
+		if rows[i] ~= mine then Grow(rows[i], false) end
+	end
+	T.flash = mine
+	if not mine then return end
+	Grow(mine, true)
+	-- K5 skin: red; the KTM skin already draws your bar red (KtmBar)
+	BigWigsK5Config.Solid(mine.fill, 1, 0.1, 0.1, 0.95)
 end
 
 -- raid icon i (1-8) of the 4 x 4 icon texture, as SetRaidTargetIconTexture cuts it (1.12.1 TargetFrame.lua:475-484)
 local function IconCoord(t, i)
 	i = i - 1
-	local l, top = math.mod(i, 4) * 0.25, math.floor(i / 4) * 0.25
+	local l, top = (i - math.floor(i / 4) * 4) * 0.25, math.floor(i / 4) * 0.25
 	t:SetTexCoord(l, l + 0.25, top, top + 0.25)
 end
 
@@ -1484,6 +1860,7 @@ local function PaintAll(list, label, me)
 			local frac = e.pct / 100
 			if frac > 1 then frac = 1 end
 			r.fill:SetWidth(math.max(1, (WIDTH - 2 * PAD) * frac))
+			KtmBar(r, cr, cg, cb, e.name == me, frac)
 			r.who:SetText(e.name)
 			r.who:Show()
 			r.mob:SetText(C.Name(e.mob))
@@ -1501,18 +1878,29 @@ local function PaintAll(list, label, me)
 			r:Hide()
 		end
 	end
-	anchor:SetHeight(TITLE_H + math.max(shown, 1) * (ROW_H + ROW_GAP) + 6)
+	Layout(shown, true)
 	anchor.note:SetText(label or "")
 	anchor.allRows = list -- what the rows show, with numbers (read by the test harness)
 end
 
--- title: the shown mob, cut before the note; the MT button lights while it is the master target
-local function Title(text, isMaster)
+-- title: the shown mob, cut before the note; the MT button lights while it is the master target.
+-- The MT button shows only to the raid leader and assistants (Officer: raid rank above 0, the leader in a party),
+-- the players whose master target KTM and Big Wigs take; config mode (demoLook) shows it as it looks for them.
+local function Title(text, isMaster, demoLook)
 	local S = BigWigsK5Config
-	anchor.title:SetText(text)
-	local w = WIDTH - 10 - 56 - (anchor.note:GetStringWidth() or 0) - 6
-	anchor.title:SetWidth(w > 40 and w or 40)
 	local mt = anchor.mt
+	if demoLook or Officer(UnitName("player")) then
+		local bw = math.ceil((mt.text:GetStringWidth() or 0) + 12)
+		T.mtW = bw > 24 and bw or 24
+		mt:SetWidth(T.mtW)
+		mt:Show()
+	else
+		mt:Hide()
+	end
+	local right = TitleRight(anchor)
+	anchor.title:SetText(text)
+	local w = (Ktm() and KTM_W - KTM_X - 1 or WIDTH - 10) - right - (anchor.note:GetStringWidth() or 0) - 6
+	anchor.title:SetWidth(w > 40 and w or 40)
 	mt.lit = isMaster and true or false
 	local c = isMaster and S.COLOR.accent or S.COLOR.control
 	local k = isMaster and 0.55 or 1
@@ -1520,11 +1908,30 @@ local function Title(text, isMaster)
 	if isMaster then mt.text:SetTextColor(1, 1, 1) else mt.text:SetTextColor(S.COLOR.muted[1], S.COLOR.muted[2], S.COLOR.muted[3]) end
 end
 
+-- Config mode: a panel whose option is off shows "Threat meter off" in red over faded rows, so it is
+-- clear that it will not show in a fight. Rows and title color go back when the option is on or config mode ends.
+local function OffLook(off)
+	local S = BigWigsK5Config
+	local a = off and 0.35 or 1
+	local k
+	for k = 1, MAX_ROWS do rows[k]:SetAlpha(a) end
+	if off then
+		anchor.title:SetText("Threat meter off")
+		anchor.title:SetTextColor(1, 0.3, 0.3)
+		anchor.note:SetText("")
+	elseif Ktm() then
+		anchor.title:SetTextColor(1, 1, 1)
+	else
+		anchor.title:SetTextColor(S.COLOR.text[1], S.COLOR.text[2], S.COLOR.text[3])
+	end
+end
+
 function T:ShowDemo()
 	local list, holder = {}, "Tankadin"
 	local k
-	local me = "Healbot"
+	local me = "Magefire"
 	if self.db.profile.allMobs then
+		self:Drama(false)
 		for k = 1, table.getn(DEMO_ALL) do
 			local d, j = DEMO_ALL[k]
 			local c = DEMO[1]
@@ -1532,24 +1939,230 @@ function T:ShowDemo()
 			table.insert(list, {name = d[1], mob = d[2], pct = d[3], icon = d[4], demoColor = {c[3], c[4], c[5]}})
 		end
 		PaintAll(list, "demo", me)
-		Title("All mobs", true)
+		Title("All mobs", true, true)
+		OffLook(not self.db.profile.enabled)
 		return
 	end
 	for k = 1, table.getn(DEMO) do list[DEMO[k][1]] = DEMO[k][2] end
-	-- Paint reads class colors from the roster; the demo supplies its own through demoColor.
-	Paint(list, holder, "demo", me)
-	Title("Ragnaros", true)
+	-- Paint reads class colors from the roster; the demo colors them below. Melee: the tank and Stabsworth.
+	local function mult(name) if name == "Stabsworth" then return 1.1 end return 1.3 end
+	Paint(list, holder, "demo", me, mult)
+	Title("Ragnaros", true, true)
 	for k = 1, MAX_ROWS do
 		local r = rows[k]
 		if DEMO[k] and r:IsShown() then
 			BigWigsK5Config.Solid(r.fill, DEMO[k][3], DEMO[k][4], DEMO[k][5], 0.7)
+			r.kbar:SetVertexColor(DEMO[k][3], DEMO[k][4], DEMO[k][5], 1)
+			if DEMO[k][1] == me then r.kbar:SetVertexColor(1, 0, 0, 1) end
 		end
 	end
+	self:Drama(self.db.profile.warn and list[me] / (list[holder] * mult(me)) * 100 >= self.db.profile.warnAt)
+	OffLook(not self.db.profile.enabled)
 end
 
 ------------------------------
 --         Refresh          --
 ------------------------------
+
+-- Aggro countdown: the seconds until you pull aggro, from the gains of the last CD_SPAN seconds:
+-- (holder's threat x 1.1 or 1.3 - yours) / (your gain - holder's gain x 1.1 or 1.3). A ring of samples, one per refresh, of your number
+-- and the holder's, for one mob and holder; a new mob or holder starts it over.
+local CD_N = 21 -- samples: 5 seconds at one per REFRESH
+local CD_AHEAD = 5 -- seconds: warn when you will pull within this time
+local CD_MIN = 3 -- seconds of samples needed before an estimate
+local CD_GAP = 10 -- seconds between two countdown messages
+local CD_REARM = 5 -- the estimate must go this far above CD_AHEAD before the same mob and holder warn again
+local cdT, cdMe, cdHe = {}, {}, {}
+local cdI, cdC = 0, 0 -- newest sample, samples kept
+local cdMob, cdHolder
+local cdWarned = false
+local cdHits = 0 -- refreshes in a row with the estimate within CD_AHEAD
+local cdLast = -100 -- time of the last countdown message
+local cdEta -- the last estimate
+local cdHeAt = 0 -- time the holder's number last changed
+local CD_STALE = 2 -- seconds: a holder's number that did not move for this long is old news (sync), no estimate
+
+local function CountdownReset()
+	cdMob, cdHolder, cdI, cdC, cdWarned, cdHits, cdEta = nil, nil, 0, 0, false, 0, nil
+end
+
+-- seconds until you pull (nil when you do not gain on the line), and true when this is a new sample
+local function Countdown(mobKey, holder, mine, his, mult, now)
+	if mobKey ~= cdMob or holder ~= cdHolder then
+		CountdownReset()
+		cdMob, cdHolder = mobKey, holder
+	end
+	if cdC > 0 and now - cdT[cdI] < REFRESH * 0.8 then return cdEta, false end -- Refresh also runs outside the tick
+	-- threat only falls by a threat drop (Knock Away, Fade, Feint, a wipe): a step, not a trend, so start over
+	if cdC > 0 and (mine < cdMe[cdI] or his < cdHe[cdI]) then cdI, cdC = 0, 0 end
+	if cdC == 0 or his ~= cdHe[cdI] then cdHeAt = now end
+	cdI = Mod(cdI, CD_N) + 1
+	if cdC < CD_N then cdC = cdC + 1 end
+	cdT[cdI], cdMe[cdI], cdHe[cdI] = now, mine, his
+	local old = cdC < CD_N and 1 or Mod(cdI, CD_N) + 1
+	local span = now - cdT[old]
+	cdEta = nil
+	if span >= CD_MIN and now - cdHeAt <= CD_STALE then
+		local closing = (mine - cdMe[old]) / span - (his - cdHe[old]) / span * mult
+		local gap = his * mult - mine
+		if gap > 0 and closing > 0 then cdEta = gap / closing end
+	end
+	return cdEta, true
+end
+
+-- Failed taunt: Taunt and Growl, the two spells ThreatCount.lua counts as taunts, by the kind of miss of the combat
+-- log (1.14.2) or the text template it is printed with (1.12.1 and the translated 1.14.2 text: the same templates).
+local TAUNTS = {["Taunt"] = true, ["Growl"] = true}
+local FAILED = {RESIST = "was resisted", IMMUNE = "failed (immune)", EVADE = "was evaded", MISS = "missed",
+	DODGE = "was dodged", PARRY = "was parried", BLOCK = "was blocked", DEFLECT = "was deflected", REFLECT = "was reflected"}
+local TEMPLATE = {RESIST = "SPELLRESIST", IMMUNE = "SPELLIMMUNE", EVADE = "SPELLEVADED", MISS = "SPELLMISS",
+	DODGE = "SPELLDODGED", PARRY = "SPELLPARRIED", BLOCK = "SPELLBLOCKED", DEFLECT = "SPELLDEFLECTED", REFLECT = "SPELLREFLECT"}
+local tauntParsers -- ["CHAT_MSG_..."] = patterns, from C.Parsers
+local tauntAt = {} -- [player] = time of the last failed taunt message for that player
+local TauntHandler = {}
+
+local function TauntFailed(who, spell, mob, kind)
+	if not T.db.profile.tauntFail or not TAUNTS[spell] or not FAILED[kind] or not who then return end
+	local me = UnitName("player")
+	if who ~= me then
+		-- another group member (players only, no pets), on the mob you have targeted
+		if not roster[who] or not mob or mob ~= C.UnitKey("target") then return end
+	end
+	local now = GetTime()
+	if now - (tauntAt[who] or -10) < 1 then return end
+	tauntAt[who] = now
+	if who == me then
+		T:Message("Your " .. spell .. " " .. FAILED[kind] .. "!", "Urgent", true)
+	else
+		T:Message(who .. "'s " .. spell .. " " .. FAILED[kind], "Attention", true)
+	end
+end
+
+local function TauntSetup()
+	local own, other = {}, {}
+	local kind, t
+	for kind, t in pairs(TEMPLATE) do
+		table.insert(own, "s" .. kind)
+		table.insert(own, t .. "SELFOTHER")
+		table.insert(other, "o" .. kind)
+		table.insert(other, t .. "OTHEROTHER")
+	end
+	-- 1.14.2 hands the other players' misses over as combat log fields (TauntWatch), so only your own text there
+	if Compat.isVanilla then
+		tauntParsers = C.Parsers({SPELL_SELF_DAMAGE = own, SPELL_PARTY_DAMAGE = other, SPELL_FRIENDLYPLAYER_DAMAGE = other}, true)
+	else
+		tauntParsers = C.Parsers({SPELL_SELF_DAMAGE = own}, true)
+	end
+end
+local function TauntKind(kind)
+	TauntHandler["s" .. kind] = function(spell, mob) TauntFailed(UnitName("player"), C.En(spell), C.Key(mob), kind) end
+	TauntHandler["o" .. kind] = function(who, spell, mob) TauntFailed(who, C.En(spell), C.Key(mob), kind) end
+end
+do
+	local kind
+	for kind in pairs(TEMPLATE) do TauntKind(kind) end
+end
+
+-- 1.14.2: the combat log fields of the other players go to ThreatWatch.lua unchanged; a missed taunt is seen on the way
+local function TauntWatch(sub, sGUID, src, dGUID, dst, p1, p2, p3, p4, p5, p6, p7, p10)
+	if sub == "SPELL_MISSED" and T.db.profile.tauntFail then
+		local id = C.Id(dGUID)
+		TauntFailed(src, C.En(p2), id and dst .. "#" .. id or dst, p4)
+	end
+	W.Log(sub, sGUID, src, dGUID, dst, p1, p2, p3, p4, p5, p6, p7, p10)
+end
+
+-- Salvation check on a ready check, Alliance groups with a paladin. Tank: Defensive Stance, Bear Form, Dire Bear Form
+-- or Righteous Fury on at that moment. 1.14.2: by spell id (UnitBuff 10th value). 1.12.1: UnitBuff gives the icon
+-- only, and the Defensive Stance icon is also the one of Scroll of Protection ("Armor", Spell.dbc 8091), so a buff
+-- with one of these icons is read by its tooltip name. Ids and icons: 1.12.1 Spell.dbc and SpellIcon.dbc.
+local SALV_ID = {[1038] = true, [1912] = true, [25895] = true, [25939] = true}
+local TANK_ID = {[71] = true, [1612] = true, [7164] = true, [5487] = true, [9634] = true, [25780] = true, [20450] = true}
+local SALV_NAME = {["Blessing of Salvation"] = true, ["Greater Blessing of Salvation"] = true}
+local TANK_NAME = {["Defensive Stance"] = true, ["Bear Form"] = true, ["Dire Bear Form"] = true, ["Righteous Fury"] = true}
+local ICONS = {"spell_holy_sealofsalvation", "spell_holy_greaterblessingofsalvation", "ability_warrior_defensivestance",
+	"ability_racial_bearform", "spell_holy_sealoffury"}
+local SALV_MAX = 10 -- names listed per line
+local salvTip
+
+local function TipName(unit, i)
+	if not salvTip then
+		salvTip = CreateFrame("GameTooltip", "BigWigsK5SalvTip", nil, "GameTooltipTemplate")
+	end
+	salvTip:SetOwner(WorldFrame, "ANCHOR_NONE")
+	salvTip:ClearLines()
+	salvTip:SetUnitBuff(unit, i)
+	local left = getglobal("BigWigsK5SalvTipTextLeft1")
+	local text = left and left:GetText()
+	salvTip:Hide()
+	return text and C.En(text)
+end
+
+-- read: false when no buff of this unit can be read (out of range or offline)
+local function Buffs(unit)
+	local salv, tank, read = false, false, false
+	local i
+	for i = 1, 40 do
+		if Compat.isVanilla then
+			local tex = UnitBuff(unit, i)
+			if not tex then break end
+			read = true
+			local low = string.lower(tex)
+			local k
+			for k = 1, table.getn(ICONS) do
+				if string.sub(low, -string.len(ICONS[k])) == ICONS[k] then
+					local name = TipName(unit, i)
+					if SALV_NAME[name] then salv = true elseif TANK_NAME[name] then tank = true end
+				end
+			end
+		else
+			local name, _, _, _, _, _, _, _, _, id = UnitBuff(unit, i)
+			if not name then break end
+			read = true
+			if SALV_ID[id] then salv = true elseif TANK_ID[id] then tank = true end
+		end
+	end
+	return salv, tank, read
+end
+
+local function NameList(t)
+	table.sort(t)
+	local n = table.getn(t)
+	local s = table.concat(t, ", ", 1, math.min(n, SALV_MAX))
+	if n > SALV_MAX then s = s .. " (+" .. (n - SALV_MAX) .. " more)" end
+	return s
+end
+
+function T:READY_CHECK()
+	if not self.db.profile.salvation or not InGroup() or UnitFactionGroup("player") ~= "Alliance" then return end
+	BuildRoster()
+	local paladin = false
+	local name, unit
+	for name, unit in pairs(roster) do
+		local _, cls = UnitClass(unit)
+		if cls == "PALADIN" then paladin = true end
+	end
+	if not paladin then return end
+	local onTank, none, unread, checked = {}, {}, 0, 0
+	for name, unit in pairs(roster) do
+		local salv, tank, read = Buffs(unit)
+		if not read then
+			unread = unread + 1
+		else
+			checked = checked + 1
+			if salv and tank then table.insert(onTank, name)
+			elseif not salv and not tank then table.insert(none, name) end
+		end
+	end
+	local tail = unread > 0 and " Not checked (no buffs seen): " .. unread .. "." or ""
+	if not onTank[1] and not none[1] then
+		Print("Salvation check: all " .. checked .. " fine." .. tail)
+		return
+	end
+	if onTank[1] then Print("Salvation on a tank: " .. NameList(onTank) .. ".") end
+	if none[1] then Print("No Salvation: " .. NameList(none) .. "." .. tail)
+	elseif unread > 0 then Print("Salvation check:" .. tail) end
+end
 
 function T:Refresh()
 	if not anchor then self:SetupFrames() end
@@ -1559,10 +2172,11 @@ function T:Refresh()
 		return
 	end
 	local unit, mobKey
-	if self.db.profile.enabled and active and InGroup() then unit, mobKey = Shown() end
+	if self.db.profile.enabled and not self.panelHidden and active and InGroup() then unit, mobKey = Shown() end
 	if not mobKey then
 		anchor:Hide()
 		warned = false
+		if cdMob then CountdownReset() end
 		return
 	end
 	BuildRoster()
@@ -1586,39 +2200,81 @@ function T:Refresh()
 	end
 	-- mob changed target. Switching to another mob is no change: only take its holder.
 	-- A mob with no target for a moment (casting) keeps the last holder, so a switch through it still shows.
+	-- Alerts are for you alone, never sent to the raid (noRaidSay): "Aggro on you!" when a boss turns to you, at most
+	-- one per WARN_GAP; another player's aggro only with otherMsg on. Trash (whelps, hatchers) changes target all the
+	-- time and gets no switch alert: a boss is a "worldboss" mob (creature rank 3, as KTM_MasterTarget.lua isworldboss).
 	if mobKey ~= lastMob then
 		lastMob = mobKey
 		lastHolder = holder
+		warned = false
 	elseif holder and holder ~= lastHolder then
-		if lastHolder and self.db.profile.switchMsg then
-			self:Message(C.Name(mobKey) .. " now on " .. (holder == me and "YOU" or holder), holder == me and "Urgent" or "Attention")
+		if lastHolder and UnitClassification(unit) == "worldboss" then
+			if holder == me then
+				if self.db.profile.switchMsg and now - lastAggro >= WARN_GAP then
+					lastAggro = now
+					self:Message("Aggro on you!", "Urgent", true)
+				end
+			elseif self.db.profile.otherMsg then
+				self:Message("Aggro on " .. holder, "Attention", true)
+			end
 		end
 		lastHolder = holder
 		warned = false
 	end
-	-- pre-pull warning: measured against the pull line of the holder's threat
+	-- pre-pull warning: you pull aggro at 110% of the holder's threat in melee, 130% at range. Melee or ranged is
+	-- your own last attack: a melee swing or melee ability, or a cast, shot or heal (ThreatCount.lua C.Melee). A holder's number
+	-- that is too low (the holder keeps aggro while someone has more than 1.5 times it) is not used: then the top
+	-- number counts as the holder's, as KLH Threat Meter does (KTM_RaidGui.lua Max_Aggro_Ratio, KLHTM_GetRaidData).
+	-- While the holder keeps aggro your percent is at most 100.
 	local mine = Live(mobKey) or 0 -- your number right now, not the one sent last
-	local line = 0
+	local line, mult = 0, 1
 	if holder and holder ~= me and list[holder] then
-		local melee = false
-		local ok, r = pcall(CheckInteractDistance, unit, 3)
-		if ok and r then melee = true end
-		line = list[holder] * (melee and 1.1 or 1.3)
+		mult = C.Melee() and 1.1 or 1.3
+		local base, top = list[holder], mine
+		local name, v
+		for name, v in pairs(list) do if v > top then top = v end end
+		if base * 1.5 < top then base = top end
+		-- the holder still has aggro, so your threat is not over the pull point yet: never more than 100%
+		if mine > base * mult then base = mine / mult end
+		line = base * mult
 	end
 	local pct = line > 0 and mine / line * 100 or 0
 	local close = self.db.profile.warn and line > 0 and mine > 0 and pct >= self.db.profile.warnAt
+	self:Drama(close and not all)
 	if close then
 		anchor:SetAccent(1, 0.2, 0.2)
-		if not warned or now - lastWarn >= WARN_GAP then
+		-- one warning per mob and holder until you drop 10 below, and never two within WARN_GAP. Elites and bosses
+		-- only: non-elite trash such as whelps gets the red panel edge but no message.
+		local cls = UnitClassification(unit)
+		if not warned and now - lastWarn >= WARN_GAP and (cls == "elite" or cls == "rareelite" or cls == "worldboss") then
 			warned = true
 			lastWarn = now
-			self:Message("Threat: ease off, you are at " .. math.floor(pct + 0.5) .. "% of the pull line", "Urgent", true,
+			self:Message("High threat: " .. math.floor(pct + 0.5) .. "%", "Urgent", true,
 				self.db.profile.warnSound and "Alarm" or nil)
 		end
 	else
 		local c = BigWigsK5Config.COLOR.accent
 		anchor:SetAccent(c[1], c[2], c[3])
 		if warned and pct < self.db.profile.warnAt - 10 then warned = false end
+	end
+	-- aggro countdown: never while you have aggro, elites and bosses only. The estimate must stay within CD_AHEAD
+	-- for two refreshes in a row (one big hit is no trend); then one message per mob and holder, again only after
+	-- the estimate went CD_REARM seconds above CD_AHEAD, and never two within CD_GAP.
+	if self.db.profile.countdown and line > 0 and list[holder] > 0 then
+		local eta, fresh = Countdown(mobKey, holder, mine, list[holder], mult, now)
+		local at = CD_AHEAD
+		if fresh then
+			if eta and eta <= at then cdHits = cdHits + 1 else cdHits = 0 end
+		end
+		if cdWarned and (not eta or eta > at + CD_REARM) then cdWarned = false end
+		local cls = UnitClassification(unit)
+		if cdHits >= 2 and not cdWarned and now - cdLast >= CD_GAP and (cls == "elite" or cls == "rareelite" or cls == "worldboss") then
+			cdWarned = true
+			cdLast = now
+			self:Message("Aggro in " .. math.max(1, math.ceil(eta)) .. "s", "Urgent", true)
+		end
+	elseif cdMob then
+		CountdownReset()
 	end
 	-- optional log, once a second
 	local d = self.db.profile.logdata
@@ -1645,6 +2301,7 @@ local function Line(ev, text)
 		W:Text(ev, text)
 		C:Text(ev, text)
 	end
+	if tauntParsers and tauntParsers[ev] and T.db.profile.tauntFail then C.Parse(tauntParsers[ev], TauntHandler, text) end
 end
 
 function T:OnText(msg)
@@ -1711,6 +2368,7 @@ function T:OnEnable()
 	C:HookSunder()
 	C.active = true
 	W:Setup()
+	TauntSetup()
 	for ev in pairs(C.events) do route["CHAT_MSG_" .. ev] = true end
 	if Compat.isVanilla then
 		for ev in pairs(W.events) do route["CHAT_MSG_" .. ev] = true end
@@ -1719,7 +2377,7 @@ function T:OnEnable()
 			self:RegisterEvent("UNIT_CASTEVENT", "OnCast")
 		end
 	else
-		BigWigsK5CombatTranslator.watch = W.Log
+		BigWigsK5CombatTranslator.watch = TauntWatch -- passes every event on to W.Log
 	end
 	for ev in pairs(route) do self:RegisterEvent(ev, "OnText") end
 	Compat:RegisterAddonPrefix("KLHTM")
@@ -1732,6 +2390,7 @@ function T:OnEnable()
 	self:RegisterEvent("PLAYER_REGEN_ENABLED")
 	self:RegisterEvent("PLAYER_DEAD")
 	self:RegisterEvent("PLAYER_LEAVING_WORLD")
+	self:RegisterEvent("READY_CHECK")
 	local _, cls = UnitClass("player")
 	if cls == "HUNTER" then self:RegisterEvent("UI_ERROR_MESSAGE") end
 	active = UnitAffectingCombat and UnitAffectingCombat("player") and true or false
@@ -1750,9 +2409,11 @@ end
 
 function T:PLAYER_REGEN_DISABLED()
 	active = true
+	self.panelHidden = false -- a new fight shows the panel again after its X (not saved; the option is the off switch)
 	Wipe(hurt)
 	lastHolder = nil
 	warned = false
+	CountdownReset()
 	BuildRoster()
 	self:Tick()
 end
@@ -1812,7 +2473,7 @@ C.AllReset = function(mult)
 		Wipe(e.on)
 	end
 end
-C.NewTexts = function() W:Setup() end
+C.NewTexts = function() W:Setup() TauntSetup() end
 -- a boss phase yell names the master target on every client (KTM_MasterTarget.lua:23-35 automastertarget)
 C.AutoMaster = function(name)
 	if klhMaster ~= name then Note("The master target has been automatically set to " .. name .. ".") end
@@ -1840,5 +2501,36 @@ end
 function T:SetDemo(on)
 	demo = on and true or false
 	if not anchor then self:SetupFrames() end
+	if not demo then OffLook(false) end
 	self:Refresh()
+end
+
+-- /bmt: your target becomes the raid's master target, no target clears it (T:MasterCommand, raid leader or
+-- assistant only). 1.14.2 copies SlashCmdList into hash_SlashCmdList before it looks a command up
+-- (interface\framexml\chatframe.lua:4815 ChatFrame_ImportAllListsToHash, 2589-2607), so a plain entry is found there.
+if SlashCmdList then
+	SlashCmdList["BIGWIGSMASTERTARGET"] = function() T:MasterCommand() end
+	setglobal("SLASH_BIGWIGSMASTERTARGET1", "/bmt")
+end
+
+-- Target frame right-click menu: "Set master target" for the raid leader and assistants, the same as /bmt.
+-- UnitPopup builds the menu of a mob as RAID_TARGET_ICON on 1.12.1 (FrameXML\TargetFrame.lua:448-453) and as TARGET
+-- on 1.14.2 (interface_vanilla\framexml\targetframe.lua:845-850). The entry is added after it, at level 1, with
+-- UIDropDownMenu_AddButton; UnitPopupMenus and UnitPopupButtons stay untouched, so on 1.14.2 the menu's own issecure
+-- checks are not tainted (hooksecurefunc, and uidropdownmenu.lua:37-60 resets every list securely before a menu).
+local function MasterMenu(dropdownMenu, which, unit)
+	if dropdownMenu ~= TargetFrameDropDown or unit ~= "target" or UIDROPDOWNMENU_MENU_LEVEL ~= 1 then return end
+	if which ~= "RAID_TARGET_ICON" and which ~= "TARGET" then return end
+	BuildRoster()
+	if not InGroup() or not Officer(UnitName("player")) then return end
+	UIDropDownMenu_AddButton({text = "Set master target", notCheckable = 1, func = function() T:MasterCommand() end})
+end
+if not Compat.isVanilla and hooksecurefunc and UnitPopup_ShowMenu then
+	hooksecurefunc("UnitPopup_ShowMenu", MasterMenu)
+elseif Compat.isVanilla and type(UnitPopup_ShowMenu) == "function" then
+	local show = UnitPopup_ShowMenu
+	UnitPopup_ShowMenu = function(dropdownMenu, which, unit, name, userData)
+		show(dropdownMenu, which, unit, name, userData)
+		MasterMenu(dropdownMenu, which, unit)
+	end
 end

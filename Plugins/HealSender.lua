@@ -596,8 +596,14 @@ function H:UNIT_SPELLCAST_DELAYED(unit, castGUID, id)
 	end
 end
 
+-- [spell name] = spell ID (rank) of the own last cast of it. The 1.14.2 combat log hands addons spell id 0, so the
+-- own heals in it are matched to this by name (UNIT_SPELLCAST_SUCCEEDED has the real ID).
+local ownId = {}
+
 function H:UNIT_SPELLCAST_SUCCEEDED(unit, castGUID, id)
 	if unit ~= "player" then return end
+	local name = id and GetSpellInfo(id)
+	if name then ownId[name] = id end
 	if live and live.id == id then
 		live.done = true
 		if (live.kind == "heal" or live.kind == "group") and self:On() then SendLHC(string.format("S::%d:0", id)) end
@@ -617,46 +623,58 @@ function H:UNIT_SPELLCAST_STOP(unit, castGUID, id)
 	if c.kind == "group" then SendHC("GrpHealstop") else SendHC("Healstop") end
 end
 
--- the duration of your own HoT on a unit (UnitAura: 5 duration, 7 source, 10 spell ID)
-local function MyAura(unit, id)
+-- the HoT of this name that the caster with this GUID put on a unit: its spell ID (rank) and duration
+-- (UnitAura: 5 duration, 7 source, 10 spell ID). LibHealComm-4.0 reads the rank the same way (unitHasAura), since the
+-- 1.14.2 combat log hands addons spell id 0.
+local function AuraOf(unit, spell, guid)
 	local i = 1
-	local name, _, _, _, duration, _, source, _, _, spell = UnitAura(unit, i, "HELPFUL")
+	local name, _, _, _, duration, _, source, _, _, id = UnitAura(unit, i, "HELPFUL")
 	while name do
-		if spell == id and source == "player" then return duration end
+		if name == spell and source and UnitGUID(source) == guid then return id, duration end
 		i = i + 1
-		name, _, _, _, duration, _, source, _, _, spell = UnitAura(unit, i, "HELPFUL")
+		name, _, _, _, duration, _, source, _, _, id = UnitAura(unit, i, "HELPFUL")
 	end
 	return nil
 end
+local ownHot = {} -- ["spell name|target GUID"] = spell ID of the own HoT on it, for its SPELL_AURA_REMOVED
 
 function H:COMBAT_LOG_EVENT_UNFILTERED()
-	local _, sub, _, sGUID, sName, _, _, dGUID, dName, _, _, id, name, _, amount, _, _, crit = CombatLogGetCurrentEventInfo()
-	if not id then return end
+	local _, sub, _, sGUID, sName, _, _, dGUID, dName, _, _, _, name, _, amount, _, _, crit = CombatLogGetCurrentEventInfo()
+	if not name then return end
 	if sGUID ~= playerGUID then
-		self:RelayLog(sub, sGUID, sName, dGUID, id, name, amount)
+		self:RelayLog(sub, sGUID, sName, dGUID, dName, name, amount)
 		return
 	end
 	if not healer then return end
 	if sub == "SPELL_HEAL" then
-		if DIRECT[name] then Learn(cache, id, amount, crit) end
+		if DIRECT[name] then Learn(cache, ownId[name], amount, crit) end
 		return
 	end
 	if not HOT[name] then return end
+	local who = Bare(dName)
+	local unit = UnitFor(who)
+	local hotKey = name .. "|" .. (dGUID or "")
+	local id, dur
+	if unit then id, dur = AuraOf(unit, name, playerGUID) end
 	if sub == "SPELL_PERIODIC_HEAL" then
-		Learn(ticks, id, amount, crit)
+		Learn(ticks, id or ownHot[hotKey], amount, crit)
 		return
 	end
 	if sub ~= "SPELL_AURA_APPLIED" and sub ~= "SPELL_AURA_REFRESH" and sub ~= "SPELL_AURA_REMOVED" then return end
-	if not self:On() then return end
-	local who = Bare(dName)
-	local unit = UnitFor(who)
+	if sub == "SPELL_AURA_REMOVED" then
+		id = ownHot[hotKey]
+		ownHot[hotKey] = nil
+	else
+		id = id or ownId[name]
+		ownHot[hotKey] = id
+	end
+	if not id or not self:On() then return end
 	local short = Short(dGUID)
 	if not unit or not short then return end
 	if sub == "SPELL_AURA_REMOVED" then
 		SendLHC(string.format("HS::%d::%s", id, short))
 		return
 	end
-	local dur = MyAura(unit, id)
 	if not dur or dur <= 0 then dur = HOT[name].dur end
 	dur = math.floor(dur + 0.5)
 	-- HoT ticks every 3 s (LibHealComm-4.0.lua hotData Renew/Rejuvenation/Regrowth interval = 3)
@@ -924,13 +942,7 @@ function H:RelayHot(who, guid, spell, target, dur)
 	local short = Short(tguid)
 	if not short then return end
 	-- the aura's rank: LibHealComm-4.0 needs the spell ID of the aura that this healer put on the target (findAura)
-	local i, id = 1
-	local name, _, _, _, _, _, source, _, _, spellId = UnitAura(unit, i, "HELPFUL")
-	while name do
-		if name == spell and source and UnitGUID(source) == guid then id = spellId break end
-		i = i + 1
-		name, _, _, _, _, _, source, _, _, spellId = UnitAura(unit, i, "HELPFUL")
-	end
+	local id = AuraOf(unit, spell, guid)
 	local key = guid .. "|" .. spell .. "|" .. tguid
 	local tick = id and hotTick[guid .. ":" .. id]
 	if tick then
@@ -943,10 +955,14 @@ function H:RelayHot(who, guid, spell, target, dur)
 end
 
 -- the combat log of other players: tick sizes, the first tick of a waiting HoT, a HoT that ended early
-function H:RelayLog(sub, sGUID, sName, dGUID, id, name, amount)
+-- (the combat log has spell id 0 on 1.14.2: the rank is the spell ID of that healer's aura on the target)
+function H:RelayLog(sub, sGUID, sName, dGUID, dName, name, amount)
 	if not HOT[name] or not sGUID then return end
 	local key = sGUID .. "|" .. name .. "|" .. (dGUID or "")
 	if sub == "SPELL_PERIODIC_HEAL" then
+		local unit = dName and UnitFor(Bare(dName))
+		local id = unit and AuraOf(unit, name, sGUID)
+		if not id then return end
 		if amount and amount > 0 then hotTick[sGUID .. ":" .. id] = amount end
 		local w = waiting[key]
 		if w then

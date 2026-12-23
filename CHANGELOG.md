@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.0.8
+- Threat meter: each bar is the player's share of pulling aggro (110% melee, 130% ranged, picked from each player's own last attack, not from distance). Above the tank means you pull aggro: your bar turns red, flashes and grows while the pull warning is on.
+- Threat meter: "Aggro on you!" for bosses only, "High threat: N%" for elites and bosses only, never sent as a raid warning; the percent no longer goes far above 100% while the holder keeps aggro. New aggro countdown, failed taunt and Salvation checks.
+- Threat meter: "Set MT" button (raid leader and assistants), "Set master target" in the target menu, and `/bmt`. KTM look as a second skin. The X now hides the panel until the next fight only.
+- Threat meter: Onyxia's Knock Away takes 25% threat, as on the server.
+- New res panel: res casts and Rebirth/Ankh cooldowns, shared with CT_RaidAssist and oRA2 users.
+- Transparency: Ctrl + mouse wheel over an anchor in config mode sets that section's opacity.
+- Proximity: `/bwp` opens the frame by hand, `/bwp <yards>` at 10, 11 or 30 yards; click the distance on the frame to change it. Opens on Ragnaros.
+- `/pull` starts the 10 second pull countdown.
+- New "Victory sound" choice on the Sounds page (default lekkerwinnen.mp3).
+- BWL: vulnerability callouts name the mob and carry its raid icon, once per mob; Chromaggus vulnerabilities and breath bars fixed; Razorgore egg counter reaches 30 and phase 2; Vaelastrasz bomb whispers go out once per bomb, only to the bombed player; Suppression Room rogue whispers once per device; Nefarian drakonid counter fixed and phase 1 Lord Victor bars.
+- 1.14.2: triggers that matched spell ids now match spell names (the client hands addons spell id 0): Razorgore, res panel, battleground power-ups, heal sender.
+- 1.14.2: combat lines with a school word ("Fire damage") now match their triggers.
+- Battlegrounds: all bars and timers stop when you leave a battleground.
+- Bars: a module that ends no longer removes other modules' bars; a module set up during combat engages.
+- Options: Drakkisath and Captain Kromcrush are listed under Upper Blackrock Spire and Dire Maul.
+
 ## 3.0.7
 - Options window: new Plugins > Threat page with the whole threat meter and the KTM threat reset. They were on Raid tools before. Your saved settings stay as they are.
 - New "Send my heals" option on Raid tools (on by default; priests, paladins, shamans and druids only): a healer without a heal prediction addon now sends their heals, so other players' raid frames show them. 1.12.1 frames (Luna, NotGrid, pfUI) see healers on both clients; 1.14.2 frames (Luna, ZPerl, Grid2, ElvUI) see 1.14.2 healers. It stays silent while another addon already sends your heals. The first cast of each spell rank only measures its size.
