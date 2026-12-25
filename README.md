@@ -75,7 +75,9 @@ Plugins > Threat shows every group member's threat on your target and warns befo
 
 - Big Wigs counts your own threat on both clients with the same rules and sends it to the group. Every panel shows the number that player sent, so the 1.12.1 and the 1.14.2 client show the same list.
 - It speaks the language of KLH Threat Meter: KTM and KTMClassic users see your number, and you see theirs. If you run KTM yourself on 1.12.1, KTM keeps sending and Big Wigs only listens.
-- A player without a threat meter is shown from the JimsProxy threat engine or from the combat text. One Big Wigs player per mob sends those numbers, so these rows are the same for everyone too. The panel names the sources in use.
+- A player without a threat meter is shown from the JimsProxy threat engine or from the combat text. One Big Wigs player per mob sends those numbers, so these rows are the same for everyone too.
+- The top bar shows the mob name and a signal icon: 5 bars is synced (no estimates on the panel), 3 bars is mixed, 1 bar is estimated (estimates only).
+- The panel stays on screen while you are in a party or raid. Right-click it to open its options.
 - Your number survives a reload, and after a game crash the group gives it back.
 - It is light: at most one number per 2 seconds (1 second for tanks and for fast changes), nothing outside combat.
 

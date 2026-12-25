@@ -11,6 +11,9 @@
 -- pulls aggro on the server (110% of the holder's threat in melee, 130% at range).
 -- Three more alerts, each off until switched on: "Aggro in 4s" (when you will pull aggro within 5 seconds at
 -- the current gains), a failed Taunt or Growl, and a Salvation check on a ready check (Alliance groups).
+-- In a party or raid the panel stays on screen the whole time, also without a fight or numbers (T:Stays, T:Idle).
+-- The title bar shows the mob and, after it, a signal icon for the kind of numbers on the panel (Signal, SetSignal).
+-- A right-click on the panel opens the options window on the Threat page (T:OpenOptions).
 -- Lua 5.0 syntax only.
 
 BigWigsThreat = BigWigs:NewModule("Threat")
@@ -92,7 +95,7 @@ T.consoleOptions = {
 		enabled = {
 			type = "toggle", order = 1,
 			name = "Show the threat meter",
-			desc = "Show the panel in a group while you fight a target.",
+			desc = "Show the panel while you are in a party or raid. Right-click the panel for these options.",
 			get = function() return T.db.profile.enabled end,
 			set = function(v) T.db.profile.enabled = v T:Refresh() end,
 		},
@@ -518,14 +521,15 @@ local function AllRows(now, shownMob)
 		end
 	end
 	local units = UnitsOfMobs()
-	local out = {}
+	local out = {src = {}} -- src: the kind of every number in the rows, for the signal icon (Signal)
 	for k in pairs(mobs) do
 		local top, list = 0, {}
 		for name, unit in pairs(roster) do
 			if not UnitIsDeadOrGhost(unit) then
-				local v = Known(name, k, now, units[k] or false)
+				local v, s = Known(name, k, now, units[k] or false)
 				if v and v > 0 then
 					list[name] = v
+					table.insert(out.src, s)
 					if v > top then top = v end
 				end
 			end
@@ -545,16 +549,19 @@ local function AllRows(now, shownMob)
 	return out
 end
 
-local function SourceLabel(src)
+-- Bars of the signal icon in the title bar (SetSignal), from the two kinds of numbers Known returns (src of Collect, of every mob in AllRows):
+-- 5 when every number on the panel is synced, 1 when every number is an estimate, 3 when both kinds show,
+-- 0 without numbers. The icon stands where the words "synced" and "estimate" stood.
+local function Signal(src)
 	local k, v
 	local a, c = false, false
 	for k, v in pairs(src) do
 		if v == "sync" then a = true else c = true end
 	end
-	local t = ""
-	if a then t = t .. "synced " end
-	if c then t = t .. "estimate " end
-	return t
+	if a and c then return 3 end
+	if a then return 5 end
+	if c then return 1 end
+	return 0
 end
 
 ------------------------------
@@ -1345,13 +1352,38 @@ local function Layout(shown, all)
 	end
 end
 
--- Title bar, right side: the X, then the MT button while it shows, then the note. Returns the room they take.
+local SIGNAL_W = 18 -- the signal icon: five bars 2 wide and 2 apart
+
+-- Title bar, right side: the X, then the MT button while it shows, then the signal icon. Returns the room the
+-- buttons take; the icon takes SIGNAL_W more (Title).
 local function TitleRight(f)
 	local right = 27
 	if f.mt:IsShown() then right = 27 + (T.mtW or 24) + 5 end
-	f.note:ClearAllPoints()
-	f.note:SetPoint("TOPRIGHT", f, "TOPRIGHT", -right, T.noteY or -10)
+	f.signal:ClearAllPoints()
+	f.signal:SetPoint("TOPRIGHT", f, "TOPRIGHT", -right, T.signalY or -10)
 	return right
+end
+
+-- Signal icon: n of its five bars lit (Signal: 5, 3, 1 or 0), the others dim. nil hides the icon.
+-- T.signal keeps the number shown (read by the test harness).
+local function SetSignal(n)
+	local S = BigWigsK5Config
+	local sig = anchor.signal
+	T.signal = n
+	if not n then
+		sig:Hide()
+		return
+	end
+	local lit, dim = S.COLOR.text, S.COLOR.muted
+	local i
+	for i = 1, 5 do
+		if i <= n then
+			S.Solid(sig.bar[i], lit[1], lit[2], lit[3], 1)
+		else
+			S.Solid(sig.bar[i], dim[1], dim[2], dim[3], 0.35)
+		end
+	end
+	sig:Show()
 end
 
 -- Puts every part of the panel in the place and look of the current skin. K5 values are the ones SetupFrames uses.
@@ -1379,7 +1411,7 @@ function T:ApplySkin()
 	KtmBorder(f)
 	for i = 1, 4 do SetFontOf(f.khead[i], f.titleFont, true) end
 	f:SetWidth(k and KTM_W or WIDTH)
-	-- title bar: mob name left, buttons and note right
+	-- title bar: mob name left, signal icon and buttons right
 	f.title:ClearAllPoints()
 	f.close:ClearAllPoints()
 	f.mt:ClearAllPoints()
@@ -1393,7 +1425,7 @@ function T:ApplySkin()
 		f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
 		f.mt:SetHeight(15)
 		f.mt:SetPoint("TOPRIGHT", f, "TOPRIGHT", -27, -5)
-		T.noteY = -7
+		T.signalY = -7
 	else
 		f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -9)
 		f.title:SetHeight(14)
@@ -1403,7 +1435,7 @@ function T:ApplySkin()
 		f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -6)
 		f.mt:SetHeight(18)
 		f.mt:SetPoint("TOPRIGHT", f, "TOPRIGHT", -27, -6)
-		T.noteY = -10
+		T.signalY = -10
 	end
 	TitleRight(f)
 	-- rows
@@ -1490,6 +1522,13 @@ function T:SetupFrames()
 		end
 		T:SavePosition()
 	end)
+	-- A right-click on the panel opens the options. A frame that takes the mouse gets OnMouseUp with the button in
+	-- arg1 on 1.12.1 (FrameXML\Minimap.xml:109 MiniMapTrackingFrame, 161-165) and as the second argument on 1.14.2
+	-- (interface_vanilla\framexml\minimap.xml:143, 195-199).
+	f:SetScript("OnMouseUp", function(a1, a2)
+		local button = a2 or arg1
+		if button == "RightButton" then T:OpenOptions() end
+	end)
 	-- the title is the shown mob's name; a fixed size cuts a long name, as the 1.12.1 target frame does
 	-- (FrameXML/TargetFrame.xml:152-155 TargetName)
 	f.title = S.Panel(f, "Threat")
@@ -1524,10 +1563,22 @@ function T:SetupFrames()
 	mt.tipTitle = "Master target"
 	mt.tipText = "Lit: this is the raid's master target. Click: your target becomes the master target. With no target, or on the master target, a click clears it. Same as /bmt. Raid leader and assistants only."
 	f.mt = mt
-	f.note = S.Text(f, GameFontHighlightSmall)
-	f.note:SetPoint("TOPRIGHT", f, "TOPRIGHT", -56, -10)
-	f.note:SetJustifyH("RIGHT")
-	f.note:SetTextColor(S.COLOR.muted[1], S.COLOR.muted[2], S.COLOR.muted[3])
+	-- signal icon after the mob name (SetSignal): five bars, 2 to 10 high, on a frame of their own so that one call
+	-- shows or hides them; TitleRight places it left of the buttons
+	local sig = CreateFrame("Frame", nil, f)
+	sig:SetWidth(SIGNAL_W)
+	sig:SetHeight(10)
+	sig:SetPoint("TOPRIGHT", f, "TOPRIGHT", -56, -10)
+	sig.bar = {}
+	local b
+	for b = 1, 5 do
+		local t = S.Tex(sig, "OVERLAY", S.COLOR.muted, 0.35)
+		t:SetWidth(2)
+		t:SetHeight(2 * b)
+		t:SetPoint("BOTTOMLEFT", sig, "BOTTOMLEFT", 4 * (b - 1), 0)
+		sig.bar[b] = t
+	end
+	f.signal = sig
 	f.scalebadge = S.ScaleWheel(f,
 		function() return T.db.profile.scale or 1 end,
 		function(v) T.db.profile.scale = v T:ApplyScale() end, 28, true,
@@ -1727,8 +1778,8 @@ end
 -- full bar means pulling aggro and the holder's bar is always full; no bar passes the holder's without aggro.
 -- A holder's number that is too low (someone has more than 1.5 times it) is not used: the top number counts as the
 -- holder's, as in the pull warning (Refresh). Without a holder's number: share of the top number, as before.
--- multOf(name): 1.1 or 1.3, only for the config mode demo.
-local function Paint(list, holder, label, me, multOf)
+-- multOf(name): 1.1 or 1.3, only for the config mode demo. bars: lit bars of the signal icon (Signal).
+local function Paint(list, holder, bars, me, multOf)
 	local S = BigWigsK5Config
 	local sorted = {}
 	local name, v
@@ -1798,7 +1849,7 @@ local function Paint(list, holder, label, me, multOf)
 		end
 	end
 	Layout(shown, false)
-	anchor.note:SetText(label or "")
+	SetSignal(bars or 0)
 end
 
 -- Close to pulling aggro (the pull warning of Refresh): your bar turns red, flashes a little and grows 2 pixels above
@@ -1840,8 +1891,8 @@ local function IconCoord(t, i)
 	t:SetTexCoord(l, l + 0.25, top, top + 0.25)
 end
 
--- "Show all mobs": rows from AllRows, the bar is the percent of that mob's top threat
-local function PaintAll(list, label, me)
+-- "Show all mobs": rows from AllRows, the bar is the percent of that mob's top threat. bars: as for Paint.
+local function PaintAll(list, bars, me)
 	local S = BigWigsK5Config
 	local n = table.getn(list)
 	local want = T.db.profile.rows
@@ -1880,11 +1931,11 @@ local function PaintAll(list, label, me)
 		end
 	end
 	Layout(shown, true)
-	anchor.note:SetText(label or "")
+	SetSignal(bars or 0)
 	anchor.allRows = list -- what the rows show, with numbers (read by the test harness)
 end
 
--- title: the shown mob, cut before the note; the MT button lights while it is the master target.
+-- title: the shown mob, cut before the signal icon; the MT button lights while it is the master target.
 -- The MT button shows only to the raid leader and assistants (Officer: raid rank above 0, the leader in a party),
 -- the players whose master target KTM and Big Wigs take; config mode (demoLook) shows it as it looks for them.
 local function Title(text, isMaster, demoLook)
@@ -1900,7 +1951,7 @@ local function Title(text, isMaster, demoLook)
 	end
 	local right = TitleRight(anchor)
 	anchor.title:SetText(text)
-	local w = (Ktm() and KTM_W - KTM_X - 1 or WIDTH - 10) - right - (anchor.note:GetStringWidth() or 0) - 6
+	local w = (Ktm() and KTM_W - KTM_X - 1 or WIDTH - 10) - right - SIGNAL_W - 6
 	anchor.title:SetWidth(w > 40 and w or 40)
 	mt.lit = isMaster and true or false
 	local c = isMaster and S.COLOR.accent or S.COLOR.control
@@ -1909,8 +1960,8 @@ local function Title(text, isMaster, demoLook)
 	if isMaster then mt.text:SetTextColor(1, 1, 1) else mt.text:SetTextColor(S.COLOR.muted[1], S.COLOR.muted[2], S.COLOR.muted[3]) end
 end
 
--- Config mode: a panel whose option is off shows "Threat meter off" in red over faded rows, so it is
--- clear that it will not show in a fight. Rows and title color go back when the option is on or config mode ends.
+-- Config mode: a panel whose option is off shows "Threat meter off" in red over faded rows and without the signal
+-- icon, so it is clear that it will not show. Rows and title color go back when the option is on or config mode ends.
 local function OffLook(off)
 	local S = BigWigsK5Config
 	local a = off and 0.35 or 1
@@ -1919,7 +1970,7 @@ local function OffLook(off)
 	if off then
 		anchor.title:SetText("Threat meter off")
 		anchor.title:SetTextColor(1, 0.3, 0.3)
-		anchor.note:SetText("")
+		SetSignal(nil)
 	elseif Ktm() then
 		anchor.title:SetTextColor(1, 1, 1)
 	else
@@ -1939,7 +1990,7 @@ function T:ShowDemo()
 			for j = 1, table.getn(DEMO) do if DEMO[j][1] == d[1] then c = DEMO[j] end end
 			table.insert(list, {name = d[1], mob = d[2], pct = d[3], icon = d[4], demoColor = {c[3], c[4], c[5]}})
 		end
-		PaintAll(list, "demo", me)
+		PaintAll(list, 3, me) -- the demo icon: three bars, so lit and dim bars both show
 		Title("All mobs", true, true)
 		OffLook(not self.db.profile.enabled)
 		return
@@ -1947,7 +1998,7 @@ function T:ShowDemo()
 	for k = 1, table.getn(DEMO) do list[DEMO[k][1]] = DEMO[k][2] end
 	-- Paint reads class colors from the roster; the demo colors them below. Melee: the tank and Stabsworth.
 	local function mult(name) if name == "Stabsworth" then return 1.1 end return 1.3 end
-	Paint(list, holder, "demo", me, mult)
+	Paint(list, holder, 3, me, mult)
 	Title("Ragnaros", true, true)
 	for k = 1, MAX_ROWS do
 		local r = rows[k]
@@ -2165,6 +2216,43 @@ function T:READY_CHECK()
 	elseif unread > 0 then Print("Salvation check:" .. tail) end
 end
 
+-- In a party or raid the panel stays on screen the whole time, also between fights and before a fight has numbers.
+-- Not in a battleground, and not while the module is switched off (C.active: set by OnEnable, cleared by OnDisable):
+-- there it shows as before, only while you fight a mob that has numbers.
+function T:Stays()
+	return C.active and Channel() ~= nil
+end
+
+-- The panel without numbers: no rows, no bar of the signal icon lit, the normal accent color.
+-- Title: the mob. mobKey is the shown mob of a fight without numbers. Without it (no fight, or a fight without a
+-- mob) it is the mob Shown would pick, by name only, so nothing is counted or looked up: the master target, your
+-- target, your target's target. "Threat" without a mob, "All mobs" for "Show all mobs", as with numbers.
+function T:Idle(mobKey)
+	local master = Master()
+	local name = C.Name(mobKey) or master
+	if not name then
+		if Living("target") then name = UnitName("target")
+		elseif Living("targettarget") then name = UnitName("targettarget") end
+	end
+	anchor:Show()
+	self:Drama(false)
+	local c = BigWigsK5Config.COLOR.accent
+	anchor:SetAccent(c[1], c[2], c[3])
+	if self.db.profile.allMobs then
+		PaintAll({}, 0)
+		Title("All mobs", master ~= nil)
+	else
+		Paint({}, nil, 0)
+		Title(name or "Threat", master ~= nil and name == master)
+	end
+end
+
+-- Right-click on the panel: the options window, on the Threat page (Gui\ConfigWindow.lua C:Open, C:ShowPluginPage)
+function T:OpenOptions()
+	BigWigsK5Config:Open()
+	BigWigsK5Config:ShowPluginPage("threat")
+end
+
 function T:Refresh()
 	if not anchor then self:SetupFrames() end
 	if demo then
@@ -2172,12 +2260,15 @@ function T:Refresh()
 		self:ShowDemo()
 		return
 	end
+	-- on: the option is on, the X was not clicked and you are in a group. Numbers and alerts come as before, only
+	-- while you fight (active). Where the panel had nothing to show it now stays, without rows (T:Stays, T:Idle).
+	local on = self.db.profile.enabled and not self.panelHidden and InGroup()
 	local unit, mobKey
-	if self.db.profile.enabled and not self.panelHidden and active and InGroup() then unit, mobKey = Shown() end
+	if on and active then unit, mobKey = Shown() end
 	if not mobKey then
-		anchor:Hide()
 		warned = false
 		if cdMob then CountdownReset() end
+		if on and self:Stays() then self:Idle() else anchor:Hide() end
 		return
 	end
 	BuildRoster()
@@ -2187,16 +2278,16 @@ function T:Refresh()
 	local now = GetTime()
 	local all = self.db.profile.allMobs and AllRows(now, mobKey)
 	if not next(list) and not (all and all[1]) then
-		anchor:Hide()
+		if self:Stays() then self:Idle(mobKey) else anchor:Hide() end
 		return
 	end
 	anchor:Show()
 	local master = Master()
 	if all then
-		PaintAll(all, SourceLabel(src), me)
+		PaintAll(all, Signal(all.src), me)
 		Title("All mobs", master ~= nil)
 	else
-		Paint(list, holder, SourceLabel(src), me)
+		Paint(list, holder, Signal(src), me)
 		Title(C.Name(mobKey), master ~= nil and C.Name(mobKey) == master)
 	end
 	-- mob changed target. Switching to another mob is no change: only take its holder.
