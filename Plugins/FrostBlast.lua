@@ -24,6 +24,7 @@ end
 -- outlined text stays readable; a 3px strip on the left shows the full color.
 local HEALTH_COLOR = {r = 0.30, g = 0.85, b = 0.40}
 local FILL_DIM = 0.45
+local OLD_HEALTH = {r = 0, g = 1, b = 0} -- Oldskool skin: the green of the original bars
 
 -- Helper table to cache colored player names.
 local coloredNames = setmetatable({}, {__index =
@@ -296,8 +297,9 @@ function BigWigsFrostBlast.OnUpdate(frame, elapsed)
 		end
 		local _,class = UnitClass(unit)
 		local c = class and RAID_CLASS_COLORS[class]
-		if not (BigWigsFrostBlast.db.profile.bars and c) then c = HEALTH_COLOR end
-		this:SetStatusBarColor(c.r * FILL_DIM, c.g * FILL_DIM, c.b * FILL_DIM)
+		if not (BigWigsFrostBlast.db.profile.bars and c) then c = row.old and OLD_HEALTH or HEALTH_COLOR end
+		local dim = row.old and 1 or FILL_DIM -- Oldskool skin: the full color, as the original bars
+		this:SetStatusBarColor(c.r * dim, c.g * dim, c.b * dim)
 		row.accent:SetVertexColor(c.r, c.g, c.b)
 	end
 end
@@ -374,7 +376,68 @@ function BigWigsFrostBlast:SetupRows()
 		bar.accent:SetWidth(3)
 		bar.accent:SetVertexColor(HEALTH_COLOR.r, HEALTH_COLOR.g, HEALTH_COLOR.b)
 
+		bar.k5text, bar.k5val = bar.text, bar.textVal
 		rows[i] = bar
 		bar:Hide()
+	end
+	self:ApplySkin()
+end
+
+-- Oldskool skin (Gui\ConfigWindow.lua C.Oldskool): the rows as the bars of the original Frost Blast window
+-- (BigWigs-Kronos Plugins\FrostBlast.lua SetupFrames): smooth texture in the full class color (or green), white
+-- 12 pt text with a shadow, grey tooltip background with a light 1px edge. The old parts are built the first
+-- time the skin is on; rows that never saw it stay exactly as SetupRows built them.
+function BigWigsFrostBlast:ApplySkin()
+	if not rows then return end
+	local P = BigWigsProximity
+	local w, h = P.SECTION_WIDTH, P.SECTION_ROW_H
+	local on = BigWigsK5Config.Oldskool()
+	for i = 1, 4 do
+		local bar = rows[i]
+		if on and not bar.oldbg then
+			bar.oldtext = bar.status:CreateFontString(nil, "OVERLAY")
+			bar.oldtext:SetPoint("LEFT", bar, "LEFT", 4, 0)
+			bar.oldtext:SetShadowOffset(1, -1)
+			bar.oldtext:SetShadowColor(0, 0, 0)
+			bar.oldtext:SetTextColor(1, 1, 1, 0.9)
+			bar.oldtext:SetJustifyH("LEFT")
+			bar.oldtext:SetFont(L["font"], 12)
+			bar.oldval = bar.status:CreateFontString(nil, "OVERLAY")
+			bar.oldval:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
+			bar.oldval:SetShadowOffset(1, -1)
+			bar.oldval:SetShadowColor(0, 0, 0)
+			bar.oldval:SetTextColor(1, 1, 1, 0.9)
+			bar.oldval:SetJustifyH("RIGHT")
+			bar.oldval:SetFont(L["font"], 12)
+			-- 1.14.2: SetBackdrop needs the BackdropTemplate (BackdropTemplateMixin is nil on 1.12.1).
+			bar.oldbg = CreateFrame("Frame", nil, bar, BackdropTemplateMixin and "BackdropTemplate" or nil)
+			bar.oldbg:SetPoint("CENTER", bar, "CENTER")
+			bar.oldbg:SetWidth(w)
+			bar.oldbg:SetHeight(h + 2)
+			bar.oldbg:SetBackdrop({
+				bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", tile = true, tileSize = 16,
+				edgeFile = "Interface\\Tooltips\\UI-Tooltip-Background", edgeSize = 1,
+				insets = {left = -1, right = -1, top = -1, bottom = -1},
+			})
+			bar.oldbg:SetFrameLevel(bar.status:GetFrameLevel() - 1)
+			bar.oldbg:SetBackdropBorderColor(0.9, 0.9, 0.9, 0.6)
+			bar.oldbg:SetBackdropColor(0.3, 0.3, 0.3, 0.6)
+		end
+		if bar.oldbg then
+			bar.old = on or nil
+			if on then
+				bar.k5text:Hide() bar.k5val:Hide() bar.bg:Hide() bar.accent:Hide()
+				bar.oldtext:Show() bar.oldval:Show() bar.oldbg:Show()
+				bar.text, bar.textVal = bar.oldtext, bar.oldval
+				bar.status:SetStatusBarTexture("Interface\\AddOns\\Bigwigs-k5\\Textures\\smooth")
+				bar.status:SetHeight(h)
+			else
+				bar.oldtext:Hide() bar.oldval:Hide() bar.oldbg:Hide()
+				bar.k5text:Show() bar.k5val:Show() bar.bg:Show() bar.accent:Show()
+				bar.text, bar.textVal = bar.k5text, bar.k5val
+				bar.status:SetStatusBarTexture("Interface\\AddOns\\Bigwigs-k5\\Textures\\k5flat")
+				bar.status:SetHeight(h - 2)
+			end
+		end
 	end
 end

@@ -114,6 +114,7 @@ BigWigsWarningSign.consoleOptions = {
 			order = 100.5,
 			validate = {"Icon card", "Glow icon", "Alert", "Rune ring", "Fire ring", "Banner", "Hazard", "Classic"},
 			get = function() return BigWigsWarningSign.db.profile.style end,
+			disabled = function() return BigWigsK5Config.Oldskool() end,
 			set = function(v)
 				BigWigsWarningSign.db.profile.style = v
 				BigWigsWarningSign:ApplyStyle()
@@ -128,6 +129,7 @@ BigWigsWarningSign.consoleOptions = {
 			max = 80,
 			step = 2,
 			get = function() return BigWigsWarningSign.db.profile.size end,
+			disabled = function() return BigWigsK5Config.Oldskool() end,
 			set = function(v)
 				BigWigsWarningSign.db.profile.size = v
 				BigWigsWarningSign:ApplyStyle()
@@ -364,9 +366,9 @@ function BigWigsWarningSign:CreateAnchor()
 	a:SetWidth(200)
 	a:SetHeight(68)
 	a:SetFrameStrata("DIALOG")
-	t = S.Tex(a, "BACKGROUND", COLOR.bg)
-	t:SetAllPoints(a)
-	S.Border(a, COLOR.line, 0.12)
+	local bg = S.Tex(a, "BACKGROUND", COLOR.bg)
+	bg:SetAllPoints(a)
+	local b1, b2, b3, b4 = S.Border(a, COLOR.line, 0.12)
 	t = S.Tex(a, "ARTWORK", COLOR.accent, 1)
 	t:SetPoint("TOPLEFT", a, "TOPLEFT", 1, -1)
 	t:SetPoint("TOPRIGHT", a, "TOPRIGHT", -1, -1)
@@ -405,6 +407,13 @@ function BigWigsWarningSign:CreateAnchor()
 	self.frames.rightbutton = S.FlatButton(a, 86, 22, L["Close"])
 	self.frames.rightbutton:SetPoint("BOTTOMRIGHT", a, "BOTTOMRIGHT", -10, 10)
 	self.frames.rightbutton:SetScript("OnClick", function() self:HideAnchor() end)
+
+	-- Oldskool skin: the original box instead of these parts (Gui/ConfigWindow.lua C.OldBox).
+	S.OldBox(a, {bg, b1, b2, b3, b4, t, self.frames.grip, self.frames.cheader, self.frames.leftbutton, self.frames.rightbutton},
+		self.frames.cheader, L["Test"], L["Close"],
+		function() self:TriggerEvent("BigWigs_Test") end,
+		function() self:HideAnchor() end,
+		self.frames.scalebadge)
 
 	local x = self.db.profile.posx
 	local y = self.db.profile.posy
@@ -497,6 +506,11 @@ function BigWigsWarningSign:CreateWarningSignFrame()
 	self:ApplyStyle()
 end
 
+-- Gui/ConfigWindow.lua C.ApplyAllSkins calls this when the Oldskool skin is switched.
+function BigWigsWarningSign:ApplySkin()
+	self:ApplyStyle()
+end
+
 -- Lays out the sign in the chosen style and size; called on creation and on every option change.
 function BigWigsWarningSign:ApplyStyle()
 	if not self.frames or not self.frames.sign then return end
@@ -506,11 +520,14 @@ function BigWigsWarningSign:ApplyStyle()
 	local size = db.size or 64
 	local font = GameFontNormal:GetFont()
 	local below = 0 -- height of a countdown placed under the sign
+	local gap = 8 -- space between the anchor box and the sign
+	-- Oldskool skin: the original sign, a plain 100 x 100 icon that sits on the anchor. Saved style and size stay.
+	if BigWigsK5Config.Oldskool() then style, size, gap = "Classic", 100, 0 end
 
 	f:SetScale((db.scale or 1) * BigWigsK5Config.GlobalScale())
 	f:SetAlpha((db.alpha or 0.8) * self:CurrentOpacity())
 	f:ClearAllPoints()
-	f:SetPoint("BOTTOM", self.frames.anchor, "TOP", 0, 8)
+	f:SetPoint("BOTTOM", self.frames.anchor, "TOP", 0, gap)
 	f.iconBox:ClearAllPoints()
 	f.time:ClearAllPoints()
 	f.panel:Hide()
@@ -632,7 +649,7 @@ function BigWigsWarningSign:ApplyStyle()
 	-- A countdown under the sign would sit behind the anchor box: lift the sign above it.
 	if f.timeOn and below > 0 then
 		f:ClearAllPoints()
-		f:SetPoint("BOTTOM", self.frames.anchor, "TOP", 0, 8 + below)
+		f:SetPoint("BOTTOM", self.frames.anchor, "TOP", 0, gap + below)
 	end
 end
 
