@@ -112,6 +112,7 @@ local lastKnockback = nil
 local sonsdead = 0
 local phase = nil
 module.wipemobs = { L["adds_name"] }
+module.markmobs = { L["adds_name"] }
 -- The proximity frame is open for the whole fight (OnEngage; Core.lua Disengage closes it on a kill or wipe), at
 -- the distance last set with /bwp or on the frame. Silent like Sapphiron and Kel'Thuzad: the melee stand together.
 module.proximitySilent = true

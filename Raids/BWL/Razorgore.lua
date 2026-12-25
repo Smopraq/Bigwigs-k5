@@ -4,6 +4,7 @@ local controller = AceLibrary("Babble-Boss-2.2")["Grethok the Controller"]
 
 module.revision = 20041
 module.enabletrigger = {module.translatedName, controller}
+module.markmobs = {controller, "Blackwing Guardsman"}
 module.toggleoptions = {"phase", "mobs", "eggs", "polymorph", "mc", "icon", "orb", "fireballvolley", "conflagration", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {

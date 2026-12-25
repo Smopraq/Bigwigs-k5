@@ -246,6 +246,7 @@ BigWigs.modulePrototype.started = false
 BigWigs.modulePrototype.zonename = nil -- AceLibrary("Babble-Zone-2.2")["Ahn'Qiraj"]
 BigWigs.modulePrototype.enabletrigger = nil -- boss
 BigWigs.modulePrototype.wipemobs = nil -- adds that will be considered in CheckForEngage
+BigWigs.modulePrototype.markmobs = nil -- {"Firesworn"}: adds that get a raid icon automatically (Plugins\AddMarks.lua)
 BigWigs.modulePrototype.toggleoptions = nil -- {"sweep", "sandblast", "scarab", -1, "emerge", "submerge", -1, "berserk", "bosskill"}
 BigWigs.modulePrototype.proximityCheck = nil -- function(unit) return CheckInteractDistance(unit, 2) end
 BigWigs.modulePrototype.proximitySilent = nil -- false

@@ -1104,8 +1104,9 @@ local PLUGIN_PAGES = {
 		{"BigWigsWarningSign", "Warning sign"},
 		{"BigWigsBossBlock", "Chat filter"},
 	}},
-	{id = "raidtools", label = "Raid tools", desc = "Raid icons, pull timer, the proximity panel with its Frost Blast list, the res panel, the heal sender and raid checks.", members = {
+	{id = "raidtools", label = "Raid tools", desc = "Raid icons, boss adds, pull timer, the proximity panel with its Frost Blast list, the res panel, the heal sender and raid checks.", members = {
 		{"BigWigsRaidIcon", "Raid icons"},
+		{"BigWigsAddMarks", "Boss adds"},
 		{"BigWigsPulltimer", "Pull timer"},
 		{"BigWigsProximity", "Proximity and Frost Blast"},
 		{"BigWigsRes", "Res panel"},

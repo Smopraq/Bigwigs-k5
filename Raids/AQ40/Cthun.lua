@@ -165,6 +165,7 @@ local syncName = {
 local giantclaw = "Giant Claw Tentacle"
 local gianteye = "Giant Eye Tentacle"
 local giantclaw = "Giant Claw Tentacle"
+module.markmobs = {giantclaw, gianteye}
 local cthunstarted = nil
 local phase2started = nil
 local firstGlare = nil

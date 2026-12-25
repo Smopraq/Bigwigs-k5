@@ -62,6 +62,7 @@ local syncName = {
 local flamewaker = 0
 
 module.wipemobs = { L["flamewaker_name"] }
+module.markmobs = { L["flamewaker_name"] }
 
 function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE", "Event")

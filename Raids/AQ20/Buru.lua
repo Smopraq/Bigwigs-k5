@@ -3,6 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Buru the Gorger", "Ruins of Ahn'Qir
 
 module.revision = 20041
 module.enabletrigger = module.translatedName
+module.markmobs = {"Hive'Zara Hatchling"}
 module.toggleoptions = {"you", "other", "icon", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {

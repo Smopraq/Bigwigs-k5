@@ -4,6 +4,7 @@ local understudy = AceLibrary("Babble-Boss-2.2")["Deathknight Understudy"]
 
 module.revision = 20050
 module.enabletrigger = module.translatedName
+module.markmobs = {understudy}
 module.toggleoptions = {"mc", "shout", "unbalance", "shieldwall", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {

@@ -67,6 +67,7 @@ local syncName = {
 
 local deadpriests = 0
 module.wipemobs = { L["flamewakerpriest_name"] }
+module.markmobs = { L["flamewakerpriest_name"] }
 
 function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_SELF_DAMAGE", "Events")

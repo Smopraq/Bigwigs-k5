@@ -3,6 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Kel'Thuzad", "Naxxramas")
 
 module.revision = 20051
 module.enabletrigger = module.translatedName
+module.markmobs = {"Guardian of Icecrown"}
 module.toggleoptions = {"frostbolt", -1, "frostblast", "icon", "proximity", "fissure", "mindControl", -1, "detonate", "detonateicon", -1 ,"guardians", -1, "addcount", "phase", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {

@@ -121,6 +121,7 @@ L:RegisterTranslations("deDE", function() return {
 module.revision = 20008 -- To be overridden by the module!
 module.enabletrigger = module.translatedName -- string or table {boss, add1, add2}
 --module.wipemobs = { L["add_name"] } -- adds which will be considered in CheckForEngage
+module.markmobs = { L["add_name"] }
 module.toggleoptions = {"whirlwind", "adds", "enrage", "berserk", "knockback", "bosskill"}
 
 
