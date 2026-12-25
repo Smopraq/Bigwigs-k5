@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+- Threat meter: a bear with Feral Instinct counts 1.45 times its damage, not 1.495. The talent adds to the Bear Form bonus.
+- Threat meter: a druid's form is read from the rage or energy bar, so Cat Form is right for a druid without Aquatic Form.
+- Threat meter: Righteous Fury now also raises the threat of a paladin's own heals.
+- Threat meter: talents and set bonuses use the values of the game's spell data: Improved Tranquility 50% per rank, Shadow Affinity 8/16/25%, Improved Righteous Fury 16/33/50%, Netherwind takes 20 from a Fireball, a critical Immolate with Plagueheart is lowered twice.
+- Threat meter: Silent Resolve no longer lowers Fire, Frost and Nature wand shots; Shadow Affinity no longer lowers wand shots and Mana Burn.
+- Threat meter, 1.14.2: after a reload in the middle of a fight, a player without a threat meter now gets the server's number on the main list too, when you are the only Big Wigs player.
+
 ## 3.0.8
 - Threat meter: each bar is the player's share of pulling aggro (110% melee, 130% ranged, picked from each player's own last attack, not from distance). Above the tank means you pull aggro: your bar turns red, flashes and grows while the pull warning is on.
 - Threat meter: "Aggro on you!" for bosses only, "High threat: N%" for elites and bosses only, never sent as a raid warning; the percent no longer goes far above 100% while the holder keeps aggro. New aggro countdown, failed taunt and Salvation checks.

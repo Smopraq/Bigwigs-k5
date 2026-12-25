@@ -8,10 +8,22 @@
 --    counts one total for all mobs with the same name, and a client that has the ids works out the split
 --    (Plugins\ThreatWatch.lua);
 --  * healing and power gains are split over the mobs you fight, as the server does;
---  * Improved Righteous Fury raises the Righteous Fury bonus by 50% (1.12.1 spell text), not by 0.5;
---  * Plagueheart also lowers the damage over time spells its set bonus names (KTM has a typo there);
+--  * talents and set bonuses have the values of the game's own spell data (1.12.1 Spell.dbc, the spell ids are in
+--    the code below) where KTM has other numbers: Feral Instinct adds to the Bear Form bonus (1.45 at 5/5, KTM
+--    1.3 x 1.15), Improved Tranquility is 50% per rank (KTM 40%), Shadow Affinity is 8/16/25%, Improved Righteous
+--    Fury raises the Righteous Fury bonus by 16/33/50% (KTM adds 0.5), and Netherwind takes 20 from a Fireball,
+--    as from an Arcane Missile (KTM 100);
+--  * Righteous Fury also raises the threat of the paladin's own heals: it works on the whole Holy school;
+--  * Silent Resolve works on Holy, Shadow and Arcane (a Fire, Frost or Nature wand is not lowered), and Shadow
+--    Affinity does not work on a wand shot or on Mana Burn;
+--  * Plagueheart also lowers the damage over time spells its set bonus names (KTM has a typo there), and a
+--    critical hit of one of them is lowered by both parts of the bonus;
 --  * Bonescythe works with 6 or more pieces (KTM: exactly 6);
---  * Hamstring and Thunder Clap have their extra threat (LibThreatClassic2 values; both are in the server cores).
+--  * Hamstring and Thunder Clap have their extra threat (LibThreatClassic2 values; both are in the server cores);
+--  * a druid's form is read from the power bar (rage or energy): the place of a form on the form bar depends on
+--    which forms the druid has learned.
+-- Boss yells are no difference: they reset threat exactly when KTM resets (the same texts), or the totals of KTM
+-- players would no longer fit (see SPEECH).
 -- Plugins\Threat.lua shows and sends the number. Lua 5.0 syntax only.
 
 BigWigsK5ThreatCount = {}
@@ -136,12 +148,22 @@ local SPELL = {
 local ROCKBITER = {6, 10, 16, 27, 41, 55, 72} -- threat per second of weapon speed, per rank
 local ROCKBITER_ID = {[29] = 1, [6] = 2, [1] = 3, [503] = 4, [1663] = 5, [683] = 6, [1664] = 7} -- SpellItemEnchantment.dbc
 
-local NETHERWIND = {["Frostbolt"] = 100, ["Scorch"] = 100, ["Fireball"] = 100, ["Arcane Missiles"] = 20}
+-- Spell.dbc 21879 (Netherwind, 3 pieces): -10000 on Frostbolt and Scorch, -2000 on Fireball, -2000 on Arcane Missiles.
+-- KTM measured 100 and 20 for the first and the last (KTM_Combat.lua:368-373), so Fireball is 20 too.
+local NETHERWIND = {["Frostbolt"] = 100, ["Scorch"] = 100, ["Fireball"] = 20, ["Arcane Missiles"] = 20}
 local DESTRUCTION = {["Shadow Bolt"] = 1, ["Immolate"] = 1, ["Conflagrate"] = 1, ["Searing Pain"] = 1,
 	["Rain of Fire"] = 1, ["Soul Fire"] = 1, ["Shadowburn"] = 1, ["Hellfire"] = 1}
 local PLAGUEHEART = {["Corruption"] = 1, ["Immolate"] = 1, ["Curse of Agony"] = 1, ["Siphon Life"] = 1}
 local BONESCYTHE = {["Sinister Strike"] = 1, ["Backstab"] = 1, ["Eviscerate"] = 1, ["Hemorrhage"] = 1}
 local NO_HEAL = {["Holy Nova"] = 1, ["Siphon Life"] = 1, ["Drain Life"] = 1, ["Death Coil"] = 1}
+-- the paladin's heals: all of the Holy school (Spell.dbc), so Righteous Fury raises their threat too
+local HOLY_HEAL = {["Holy Light"] = 1, ["Flash of Light"] = 1, ["Holy Shock"] = 1, ["Lay on Hands"] = 1,
+	["Seal of Light"] = 1, ["Judgement of Light"] = 1}
+-- talent values per rank (Spell.dbc): Shadow Affinity 15318, 15272, 15320; Improved Righteous Fury 20468-20470
+local SHADOW_AFFINITY = {0.92, 0.84, 0.75}
+local RIGHTEOUS_FURY = {0.16, 0.33, 0.5}
+-- Shadow spells of a priest that Shadow Affinity does not name: the wand (Spell.dbc 5019, no class) and Mana Burn
+local NO_AFFINITY = {["Shoot"] = 1, ["Mana Burn"] = 1}
 
 -- tab and index are the 1.12.1 order (KTM_Data.lua talentinfo, same as Talent.dbc); the name is tried first
 local TALENT = {
@@ -179,6 +201,10 @@ local SPEECH = {
 	{"fill me with your RAGE", reset = true, master = true},
 	{"Impudent fool! I will kill you myself!", reset = true, master = true},
 	{"Come, little ones", reset = true},
+	-- Nefarian lands. This must stay KTM's own text, although the server says "BURN! You wretches! BURN!" (cmangos
+	-- scriptdev2 text -1469009, Raids\BWL\Nefarian.lua landed_trigger) and so it never matches: KTM players do not
+	-- reset there, and their total keeps what they did in phase 1. A reset of Big Wigs alone would put that whole
+	-- total on Nefarian. Without it every number on Nefarian is right, because threat is counted per mob.
 	{"Burn, you wretches! Burn!", reset = true, master = true},
 	{"EAT YOUR BONES", reset = true}, {"BREAK YOU!", reset = true}, {"KILL!", reset = true},
 	{"Die, trespasser!", master = true}, {"Glory to the master!", master = true}, {"Your life is forfeit!", master = true},
@@ -194,6 +220,7 @@ local function Learn(t)
 	end
 end
 Learn(SPELL) Learn(NETHERWIND) Learn(DESTRUCTION) Learn(PLAGUEHEART) Learn(BONESCYTHE) Learn(NO_HEAL)
+Learn(HOLY_HEAL) Learn(NO_AFFINITY)
 Learn({["Vanish"] = 1, ["Life Tap"] = 1, ["Tranquility"] = 1, ["Blood Siphon"] = 1, ["Arcane Shroud"] = 1,
 	["The Eye of Diminution"] = 1, ["Not There"] = 1, ["Knock Away"] = 1, ["Wing Buffet"] = 1})
 local function En(name) return name and (ENGLISH[name] or name) end
@@ -288,11 +315,13 @@ local function ReadGear(now)
 		m.bonescythe = Pieces("bonescythe") >= 6
 	elseif class == "PRIEST" then
 		m.silent = 1 - 0.04 * Talent("Silent Resolve")
-		m.shadow = 1 - 0.25 / 3 * Talent("Shadow Affinity")
+		m.shadow = SHADOW_AFFINITY[Talent("Shadow Affinity")] or 1
 	elseif class == "DRUID" then
 		m.heal = 1 - 0.04 * Talent("Subtlety")
-		m.feral = 1 + 0.03 * Talent("Feral Instinct")
-		m.tranq = 1 - 0.4 * Talent("Improved Tranquility")
+		-- Feral Instinct (Spell.dbc 16947-16951) adds 3 per rank to the +30% of Bear Form (21178): 1.45 at 5/5,
+		-- as LibThreatClassic2 Druid.lua has it. The two are not multiplied.
+		m.feral = 0.03 * Talent("Feral Instinct")
+		m.tranq = 1 - 0.5 * Talent("Improved Tranquility") -- Spell.dbc 17123, 17124: -50%, -100%
 	elseif class == "MAGE" then
 		if Pieces("arcanist") == 8 then m.global = m.global * 0.85 end
 		m.netherwind = Pieces("netherwind") > 2
@@ -307,7 +336,8 @@ local function ReadGear(now)
 		m.heal = 1 - 0.05 * Talent("Healing Grace")
 	elseif class == "PALADIN" then
 		m.heal = 0.5
-		m.fury = 1 + 0.6 * (1 + 0.5 / 3 * Talent("Improved Righteous Fury"))
+		-- Righteous Fury (Spell.dbc 25780): +60% on the Holy school. Improved Righteous Fury raises that bonus.
+		m.fury = 1 + 0.6 * (1 + (RIGHTEOUS_FURY[Talent("Improved Righteous Fury")] or 0))
 	end
 	local i = 1
 	while true do
@@ -339,8 +369,10 @@ local function Mods()
 	if class == "WARRIOR" then
 		g = g * (Stance() == 2 and 1.3 * m.defiance or 0.8)
 	elseif class == "DRUID" then
-		local s = Stance()
-		if s == 1 then g = g * 1.3 * m.feral elseif s == 3 then g = g * 0.71 end
+		-- rage is Bear Form, energy is Cat Form. The place of a form on the form bar is not used: it depends on
+		-- which forms the druid has learned (ThreatWatch.lua reads the other druids the same way).
+		local power = UnitPowerType("player")
+		if power == 1 then g = g * (1.3 + m.feral) elseif power == 3 then g = g * 0.71 end
 	elseif class == "ROGUE" then
 		g = g * 0.71
 	elseif class == "WARLOCK" then
@@ -446,8 +478,10 @@ function C.AttackThreat(m, class, name, dmg, crit, school, dot, flat)
 	if name == "white" and m.weapon then v = v + m.weapon end
 	v = v * m.now
 	if class == "PRIEST" then
-		if name ~= "white" then v = v * m.silent end -- spells only
-		if school == "shadow" then v = v * m.shadow end
+		-- Silent Resolve (Spell.dbc 14523-14787) lowers the threat of three schools: Holy, Shadow and Arcane
+		if school == "holy" or school == "shadow" or school == "arcane" then v = v * m.silent end
+		-- Shadow Affinity lowers the priest's own Shadow spells
+		if school == "shadow" and not NO_AFFINITY[name] then v = v * m.shadow end
 		if name == "Holy Nova" then v = 0 end
 	elseif class == "MAGE" then
 		if school == "arcane" then v = v * m.arcane
@@ -459,7 +493,12 @@ function C.AttackThreat(m, class, name, dmg, crit, school, dot, flat)
 		end
 	elseif class == "WARLOCK" then
 		if m.nemesis and DESTRUCTION[name] then v = v * 0.8 end
-		if m.plague and name ~= "white" and (crit or PLAGUEHEART[name]) then v = v * 0.75 end
+		-- Plagueheart, 6 pieces (Spell.dbc 28746): -25% on spell critical hits and -25% on four spells. Both count
+		-- for a critical Immolate (LibThreatClassic2 Warlock.lua does the same).
+		if m.plague and name ~= "white" then
+			if crit then v = v * 0.75 end
+			if PLAGUEHEART[name] then v = v * 0.75 end
+		end
 	elseif class == "ROGUE" then
 		if m.bonescythe and BONESCYTHE[name] then v = v * 0.92 end
 	elseif class == "PALADIN" then
@@ -474,6 +513,9 @@ function C.HealThreat(m, class, name, amount)
 	if class == "PRIEST" then v = v * m.silent
 	elseif m.heal then v = v * m.heal end
 	if name == "Tranquility" and m.tranq then v = v * m.tranq end
+	-- Righteous Fury raises the threat of the Holy school (Spell.dbc 25780), and a paladin's heals are Holy:
+	-- the server cores and LibThreatClassic2 (ThreatClassModuleCore.lua parseHeal) count them with it
+	if class == "PALADIN" and m.furyOn and HOLY_HEAL[name] then v = v * m.fury end
 	return v
 end
 
