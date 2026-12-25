@@ -468,9 +468,10 @@ local function Collect(list, src, unit, mob)
 		end
 	end
 	local now = GetTime()
-	local name, unit
-	for name, unit in pairs(roster) do
-		if not UnitIsDeadOrGhost(unit) then
+	-- "unit" stays the mob's unit: Known needs it for the server's number (Engine), not the player's unit
+	local name, member
+	for name, member in pairs(roster) do
+		if not UnitIsDeadOrGhost(member) then
 			local v, s = Known(name, mob, now, unit or false)
 			if v then list[name] = v src[name] = s end
 		end

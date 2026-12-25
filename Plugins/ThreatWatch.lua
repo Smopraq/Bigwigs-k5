@@ -30,7 +30,7 @@ local parsers
 local USUAL = {
 	WARRIOR = {},
 	PRIEST = {silent = 0.8, shadow = 0.75}, -- Silent Resolve 5/5, Shadow Affinity 3/3
-	DRUID = {heal = 0.8, feral = 1.15}, -- Subtlety 5/5, Feral Instinct 5/5
+	DRUID = {heal = 0.8, feral = 0.15}, -- Subtlety 5/5, Feral Instinct 5/5 (added to the Bear Form bonus)
 	MAGE = {arcane = 0.6, frost = 0.7, fire = 0.7}, -- Arcane Subtlety 2/2, Frost Channeling 3/3, Burning Soul 2/2
 	SHAMAN = {heal = 0.85}, -- Healing Grace 3/3
 	PALADIN = {heal = 0.5, fury = 1.9}, -- Improved Righteous Fury 3/3
@@ -91,7 +91,7 @@ local function Mods(who)
 	if p.class == "WARRIOR" then g = g * ((p.stance or p.tank and 2) == 2 and DEFENSIVE or 0.8)
 	elseif p.class == "DRUID" then
 		local power = UnitPowerType(C.Roster[who])
-		if power == 1 then g = g * 1.3 * p.feral elseif power == 3 then g = g * 0.71 end
+		if power == 1 then g = g * (1.3 + p.feral) elseif power == 3 then g = g * 0.71 end
 	elseif p.class == "ROGUE" then g = g * 0.71 end
 	p.now = g
 	return p
