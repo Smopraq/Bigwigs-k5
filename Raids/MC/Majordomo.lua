@@ -112,6 +112,7 @@ local teleportGate = 0 -- GetTime() before which a Teleport is the one already s
 local coalHit = {} -- player name -> GetTime() of the last coal damage
 
 module.wipemobs = { L["elitename"], L["healername"] }
+module.markmobs = { L["elitename"], L["healername"] }
 module:RegisterYellEngage(L["engage_trigger"])
 
 function module:OnEnable()

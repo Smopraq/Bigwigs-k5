@@ -3,6 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Fankriss the Unyielding", "Ahn'Qira
 
 module.revision = 20047
 module.enabletrigger = module.translatedName
+module.markmobs = {"Spawn of Fankriss"}
 module.toggleoptions = {"wound", "taunt", "bigicon", "sounds", "entangle", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {

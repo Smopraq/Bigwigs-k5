@@ -67,6 +67,7 @@ local syncName = {
 local earthquakeon = nil
 local pyroblastSeen = nil -- GetTime() of the last Pyroblast in this player's own combat log
 module.wipemobs = { L["corerager_name"] }
+module.markmobs = { L["corerager_name"] }
 
 function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_CREATURE_BUFFS", "Event")

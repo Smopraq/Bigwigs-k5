@@ -4,6 +4,7 @@ local andorov = AceLibrary("Babble-Boss-2.2")["Lieutenant General Andorov"]
 
 module.revision = 20041
 module.enabletrigger = {module.translatedName, andorov}
+module.markmobs = {"Captain Qeez", "Captain Tuubid", "Captain Drenn", "Captain Xurrem", "Major Yeggeth", "Major Pakkon", "Colonel Zerran", "Qiraji Warrior", "Swarmguard Needler"}
 module.toggleoptions = {"wave", "thundercrash", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {

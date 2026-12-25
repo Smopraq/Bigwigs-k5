@@ -82,6 +82,7 @@ L:RegisterTranslations("deDE", function() return {
 -- module variables
 module.revision = 20006
 module.enabletrigger = module.translatedName
+module.markmobs = {module.translatedName} -- his images have his name
 module.toggleoptions = {"mc", "blink", "ae", "bosskill"}
 
 -- locals

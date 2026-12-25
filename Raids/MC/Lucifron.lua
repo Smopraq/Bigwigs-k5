@@ -104,6 +104,7 @@ local syncName = {
 
 local _, playerClass = UnitClass("player")
 module.wipemobs = { L["add_name"] }
+module.markmobs = { L["add_name"] }
 
 function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_PARTY_DAMAGE", "Event")

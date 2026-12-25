@@ -3,6 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Anub'Rekhan", "Naxxramas")
 
 module.revision = 20048
 module.enabletrigger = module.translatedName
+module.markmobs = {"Crypt Guard"}
 module.toggleoptions = {"corpseScarab", "locust", "impale", "enrage", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {

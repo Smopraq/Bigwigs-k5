@@ -3,6 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Noth the Plaguebringer", "Naxxramas
 
 module.revision = 20048
 module.enabletrigger = module.translatedName
+module.markmobs = {"Plagued Warrior", "Plagued Champion", "Plagued Guardian", "Plagued Construct"}
 module.toggleoptions = {"blink", "teleport", "curse", "wave", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {

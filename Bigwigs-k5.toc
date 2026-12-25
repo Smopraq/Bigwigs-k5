@@ -51,6 +51,7 @@ Libs\RosterLib-2.0\RosterLib-2.0.lua
 Libs\SpellCache-1.0\SpellCache-1.0.lua
 Libs\SpellStatus-1.0\SpellStatus-1.0.lua
 Libs\SpecialEvents-Aura-2.0\SpecialEvents-Aura-2.0.lua
+Libs\BossSlot\BossSlot.lua
 
 LoadOnDemand.lua
 Core.lua
@@ -77,6 +78,7 @@ Plugins\Res.lua
 Plugins\HealSender.lua
 Plugins\Pulltimer.lua
 Plugins\RaidIcon.lua
+Plugins\AddMarks.lua
 Plugins\RaidWarn.lua
 Plugins\Range.lua
 Plugins\SewageSlime.lua

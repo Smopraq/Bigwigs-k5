@@ -3,6 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Grand Widow Faerlina", "Naxxramas")
 
 module.revision = 20048
 module.enabletrigger = module.translatedName
+module.markmobs = {"Naxxramas Worshipper", "Naxxramas Follower"}
 module.toggleoptions = {"mc", "sounds", "bigicon", "raidSilence", "poison", "silence", "enrage", "rain", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {

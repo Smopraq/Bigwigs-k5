@@ -4,6 +4,7 @@ local module, L = BigWigs:ModuleDeclaration("High Priest Venoxis", "Zul'Gurub")
 module.revision = 20041
 module.enabletrigger = module.translatedName
 module.wipemobs = {"Razzashi Cobra"}
+module.markmobs = {"Razzashi Cobra"}
 module.toggleoptions = {"bigicon", "sounds", "phase", "adds", "renew", "holyfire", "enrage", "poison", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {

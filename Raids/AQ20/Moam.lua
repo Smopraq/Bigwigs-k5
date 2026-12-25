@@ -3,6 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Moam", "Ruins of Ahn'Qiraj")
 
 module.revision = 20041
 module.enabletrigger = module.translatedName
+module.markmobs = {"Mana Fiend"}
 module.toggleoptions = {"adds", "paralyze", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {

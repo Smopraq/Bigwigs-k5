@@ -4,6 +4,7 @@ local module, L = BigWigs:ModuleDeclaration("Bloodlord Mandokir", "Zul'Gurub")
 module.revision = 20042
 module.enabletrigger = module.translatedName
 module.wipemobs = {"Ohgan"}
+module.markmobs = {"Ohgan"}
 module.toggleoptions = {"guillotine", "charge", "sounds", "bigicon", "sunder", "gaze", "announce", "icon", "whirlwind", "enrage", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {

@@ -49,6 +49,7 @@ local syncName = {
 local adds = 0
 
 module.wipemobs = { L["firesworn_name"] }
+module.markmobs = { L["firesworn_name"] }
 
 function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_CREATURE_BUFFS", "Event")
