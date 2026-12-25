@@ -10,7 +10,7 @@ BigWigsBattlegrounds.consoleCmd = "Battlegrounds"
 
 	AB - Confirm defending flag works
 			victory/defeat bar: done 2026-12-11 ("The Alliance wins!" / "The Horde wins!", 120 s)
-	AV - capture bars from vmangos zone yell texts (not yet seen live on Kronos)
+	AV - capture bars from the Herald yells (text seen live on Kronos, 8 November 2026)
 ]]--
 --[[
 /script landmarksQty = GetNumMapLandmarks();
@@ -201,8 +201,8 @@ L:RegisterTranslations("enUS", function() return {
 	abStablesResBar = "St Resurrect",
 	abLumberMillResBar = "Lm Resurrect",
 
-	--AV (zone yells, text from vmangos broadcast_text, e.g. entries 9057-9064)
-	avAttackTrigger = "^(.-) is under attack!  If left unchecked, the (%a+) will %a+ it!",
+	--AV (Herald yells; Kronos has one space after "attack!", vmangos broadcast_text two, so match any)
+	avAttackTrigger = "^(.-) is under attack! +If left unchecked, the (%a+) will %a+ it!",
 	avTakenTrigger = "^(.-) was taken by the (%a+)!",
 	avDestroyedTrigger = "^(.-) was destroyed by the (%a+)!",
 	
