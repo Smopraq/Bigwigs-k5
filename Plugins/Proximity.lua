@@ -76,6 +76,12 @@ local GROW_SPEED = 14 -- height easing per second; settles in about 0.2 s
 
 local OnOptionToggled = nil -- Function invoked when the proximity option is toggled on a module.
 
+-- Sets the panel title: on the K5 title and, once the Oldskool look was built, on the old one (ApplySkin).
+local function SetHeader(text)
+	anchor.cheader:SetText(text)
+	if anchor.oldheader then anchor.oldheader:SetText(text) end
+end
+
 local hexColors = {}
 
 -- Function decToHex (renamed, updated): http://lua-users.org/lists/lua-l/2004-09/msg00054.html
@@ -399,7 +405,7 @@ function BigWigsProximity:ShowList(r)
 	for k in pairs(tooClose) do tooClose[k] = nil end
 	anchor.text:SetText(L["|cff777777Nobody|r"])
 
-	anchor.cheader:SetText(L["Close Players"])
+	SetHeader(L["Close Players"])
 	anchor:SetBackdropBorderColor(0.0, 1.0, 0.0)
 	self:Layout()
 	if not self:IsEventScheduled("bwproximityupdate") then
@@ -520,7 +526,9 @@ function BigWigsProximity:SetupFrames()
 	-- (green nobody close, red someone close, white debuff tracking) goes on the accent line;
 	-- SetBackdropBorderColor is kept as the name so the existing calls stay unchanged.
 	local S = BigWigsK5Config
-	local frame = CreateFrame("Frame", "BigWigsProximityAnchor", UIParent)
+	-- The Oldskool skin draws a backdrop on the panel. 1.12.1 frames have SetBackdrop themselves; on 1.14.2 a frame
+	-- needs the BackdropTemplate, which draws nothing until SetBackdrop is called (as in Plugins/Threat.lua).
+	local frame = CreateFrame("Frame", "BigWigsProximityAnchor", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 	frame:Hide()
 
 	frame:SetWidth(200)
@@ -564,12 +572,16 @@ function BigWigsProximity:SetupFrames()
 
 	local cheader = S.Panel(frame, L["Proximity"])
 	frame.cheader = cheader
+	-- The frame's own border color function, for the Oldskool backdrop; the name is taken by the state color below.
+	frame.BackdropBorder = frame.SetBackdropBorderColor
 	frame.SetBackdropBorderColor = function(f, r, g, b)
+		f.stateR, f.stateG, f.stateB = r, g, b
 		if r == 1 and g == 1 and b == 1 then
 			f:SetAccent(S.COLOR.accent[1], S.COLOR.accent[2], S.COLOR.accent[3])
 		else
 			f:SetAccent(r, g, b)
 		end
+		if f.oldOn then f.BackdropBorder(f, r, g, b, 1) end
 	end
 
 	local text = frame:CreateFontString(nil, "OVERLAY")
@@ -616,11 +628,12 @@ function BigWigsProximity:SetupFrames()
 
 	-- Closes the whole panel: the list (and, as before, the proximity option of the boss module) and
 	-- the Frost Blast section.
-	S.CloseButton(frame, function()
+	frame.CloseAll = function()
 		if BigWigsFrostBlast and BigWigsFrostBlast.FBClose then BigWigsFrostBlast:FBClose() end
 		if debuffActive then self:StopDebuffTrack() end
 		if active then self:CloseAndDisableProximity() end
-	end)
+	end
+	frame.close = S.CloseButton(frame, frame.CloseAll)
 	-- Distance badge at the bottom right of the list (clear of the names, which are centred, and of the Frost
 	-- Blast rows below the list): the yards the list measures; a click moves to the next measurable distance.
 	-- Shown with the list only (Layout).
@@ -633,14 +646,22 @@ function BigWigsProximity:SetupFrames()
 	rb.text = S.Text(rb, GameFontHighlightSmall)
 	rb.text:SetPoint("CENTER", rb, "CENTER", 0, 0)
 	rb.text:SetTextColor(S.COLOR.muted[1], S.COLOR.muted[2], S.COLOR.muted[3])
-	rb:SetScript("OnEnter", function()
-		S.Solid(rb.bg, S.COLOR.control[1], S.COLOR.control[2], S.COLOR.control[3], 1)
-		rb.text:SetTextColor(S.COLOR.accent[1], S.COLOR.accent[2], S.COLOR.accent[3])
-	end)
-	rb:SetScript("OnLeave", function()
-		S.Solid(rb.bg, S.COLOR.control[1], S.COLOR.control[2], S.COLOR.control[3], 0.6)
-		rb.text:SetTextColor(S.COLOR.muted[1], S.COLOR.muted[2], S.COLOR.muted[3])
-	end)
+	-- Oldskool skin: white text without the flat background.
+	rb.Paint = function(hover)
+		if S.Oldskool() then
+			local v = hover and 1 or 0.75
+			S.Solid(rb.bg, S.COLOR.control[1], S.COLOR.control[2], S.COLOR.control[3], 0)
+			rb.text:SetTextColor(v, v, v)
+		elseif hover then
+			S.Solid(rb.bg, S.COLOR.control[1], S.COLOR.control[2], S.COLOR.control[3], 1)
+			rb.text:SetTextColor(S.COLOR.accent[1], S.COLOR.accent[2], S.COLOR.accent[3])
+		else
+			S.Solid(rb.bg, S.COLOR.control[1], S.COLOR.control[2], S.COLOR.control[3], 0.6)
+			rb.text:SetTextColor(S.COLOR.muted[1], S.COLOR.muted[2], S.COLOR.muted[3])
+		end
+	end
+	rb:SetScript("OnEnter", function() rb.Paint(true) end)
+	rb:SetScript("OnLeave", function() rb.Paint(false) end)
 	rb:SetScript("OnClick", function() self:NextRange() end)
 	rb.text:SetText(range .. " yd")
 	frame.rangebadge = rb
@@ -661,6 +682,7 @@ function BigWigsProximity:SetupFrames()
 
 	self:ScaleFrames(self:CurrentScale())
 	self:ApplyOpacity()
+	self:ApplySkin()
 
 	local x = self.db.profile.posx
 	local y = self.db.profile.posy
@@ -671,6 +693,75 @@ function BigWigsProximity:SetupFrames()
 	else
 		self:ResetAnchor()
 	end
+end
+
+-- Oldskool skin (Gui\ConfigWindow.lua C.Oldskool): the panel as the original proximity window (BigWigs-Kronos
+-- Plugins\Proximity.lua SetupFrames): tooltip background under the otravi title bar, which carries the state
+-- color, a 12 pt title with a shadow, the otravi close icon and the list 35 under the top. The distance badge,
+-- the Frost Blast section and the config mode scaling stay. The old parts are built the first time the skin is
+-- on; a panel that never saw it stays exactly as SetupFrames built it.
+local OLD_BACKDROP = {
+	bgFile = "Interface\\Tooltips\\UI-Tooltip-Background", tile = true, tileSize = 16,
+	edgeFile = "Interface\\AddOns\\Bigwigs-k5\\Textures\\otravi-semi-full-border", edgeSize = 32,
+	insets = {left = 1, right = 1, top = 20, bottom = 1},
+}
+
+function BigWigsProximity:ApplySkin()
+	if not anchor then return end
+	local f = anchor
+	local on = BigWigsK5Config.Oldskool()
+	if on and not f.oldparts then
+		f:SetBackdrop(OLD_BACKDROP)
+		local header = f:CreateFontString(nil, "OVERLAY")
+		header:SetWidth(190)
+		header:SetHeight(15)
+		header:SetPoint("TOP", f, "TOP", 0, -14)
+		header:SetFont(L["font"], 12)
+		header:SetJustifyH("LEFT")
+		header:SetText(f.cheader:GetText())
+		header:SetShadowOffset(.8, -.8)
+		header:SetShadowColor(0, 0, 0, 1)
+		f.oldheader = header
+		local close = f:CreateTexture(nil, "ARTWORK")
+		close:SetTexture("Interface\\AddOns\\Bigwigs-k5\\Textures\\otravi-close")
+		close:SetTexCoord(0, .625, 0, .9333)
+		close:SetWidth(20)
+		close:SetHeight(14)
+		close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -7, -15)
+		local closebutton = CreateFrame("Button", nil, f)
+		closebutton:SetWidth(20)
+		closebutton:SetHeight(14)
+		closebutton:SetPoint("CENTER", close, "CENTER")
+		closebutton:SetScript("OnClick", f.CloseAll)
+		f.oldparts = {header, close, closebutton}
+		-- the K5 parts: panel textures, title, X button and the drag grip
+		f.k5parts = {f.cheader, f.close, f.grip}
+		for i = 1, table.getn(f.k5panel) do table.insert(f.k5parts, f.k5panel[i]) end
+	end
+	if not f.oldparts then return end
+	for i = 1, table.getn(f.k5parts) do
+		if on then f.k5parts[i]:Hide() else f.k5parts[i]:Show() end
+	end
+	for i = 1, table.getn(f.oldparts) do
+		if on then f.oldparts[i]:Show() else f.oldparts[i]:Hide() end
+	end
+	f.text:ClearAllPoints()
+	if on then
+		f:SetBackdropColor(24/255, 24/255, 24/255, 1)
+		f.text:SetWidth(190)
+		f.text:SetPoint("TOP", f, "TOP", 0, -35)
+	else
+		f:SetBackdropColor(0, 0, 0, 0)
+		f.BackdropBorder(f, 0, 0, 0, 0)
+		f.text:SetWidth(200 - 2 * PAD)
+		f.text:SetPoint("TOP", f, "TOP", 0, -TITLE_H)
+	end
+	f.oldOn = on or nil
+	-- the state color again, on the part that shows it in this look
+	f:SetBackdropBorderColor(f.stateR or 1, f.stateG or 1, f.stateB or 1)
+	f.rangebadge.Paint(false)
+	f.scalebadge.old = on or nil
+	f.scalebadge:Refresh()
 end
 
 -- Section scale x global scale (Gui\ConfigWindow.lua C.GlobalScale).
@@ -764,7 +855,7 @@ function BigWigsProximity:Layout()
 		end
 	else
 		-- Frost Blast only (the list is off or disabled): the panel is the Frost Blast list.
-		anchor.cheader:SetText(L["Frost Blast"])
+		SetHeader(L["Frost Blast"])
 		anchor:SetBackdropBorderColor(1.0, 1.0, 1.0)
 		if rows > 0 then
 			anchor.text:Hide()
@@ -820,7 +911,7 @@ function BigWigsProximity:StartDebuffTrack(module, debuff, title)
 	for k in pairs(hasDebuff) do hasDebuff[k] = nil end
 	anchor.text:SetText(L["|cff777777Nobody|r"])
 
-	anchor.cheader:SetText(title)
+	SetHeader(title)
 	anchor:SetBackdropBorderColor(1.0,1.0,1.0)
 	self:Layout()
 

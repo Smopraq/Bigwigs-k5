@@ -131,7 +131,7 @@ function module:OnEnable()
 	self.frameTexture:SetTexture(nil)
 	self.frameTexture:SetAllPoints(self.frameIcon)
 	-- 64 units instead of 100 so the icon is not stretched, 1px black border like the bar icons.
-	BigWigsK5Config.Border(self.frameIcon, {0, 0, 0}, 1)
+	self.frameIcon.k5border = {BigWigsK5Config.Border(self.frameIcon, {0, 0, 0}, 1)}
 
 	self.frameIcon:Hide()
 
@@ -146,7 +146,7 @@ function module:OnEnable()
 
 	self.frameTexture2:SetTexture(nil)
 	self.frameTexture2:SetAllPoints(self.frameIcon2)
-	BigWigsK5Config.Border(self.frameIcon2, {0, 0, 0}, 1)
+	self.frameIcon2.k5border = {BigWigsK5Config.Border(self.frameIcon2, {0, 0, 0}, 1)}
 
 	self.frameIcon2:Hide()
 end
@@ -316,13 +316,26 @@ function module:ConsumableWarning()
 				self.frameTexture:SetTexture(nil)
 				self.frameTexture2:SetTexture(nil)
 			end
+			-- Oldskool skin (Gui/ConfigWindow.lua C.Oldskool): the original icons, 100 x 100, uncropped, no border.
+			local old = BigWigsK5Config.Oldskool()
+			local size, crop = old and 100 or 64, old and 0 or 0.08
+			local n
+			for n = 1, 4 do
+				if old then
+					self.frameIcon.k5border[n]:Hide() self.frameIcon2.k5border[n]:Hide()
+				else
+					self.frameIcon.k5border[n]:Show() self.frameIcon2.k5border[n]:Show()
+				end
+			end
+			self.frameIcon:SetWidth(size) self.frameIcon:SetHeight(size)
+			self.frameIcon2:SetWidth(size) self.frameIcon2:SetHeight(size)
 			self.frameIcon.texture = self.frameTexture
-			self.frameTexture:SetTexCoord(0.08, 0.92, 0.08, 0.92) -- crop the icon's own border
+			self.frameTexture:SetTexCoord(crop, 1 - crop, crop, 1 - crop) -- crop the icon's own border
 			self.frameIcon:SetPoint("CENTER",200,100)
 			-- Only show a frame that has an icon, so no empty bordered box appears.
 			if self.frameTexture:GetTexture() then self.frameIcon:Show() else self.frameIcon:Hide() end
 			self.frameIcon2.texture = self.frameTexture2
-			self.frameTexture2:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+			self.frameTexture2:SetTexCoord(crop, 1 - crop, crop, 1 - crop)
 			self.frameIcon2:SetPoint("CENTER",200,0)
 			if self.frameTexture2:GetTexture() then self.frameIcon2:Show() else self.frameIcon2:Hide() end
 			self:ScheduleEvent(function()

@@ -72,16 +72,17 @@ local function SetColor(fs, c, a)
 	fs:SetTextColor(c[1], c[2], c[3], a or 1)
 end
 
--- 1px border made of four textures.
+-- 1px border made of four textures. Returns them (top, bottom, left, right), so the Oldskool skin can hide them.
 local function Border(f, c, a)
-	local t = Tex(f, "BORDER", c, a)
-	t:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0) t:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0) t:SetHeight(1)
-	t = Tex(f, "BORDER", c, a)
-	t:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0) t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0) t:SetHeight(1)
-	t = Tex(f, "BORDER", c, a)
-	t:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0) t:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0) t:SetWidth(1)
-	t = Tex(f, "BORDER", c, a)
-	t:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0) t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0) t:SetWidth(1)
+	local top = Tex(f, "BORDER", c, a)
+	top:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0) top:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0) top:SetHeight(1)
+	local bottom = Tex(f, "BORDER", c, a)
+	bottom:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0) bottom:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0) bottom:SetHeight(1)
+	local left = Tex(f, "BORDER", c, a)
+	left:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0) left:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0) left:SetWidth(1)
+	local right = Tex(f, "BORDER", c, a)
+	right:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0) right:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0) right:SetWidth(1)
+	return top, bottom, left, right
 end
 
 -- Splits text into lines of at most "max" characters at spaces (the flat tooltip uses
@@ -186,15 +187,17 @@ C.Solid = Solid
 
 -- Flat panel look for every frame the addon shows (anchors, Proximity, Frost Blast, popups, tooltip):
 -- dark background, 1px border, 2px accent line on top, title top left. frame:SetAccent(r, g, b)
--- recolors the accent line (Proximity uses it for its green/red state).
+-- recolors the accent line (Proximity uses it for its green/red state). frame.k5panel lists the panel
+-- textures (background, the four border lines, accent line); the Oldskool skin hides them.
 function C.Panel(f, title)
 	local bg = Tex(f, "BACKGROUND", COLOR.bg)
 	bg:SetAllPoints(f)
-	Border(f, COLOR.line, 0.12)
+	local b1, b2, b3, b4 = Border(f, COLOR.line, 0.12)
 	local line = Tex(f, "ARTWORK", COLOR.accent, 1)
 	line:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
 	line:SetPoint("TOPRIGHT", f, "TOPRIGHT", -1, -1)
 	line:SetHeight(2)
+	f.k5panel = {bg, b1, b2, b3, b4, line}
 	f.k5accent = line
 	f.SetAccent = function(self, r, g, b) Solid(self.k5accent, r, g, b, 1) end
 	local fs = Text(f, GameFontNormal)
@@ -202,6 +205,146 @@ function C.Panel(f, title)
 	fs:SetTextColor(COLOR.text[1], COLOR.text[2], COLOR.text[3])
 	if title then fs:SetText(title) end
 	return fs
+end
+
+----------------------------------------------------------------
+--      Oldskool skin
+----------------------------------------------------------------
+-- Core profile key oldskool (nil = off; the "Oldskool skin" toggle on the General page). While it is on, the
+-- timer bars, the anchor boxes, the warning sign, the Proximity panel with its Frost Blast rows and the Loatheb
+-- consumable icons are drawn as the original BigWigs-Kronos drew them. The saved look settings (bar style and
+-- texture, sign style and size) are not changed, so the K5 look comes back as it was when the skin is switched off.
+-- Bars, WarningSign, Proximity and FrostBlast each have an ApplySkin method that puts their frames in the
+-- current look.
+
+function C.Oldskool()
+	local db = BigWigs and BigWigs.db and BigWigs.db.profile
+	return db and db.oldskool and true or false
+end
+
+do
+	-- The original anchor box (BigWigs-Kronos Plugins\Bars.lua SetupFrames, the same box in Messages.lua and
+	-- WarningSign.lua): dialog background with a tooltip border, a grey gradient strip behind a yellow centred
+	-- title, and two red panel buttons. It was 175 x 75. Here it is drawn in the K5 box (200 x 68), because bars
+	-- and messages hang off the box bottom edge and positions are saved by its top left corner. The buttons sit
+	-- 12 under the centre instead of 15, so their 32 high art keeps the original distance to the bottom border.
+	local BACKDROP = {
+		bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", tile = true, tileSize = 16,
+		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 16,
+		insets = {left = 4, right = 4, top = 4, bottom = 4},
+	}
+	local boxes = {}
+
+	-- Red panel button of the original box: 40 x 25, the normal art 50 x 32 around its centre, the pushed and
+	-- highlight art over the button. The original handed these textures to SetNormalTexture, SetPushedTexture and
+	-- SetHighlightTexture; here the mouse scripts switch them, which works the same on 1.12.1 and 1.14.2.
+	local function PanelButton(parent, label, onClick)
+		local b = CreateFrame("Button", nil, parent)
+		b:SetWidth(40)
+		b:SetHeight(25)
+		b.up = b:CreateTexture(nil, "ARTWORK")
+		b.up:SetWidth(50)
+		b.up:SetHeight(32)
+		b.up:SetPoint("CENTER", b, "CENTER", 0, 0)
+		b.up:SetTexture("Interface\\Buttons\\UI-Panel-Button-Up")
+		b.up:SetTexCoord(0, 0.625, 0, 0.6875)
+		b.down = b:CreateTexture(nil, "BACKGROUND")
+		b.down:SetAllPoints(b)
+		b.down:SetTexture("Interface\\Buttons\\UI-Panel-Button-Down")
+		b.down:SetTexCoord(0, 0.625, 0, 0.6875)
+		b.down:Hide()
+		b.hl = b:CreateTexture(nil, "OVERLAY")
+		b.hl:SetAllPoints(b)
+		b.hl:SetTexture("Interface\\Buttons\\UI-Panel-Button-Highlight")
+		b.hl:SetTexCoord(0, 0.625, 0, 0.6875)
+		b.hl:SetBlendMode("ADD")
+		b.hl:Hide()
+		b.text = b:CreateFontString(nil, "OVERLAY")
+		b.text:SetFontObject(GameFontHighlight)
+		b.text:SetText(label)
+		b.text:SetAllPoints(b)
+		b:SetScript("OnEnter", function(a1) local self = a1 or this self.hl:Show() end)
+		b:SetScript("OnLeave", function(a1) local self = a1 or this self.hl:Hide() end)
+		b:SetScript("OnMouseDown", function(a1) local self = a1 or this self.up:Hide() self.down:Show() end)
+		b:SetScript("OnMouseUp", function(a1) local self = a1 or this self.down:Hide() self.up:Show() end)
+		-- A click that hides the box (Close) may leave no OnMouseUp or OnLeave behind.
+		b:SetScript("OnHide", function(a1) local self = a1 or this self.hl:Hide() self.down:Hide() self.up:Show() end)
+		b:SetScript("OnClick", onClick)
+		return b
+	end
+
+	-- The old parts sit on a child frame over the box, so one Show or Hide switches them. 1.12.1 frames have
+	-- SetBackdrop themselves; on 1.14.2 a frame needs the BackdropTemplate (sharedxml\backdrop.xml:5), and
+	-- BackdropTemplateMixin is nil on 1.12.1, so no template is passed there.
+	local function Build(f, b)
+		local o = CreateFrame("Frame", nil, f, BackdropTemplateMixin and "BackdropTemplate" or nil)
+		o:SetAllPoints(f)
+		o:SetBackdrop(BACKDROP)
+		o:SetBackdropBorderColor(.5, .5, .5)
+		o:SetBackdropColor(0, 0, 0)
+		local fade = o:CreateTexture(nil, "BORDER")
+		fade:SetWidth(194) -- 3 inside each edge, as 169 was in the 175 wide box
+		fade:SetHeight(25)
+		fade:SetPoint("TOP", o, "TOP", 0, -4)
+		fade:SetBlendMode("ADD")
+		Gradient(fade, "VERTICAL", .1, .1, .1, 0, .25, .25, .25, 1)
+		o.header = o:CreateFontString(nil, "OVERLAY")
+		o.header:SetFont(GameFontNormal:GetFont(), 14)
+		o.header:SetWidth(150)
+		o.header:SetTextColor(1, .8, 0)
+		o.header:SetPoint("TOP", o, "TOP", 0, -10)
+		o.test = PanelButton(o, b.test, b.onTest)
+		o.test:SetPoint("RIGHT", o, "CENTER", -10, -12)
+		o.close = PanelButton(o, b.close, b.onClose)
+		o.close:SetPoint("LEFT", o, "CENTER", 10, -12)
+		return o
+	end
+
+	-- Puts one box in the current look. The old parts are built the first time the skin is on; a box that never
+	-- saw it stays exactly as it was built.
+	local function Skin(f)
+		local b = f.k5box
+		local on = C.Oldskool()
+		if on and not b.old then b.old = Build(f, b) end
+		if not b.old then return end
+		for i = 1, table.getn(b.k5) do
+			if on then b.k5[i]:Hide() else b.k5[i]:Show() end
+		end
+		if on then
+			b.old.header:SetText(b.title:GetText())
+			b.old:Show()
+		else
+			b.old:Hide()
+		end
+		if b.badge then
+			b.badge.old = on or nil
+			b.badge:Refresh()
+		end
+	end
+
+	-- Gives an anchor box the Oldskool look while the skin is on. k5: every K5 part of the box (textures, font
+	-- strings and child frames), hidden while the old look shows. title: the K5 title, whose text the old title
+	-- takes. test, close: the button labels. badge: the scale badge of the box (C.ScaleWheel) or nil.
+	function C.OldBox(f, k5, title, test, close, onTest, onClose, badge)
+		f.k5box = {k5 = k5, title = title, test = test, close = close, onTest = onTest, onClose = onClose, badge = badge}
+		table.insert(boxes, f)
+		Skin(f)
+	end
+
+	-- Puts every frame in the current look: the anchor boxes here, the rest in their plugins.
+	function C.ApplyAllSkins()
+		for i = 1, table.getn(boxes) do Skin(boxes[i]) end
+		local list = {BigWigsBars, BigWigsWarningSign, BigWigsProximity, BigWigsFrostBlast}
+		for i = 1, 4 do
+			local p = list[i]
+			if p and p.db and p.ApplySkin then p:ApplySkin() end
+		end
+	end
+end
+
+function C.SetOldskool(v)
+	BigWigs.db.profile.oldskool = v and true or nil
+	C.ApplyAllSkins()
 end
 
 ----------------------------------------------------------------
@@ -313,6 +456,13 @@ function C.ScaleWheel(f, get, set, rightInset, configOnly, alphaGet, alphaSet)
 	badge.glow = 0
 	local function Paint()
 		local g = badge.glow
+		-- Oldskool skin (badge.old, set by the skin code of the owner): white text, no flat background.
+		if badge.old then
+			local v = 0.75 + 0.25 * g
+			badge.text:SetTextColor(v, v, v)
+			Solid(badge.bg, COLOR.control[1], COLOR.control[2], COLOR.control[3], 0)
+			return
+		end
 		local m, a = COLOR.muted, COLOR.accent
 		badge.text:SetTextColor(m[1] + (a[1] - m[1]) * g, m[2] + (a[2] - m[2]) * g, m[3] + (a[3] - m[3]) * g)
 		Solid(badge.bg, COLOR.control[1], COLOR.control[2], COLOR.control[3], 0.6 + 0.4 * g)
@@ -334,7 +484,11 @@ function C.ScaleWheel(f, get, set, rightInset, configOnly, alphaGet, alphaSet)
 			local v = alphaGet() or 1
 			self.text:SetText(string.format("%d%%", math.floor(v * 100 + 0.5)))
 			self.text:SetPoint("CENTER", self, "CENTER", 5, 0)
-			Solid(self.fill, COLOR.accent[1], COLOR.accent[2], COLOR.accent[3], v)
+			if self.old then
+				Solid(self.fill, 1, 1, 1, v)
+			else
+				Solid(self.fill, COLOR.accent[1], COLOR.accent[2], COLOR.accent[3], v)
+			end
 			self.swatch:Show()
 			self.fill:Show()
 		else
@@ -468,6 +622,10 @@ function C.AnchorBox(f, title, onTest, onClose, scaleGet, scaleSet, alphaGet, al
 	local close = FlatButton(f, 86, 22, "Close")
 	close:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -10, 10)
 	close:SetScript("OnClick", onClose)
+	-- Oldskool skin: the original box instead of these parts (C.OldBox).
+	local k5 = {fs, grip, test, close}
+	for i = 1, table.getn(f.k5panel) do table.insert(k5, f.k5panel[i]) end
+	C.OldBox(f, k5, fs, "Test", "Close", onTest, onClose, badge)
 	return fs, test, close, badge
 end
 
@@ -999,7 +1157,14 @@ local function GeneralOptions()
 				get = function() return C.GlobalScale() end,
 				set = function(v) C.SetGlobalScale(v) end,
 			},
-			header1 = {type = "header", order = 10, name = "Running boss modules"},
+			oldskool = {
+				type = "toggle", order = 5,
+				name = "Oldskool skin",
+				desc = "Shows the timer bars, the anchors, the warning sign and the proximity panel in the look of the original Big Wigs. Your own look settings are kept and come back when you switch this off.",
+				get = function() return C.Oldskool() end,
+				set = function(v) C.SetOldskool(v) end,
+			},
+			header1 ={type = "header", order = 10, name = "Running boss modules"},
 			running = {
 				type = "description", order = 11,
 				name = runningText,

@@ -31,6 +31,11 @@ local OUTLINE_FLAGS = {["Thin"] = "OUTLINE", ["Thick"] = "THICKOUTLINE"}
 local STYLE_LIST = {"Sleek", "Slim", "Icon timer", "Classic"}
 local SKINNED = {["Sleek"] = true, ["Slim"] = true, ["Icon timer"] = true}
 local function IsSkinned(style) return SKINNED[style] end
+-- Oldskool skin (Gui/ConfigWindow.lua C.Oldskool): the bars are drawn as the original BigWigs drew them, CandyBar's own
+-- layout with the BantoBar texture and the red flash. The saved style and texture stay as they are.
+local function Oldskool() return BigWigsK5Config.Oldskool() end
+local function BarStyle() if Oldskool() then return "Classic" end return BigWigsBars.db.profile.style end
+local function BarTexture() if Oldskool() then return "BantoBar" end return BigWigsBars.db.profile.texture end
 local OUTLINE_LIST = {"None", "Thin", "Thick"}
 local ICON_LIST = {"Left", "Right", "Hidden"}
 local FLASH_LIST = {"Soft glow", "Pixel border", "Moving lines", "Shine", "Red flash"}
@@ -235,7 +240,7 @@ local function shouldDisableEmphasizeOption()
 	return not BigWigsBars.db.profile.emphasize
 end
 local function notSkinned()
-	return not IsSkinned(BigWigsBars.db.profile.style)
+	return not IsSkinned(BarStyle())
 end
 local function setStyleOption(key, value)
 	BigWigsBars.db.profile[key] = value
@@ -317,6 +322,7 @@ BigWigsBars.consoleOptions = {
 			get = function() return BigWigsBars.db.profile.texture end,
 			set = function(v) BigWigsBars.db.profile.texture = v; BigWigsBars:RestyleBars() end,
 			validate = surface:List(),
+			disabled = Oldskool,
 		},
 		style = {
 			type = "group",
@@ -332,6 +338,7 @@ BigWigsBars.consoleOptions = {
 					validate = STYLE_LIST,
 					get = function() return BigWigsBars.db.profile.style end,
 					set = function(v) setStyleOption("style", v) end,
+					disabled = Oldskool,
 				},
 				font = {
 					type = "text",
@@ -487,7 +494,7 @@ BigWigsBars.consoleOptions = {
 					get = function() return BigWigsBars.db.profile.flashStyle end,
 					set = function(v) setStyleOption("flashStyle", v) end,
 					disabled = function()
-						if not BigWigsBars.db.profile.emphasizeFlash or not IsSkinned(BigWigsBars.db.profile.style) then return true end
+						if not BigWigsBars.db.profile.emphasizeFlash or not IsSkinned(BarStyle()) then return true end
 						return shouldDisableEmphasizeOption()
 					end,
 				},
@@ -1199,7 +1206,7 @@ end
 function BigWigsBars:SkinBar(id)
 	local h = candybar.var.handlers[id]
 	if not h or not h.frame then return end
-	if not IsSkinned(self.db.profile.style) then return end
+	if not IsSkinned(BarStyle()) then return end
 	Layout(id, h, h.frame, self.db.profile)
 end
 
@@ -1290,8 +1297,8 @@ end
 -- Restyles every BigWigs bar that is registered now (option changes, config mode).
 function BigWigsBars:RestyleBars()
 	if not self.db then return end
-	local skin = IsSkinned(self.db.profile.style)
-	local tex = surface:Fetch(self.db.profile.texture)
+	local skin = IsSkinned(BarStyle())
+	local tex = surface:Fetch(BarTexture())
 	local groups = {}
 	for id, h in pairs(candybar.var.handlers) do
 		if type(id) == "string" and string.find(id, "^BigWigsBar ") and h.frame then
@@ -1309,6 +1316,11 @@ function BigWigsBars:RestyleBars()
 		end
 	end
 	for g in pairs(groups) do candybar:UpdateGroup(g) end
+end
+
+-- Gui/ConfigWindow.lua C.ApplyAllSkins calls this when the Oldskool skin is switched.
+function BigWigsBars:ApplySkin()
+	self:RestyleBars()
 end
 
 function BigWigsBars:StartGlow(id)
@@ -1387,13 +1399,13 @@ function BigWigsBars:BigWigs_StartBar(module, text, time, icon, otherc, c1, c2, 
 		groupId = module:GetBarGroupId(text)
 	end
 
-	local skin = IsSkinned(self.db.profile.style)
+	local skin = IsSkinned(BarStyle())
 
 	self:RegisterCandyBar(id, time, text, icon, c1, c2, c3, c4, c5, c6, c8, c9, c10)
 	-- A pooled bar frame may still carry the skin of an earlier bar.
 	Unskin(candybar.var.handlers[id] and candybar.var.handlers[id].frame)
 	self:RegisterCandyBarWithGroup(id, groupId)
-	self:SetCandyBarTexture(id, surface:Fetch(self.db.profile.texture))
+	self:SetCandyBarTexture(id, surface:Fetch(BarTexture()))
 
 	if bc then module:SetCandyBarBackgroundColor(id, bc, balpha) end
 	if txtc then module:SetCandyBarTextColor(id, txtc) end
@@ -1598,7 +1610,7 @@ end
 function BigWigsBars:FlashBar(module, id)
 	if self.frames.emphasizeAnchor and self.frames.emphasizeAnchor.flashTimers[module] then self.frames.emphasizeAnchor.flashTimers[module][id] = nil end
 	-- Skinned styles: a pulsing halo instead of the red background flash.
-	if IsSkinned(self.db.profile.style) and self.db.profile.flashStyle ~= "Red flash" then
+	if IsSkinned(BarStyle()) and self.db.profile.flashStyle ~= "Red flash" then
 		self:StartGlow(id)
 		return
 	end
@@ -1751,7 +1763,7 @@ function BigWigsBars:SetupFrames(emphasize)
 	frame:SetScript("OnDragStop", function(frame) frame = frame or this frame:StopMovingOrSizing() frame.owner:SavePosition() end)
 	local scaleKey = emphasize and "emphasizeScale" or "scale"
 	local opacityKey = emphasize and "emphasizeOpacity" or "opacity"
-	frame.cheader, frame.leftbutton, frame.rightbutton = BigWigsK5Config.AnchorBox(frame, L["Bars"],
+	frame.cheader, frame.leftbutton, frame.rightbutton = BigWigsK5Config.AnchorBox(frame, emphasize and L["Emphasize Bars"] or L["Bars"],
 		function() self:TriggerEvent("BigWigs_Test") end,
 		function() self:BigWigs_HideAnchors() end,
 		function() return self.db.profile[scaleKey] or 1 end,
@@ -1761,7 +1773,6 @@ function BigWigsBars:SetupFrames(emphasize)
 
 	if emphasize then
 		self.frames.emphasizeAnchor = frame
-		self.frames.emphasizeAnchor.cheader:SetText(L["Emphasize Bars"])
 
 		local x = self.db.profile.emphasizePosX
 		local y = self.db.profile.emphasizePosY
