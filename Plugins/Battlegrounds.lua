@@ -119,6 +119,9 @@ L:RegisterTranslations("enUS", function() return {
 	["Alterac Valley"] = true,
 	["Graveyard and tower capture"] = true,
 	["Bar until an assaulted graveyard is captured or an assaulted tower is destroyed."] = true,
+	["Bar until the spirit healer you are waiting at resurrects you."] = true,
+	["Mine reset"] = true,
+	["Bar until a captured mine goes back to neutral."] = true,
 	
 	--Outside
 	clickTimeBar = "Enter ",
@@ -205,6 +208,8 @@ L:RegisterTranslations("enUS", function() return {
 	avAttackTrigger = "^(.-) is under attack! +If left unchecked, the (%a+) will %a+ it!",
 	avTakenTrigger = "^(.-) was taken by the (%a+)!",
 	avDestroyedTrigger = "^(.-) was destroyed by the (%a+)!",
+	avMineTrigger = "^The (%a+) has taken the (.-)!",
+	avResBar = "Resurrection",
 	
 	--[[AV
 	Galv dead
@@ -266,6 +271,8 @@ BigWigsBattlegrounds.defaultDB = {
 	wsgPowerUp = true,
 	queuePop = true,
 	avCap = true,
+	avRes = true,
+	avMine = true,
 	hordeColor = "ff0000",
 	allianceColor = "0000ff",
 }
@@ -367,6 +374,8 @@ BigWigsBattlegrounds.consoleOptions = {
 		abEnd = ToggleOption("abEnd", "Victory and defeat", "Bar until the battle ends once the winner is decided.", 33),
 		avHeader = {type = "header", name = L["Alterac Valley"], order = 40},
 		avCap = ToggleOption("avCap", "Graveyard and tower capture", "Bar until an assaulted graveyard is captured or an assaulted tower is destroyed.", 41),
+		avRes = ToggleOption("avRes", "Graveyard resurrection", "Bar until the spirit healer you are waiting at resurrects you.", 42),
+		avMine = ToggleOption("avMine", "Mine reset", "Bar until a captured mine goes back to neutral.", 43),
 	}
 }
 
@@ -387,6 +396,7 @@ local icon = {
 	--AV
 	avCapHordeIcon = "inv_bannerpvp_01",
 	avCapAllianceIcon = "inv_bannerpvp_02",
+	avMineIcon = "inv_pick_02",
 }
 
 local timer = {
@@ -404,6 +414,7 @@ local timer = {
 
 	--AV
 	avCapTimer = 300, -- BG_AV_CAPTIME (vmangos 300 s, cmangos 240 s; L chose 300 on 2026-12-11)
+	avMineTimer = 1200, -- BG_AV_MINE_RECLAIM_TIMER, 20 min (vmangos, cmangos-classic; both mark the value "TODO: get the right value")
 }
 
 local color = {
@@ -478,6 +489,8 @@ function BigWigsBattlegrounds:OnEnable()
 	self:RegisterEvent("CHAT_MSG_ADDON", "AddonMsg")
 	
 	self:RegisterEvent("CHAT_MSG_MONSTER_YELL", "AvYell")
+	self:RegisterEvent("AREA_SPIRIT_HEALER_IN_RANGE", "AvResStart")
+	self:RegisterEvent("AREA_SPIRIT_HEALER_OUT_OF_RANGE", "AvResStop")
 	self:RegisterEvent("UPDATE_BATTLEFIELD_STATUS", "BattlefieldStatus")
 	self:RegisterEvent("ZONE_CHANGED_NEW_AREA", "ZoneCheck")
 	self:RegisterEvent("PLAYER_ENTERING_WORLD", "ZoneCheck")
@@ -551,7 +564,31 @@ function BigWigsBattlegrounds:AvYell(msg)
 	end
 	if node then
 		self:RemoveBar(AvNode(node))
+		return
 	end
+	-- A mine taken by the other side restarts the bar of the same name.
+	local mine
+	_, _, faction, mine = string.find(msg, L["avMineTrigger"])
+	if mine then
+		self:PvPBar("avMine", mine, timer.avMineTimer, icon.avMineIcon, true, faction == "Horde" and color.hordeColor or color.allianceColor)
+	end
+end
+
+-- Alterac Valley resurrection. Every spirit healer runs its own 30 s wave, so the server's own time
+-- for the healer you wait at is used: GetAreaSpiritHealerTime, in seconds, is what the game's
+-- "Resurrection in" popup shows on this event (1.12.1 FrameXML StaticPopup.lua:1211-1217 and
+-- UIParent.lua:429, 1.14.2 staticpopup.lua:3014-3020 and interface_vanilla uiparent.lua:949).
+function BigWigsBattlegrounds:AvResStart()
+	if GetZoneText() ~= "Alterac Valley" then return end
+	local left = GetAreaSpiritHealerTime()
+	if left and left > 0 then
+		self:PvPBar("avRes", L["avResBar"], left, icon.resIcon, true, color.resColor)
+	end
+end
+
+function BigWigsBattlegrounds:AvResStop()
+	if GetZoneText() ~= "Alterac Valley" then return end
+	self:RemoveBar(L["avResBar"])
 end
 
 -- Warsong Gulch power-up respawn bars.
