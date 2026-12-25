@@ -7,7 +7,7 @@ module.toggleoptions = {"icon", "flamebreath", "deepbreath", "knockAway", "phase
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Onyxia",
-	engage_trigger = "must leave my lair to feed",
+	engage_trigger = "leave * lair * feed",
 
 	deepbreath_cmd = "deepbreath",
 	deepbreath_name = "Deep Breath",
@@ -33,7 +33,7 @@ L:RegisterTranslations("enUS", function() return {
 	onyfear_name = "Fear",
 	onyfear_desc = "Warn for Bellowing Roar in phase 3.",
 
-	deepBreath_trigger = "Onyxia takes in a deep breath...",
+	deepBreath_trigger = "takes * deep breath",
 	deepBreath_trigger2 = "Onyxia begins to cast Breath",
 	deepBreath_warn = "Deep Breath incoming!",
 	deepBreath_bar = "Deep Breath",
@@ -51,7 +51,7 @@ L:RegisterTranslations("enUS", function() return {
 	phase2_trigger = "from above",
 	phase2_warn = "Phase 2",
 	
-	phase3_trigger = "It seems you'll need another lesson",
+	phase3_trigger = "another lesson",
 	phase3_warn = "Phase 3, TREMOR TOTEMS!",
 	
 	firstfear_trigger = "afflicted by Bellowing Roar",
@@ -188,41 +188,41 @@ function module:onyTarget()
 end
 
 function module:CHAT_MSG_RAID_BOSS_EMOTE(msg)
-	if msg == L["deepBreath_trigger"] then
+	if BigWigs:Reads(msg, L["deepBreath_trigger"]) then
 		self:Sync(syncName.deepbreath)
 	end
 --[[
-	if string.find(msg, L["deepBreath_trigger"]) then
+	if BigWigs:Reads(msg, L["deepBreath_trigger"]) then
 		self:Sync(syncName.deepbreath)
 	end
 ]]--
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if (string.find(msg, L["phase2_trigger"])) then
+	if (BigWigs:Reads(msg, L["phase2_trigger"])) then
 		self:Sync(syncName.phase2)
-	elseif (string.find(msg, L["phase3_trigger"])) then
+	elseif (BigWigs:Reads(msg, L["phase3_trigger"])) then
 		self:Sync(syncName.phase3)
 	end
 end
 
 function module:Event(msg)
-	if string.find(msg, L["deepBreath_trigger2"]) then
+	if BigWigs:Reads(msg, L["deepBreath_trigger2"]) then
 		self:Sync(syncName.deepbreath)
 	end
-	if string.find(msg, L["firstfear_trigger"]) then
+	if BigWigs:Reads(msg, L["firstfear_trigger"]) then
 		self:Sync(syncName.firstfear)
 	end
-	if string.find(msg, L["fear_trigger"]) then
+	if BigWigs:Reads(msg, L["fear_trigger"]) then
 		self:Sync(syncName.fear)
 	end
-	if string.find(msg, L["flameBreath_trigger"]) then
+	if BigWigs:Reads(msg, L["flameBreath_trigger"]) then
 		self:Sync(syncName.flamebreath)
 	end
-	if string.find(msg, L["knockAway_trigger"]) then
+	if BigWigs:Reads(msg, L["knockAway_trigger"]) then
 		self:Sync(syncName.refreshKnockAway)
 	end
-	if string.find(msg, L["knockAwayLand_trigger"]) then
+	if BigWigs:Reads(msg, L["knockAwayLand_trigger"]) then
 		self:Sync(syncName.knockAwayWarn)
 	end
 end

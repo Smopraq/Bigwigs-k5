@@ -51,21 +51,21 @@ L:RegisterTranslations("enUS", function() return {
 	block_bar = " Ice Blocked",
 	
 	deepbreath_incoming_bar = "Ice Bomb Cast",
-	deepbreath_trigger = "%s takes in a deep breath...",
+	deepbreath_trigger = "takes * deep breath",
 	deepbreath_warning = "Ice Bomb Incoming!",
 	deepbreath_bar = "Ice Bomb Lands!",
 	
-	deepBreathOver_trigger = "Sapphiron's Frost Breath fails",
+	deepBreathOver_trigger = "Sapphiron's Frost Breath fail*",
 	deepBreathOver_warn = "Orb Landed",
 	
-	flight_emote = "%s lifts off into the air!",
+	flight_emote = "lifts off * air",
 	flight_message = "Air phase!",
 	airPhase_bar = "Ground Phase",
 	airSoon_bar = "Air soon...",
 	airSoon1_bar = "Air soon...",
 	
 	groundPhase_bar = "Air within 10sec",
-	resume_emote = "%s resumes his attacks!",
+	resume_emote = "resumes * attacks",
 	
 	blizzardGained = "You are afflicted by Chill.",
 	blizzardLost = "Chill fades from you.",
@@ -173,8 +173,8 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["block_trigger"]) then
-		local _,_,name,_ = string.find(msg, L["block_trigger"])
+	if BigWigs:Reads(msg, L["block_trigger"]) then
+		local _,_,name,_ = BigWigs:Reads(msg, L["block_trigger"])
 		if name == "You" then
 			blockedPerson = UnitName("player")
 		else
@@ -182,34 +182,34 @@ function module:Event(msg)
 		end
 		self:Sync(syncName.block .. " " .. blockedPerson)
 	end
-	if string.find(msg, L["lifedrain_trigger"]) or string.find(msg, L["lifedrain_trigger2"]) then
+	if BigWigs:Reads(msg, L["lifedrain_trigger"]) or BigWigs:Reads(msg, L["lifedrain_trigger2"]) then
 		if not timeLifeDrain or (timeLifeDrain + 2) < GetTime() then
 			self:Sync(syncName.lifedrain)
 			timeLifeDrain = GetTime()
 		end
 	end
-	if string.find(msg, L["icebolt_trigger"]) then
+	if BigWigs:Reads(msg, L["icebolt_trigger"]) then
 		SendChatMessage(L["icebolt_yell"], "YELL")
 	end
-	if string.find(msg, L["blizzardGained"]) and self.db.profile.blizzard then
+	if BigWigs:Reads(msg, L["blizzardGained"]) and self.db.profile.blizzard then
 		self:WarningSign(icon.blizzard, 6)
 	end
-	if string.find(msg, L["blizzardLost"]) and self.db.profile.blizzard then
+	if BigWigs:Reads(msg, L["blizzardLost"]) and self.db.profile.blizzard then
 		self:RemoveWarningSign(icon.blizzard)
 	end
-	if string.find(msg, L["deepBreathOver_trigger"]) then
+	if BigWigs:Reads(msg, L["deepBreathOver_trigger"]) then
 		self:Sync(syncName.deepBreathOver)
 	end
 end
 
 function module:Emotes(msg)
-	if msg == L["deepbreath_trigger"] then
+	if BigWigs:Reads(msg, L["deepbreath_trigger"]) then
 		self:Sync(syncName.deepBreath)
 	end
-	if msg == L["flight_emote"] then
+	if BigWigs:Reads(msg, L["flight_emote"]) then
 		self:Sync(syncName.goingAir)
 	end
-	if msg == L["resume_emote"] then
+	if BigWigs:Reads(msg, L["resume_emote"]) then
 		self:Sync(syncName.goingGround)
 	end
 end

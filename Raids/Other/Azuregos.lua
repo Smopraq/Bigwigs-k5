@@ -39,7 +39,7 @@ L:RegisterTranslations("enUS", function() return {
 	shield_name = "Shield Alert",
 	shield_desc = "Warn for shield",
 
-	teleport_trigger = "Come, little ones",
+	teleport_trigger = "come * little ones",
 	shieldDown_trigger = "^Reflection fades from Azuregos",
 	shieldUp_trigger = "^Azuregos gains Reflection",
 
@@ -79,7 +79,7 @@ end
 ------------------------------
 
 function module:CHAT_MSG_MONSTER_YELL( msg )
-	if self.db.profile.teleport and string.find(msg, L["teleport_trigger"]) then
+	if self.db.profile.teleport and BigWigs:Reads(msg, L["teleport_trigger"]) then
 		self:Message(L["teleport_warn"], "Important")
 		self:Bar(L["teleport_bar"], timer.teleport, icon.teleport)
 		self:DelayedMessage(timer.teleport-5, L["teleportSoon_warn"], "Important", true, "Alert")
@@ -87,14 +87,14 @@ function module:CHAT_MSG_MONSTER_YELL( msg )
 end
 
 function module:CHAT_MSG_SPELL_AURA_GONE_OTHER( msg )
-	if self.db.profile.shield and string.find(msg, L["shieldDown_trigger"]) then
+	if self.db.profile.shield and BigWigs:Reads(msg, L["shieldDown_trigger"]) then
 		self:Message(L["shieldDown_warn"], "Attention")
 		self:RemoveBar(L["shield_bar"])
 	end
 end
 
 function module:CHAT_MSG_SPELL_PERIODIC_CREATURE_BUFFS( msg )
-	if self.db.profile.shield and string.find(msg, L["shieldUp_trigger"]) then
+	if self.db.profile.shield and BigWigs:Reads(msg, L["shieldUp_trigger"]) then
 		self:Message(L["shieldUp_warn"], "Important", true, "Alert")
 		self:Bar(L["shield_bar"], timer.shield, icon.shield)
 	end

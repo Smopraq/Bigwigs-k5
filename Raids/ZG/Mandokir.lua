@@ -50,12 +50,12 @@ L:RegisterTranslations("enUS", function() return {
 	sounds_name = "Gaze, 5Sunders and WW sound alert",
 	sounds_desc = "Sound alert Gaze is on you, when you have 5 stacks of sunder on you, when whirlwind is happening.",
 	
-	engage_trigger = "feed your souls to Hakkar himself",
+	engage_trigger = "feed * souls * Hakkar",
 
 	charge_trigger = "Bloodlord Mandokir's Charge",
 	chargecd_bar = "Charge CD",
 	
-	gaze_trigger = "(.+)! I'm watching you!",
+	gaze_trigger = "(%a+) * watching you",
 	gazeend_trigger = "Threatening Gaze fades from",
 	gaze_warn = "Gaze on ",
 	gaze_whisper = "Gaze on you, STOP EVERYTHING!",
@@ -144,41 +144,41 @@ function module:OnDisengage()
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	local _,_,gazedplayer = string.find(msg, L["gaze_trigger"])
-	if string.find(msg, L["gaze_trigger"]) then
+	local _,_,gazedplayer = BigWigs:Reads(msg, L["gaze_trigger"])
+	if BigWigs:Reads(msg, L["gaze_trigger"]) then
 		self:Sync(syncName.gaze.." "..gazedplayer)
 	end
 end
 
 function module:Event(msg)
-	local _,_,_,guillotineplayer1 = string.find(msg, L["guillotine_trigger1"])
-	local _,_,guillotineplayer2 = string.find(msg, L["guillotine_trigger2"])
-	local _,_,_,guillotineplayer3 = string.find(msg, L["guillotine_trigger3"])
-	if string.find(msg, L["guillotine_trigger1"]) then
+	local _,_,_,guillotineplayer1 = BigWigs:Reads(msg, L["guillotine_trigger1"])
+	local _,_,guillotineplayer2 = BigWigs:Reads(msg, L["guillotine_trigger2"])
+	local _,_,_,guillotineplayer3 = BigWigs:Reads(msg, L["guillotine_trigger3"])
+	if BigWigs:Reads(msg, L["guillotine_trigger1"]) then
 		self:Sync(syncName.guillotine.." "..guillotineplayer1)
 	end
-	if string.find(msg, L["guillotine_trigger2"])then
+	if BigWigs:Reads(msg, L["guillotine_trigger2"])then
 		self:Sync(syncName.guillotine.." "..guillotineplayer2)
 	end
-	if string.find(msg, L["guillotine_trigger3"])then
+	if BigWigs:Reads(msg, L["guillotine_trigger3"])then
 		self:Sync(syncName.guillotine.." "..guillotineplayer3)
 	end
-	if string.find(msg, L["sunder_trigger"]) and self.db.profile.sunder then
+	if BigWigs:Reads(msg, L["sunder_trigger"]) and self.db.profile.sunder then
 		self:Sunder()
 	end
-	if string.find(msg, L["ww_trigger"]) then
+	if BigWigs:Reads(msg, L["ww_trigger"]) then
 		self:Sync(syncName.whirlwind)
 	end	
-	if string.find(msg, L["enrage_trigger"]) then
+	if BigWigs:Reads(msg, L["enrage_trigger"]) then
 		self:Sync(syncName.enrage)
 	end
-	if string.find(msg, L["enrageend_trigger"]) then
+	if BigWigs:Reads(msg, L["enrageend_trigger"]) then
 		self:Sync(syncName.enrageOver)
 	end
-	if string.find(msg, L["charge_trigger"]) then
+	if BigWigs:Reads(msg, L["charge_trigger"]) then
 		self:Sync(syncName.charge)
 	end
-	if string.find(msg, L["gazeend_trigger"]) then
+	if BigWigs:Reads(msg, L["gazeend_trigger"]) then
 		self:Sync(syncName.gazeEnd)
 	end
 end

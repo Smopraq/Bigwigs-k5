@@ -49,21 +49,21 @@ L:RegisterTranslations("enUS", function() return {
 	feugen = "Feugen",
 	stalagg = "Stalagg",
 	
-	enrage_trigger = "%s goes into a berserker rage!", --emote
+	enrage_trigger = "berserker rage", --emote
 	enrage_warn = "Enrage!",	
 	enrage60sec_warn = "Enrage in 60 seconds",
 	enrage30sec_warn = "Enrage in 30 seconds",
 	enrage10sec_warn = "Enrage in 10 seconds",
 	enrage_bar = "Enrage",
 	
-	start_trigger = "Stalagg crush you!", --yell
-	start_trigger1 = "Feed you to master!", --yell
+	start_trigger = "Stalagg crush you", --yell
+	start_trigger1 = "feed you to master", --yell
 	
-	teslaOverload_trigger = "overloads!",
+	teslaOverload_trigger = "overloads",
 	
-	phase2_trigger1 = "EAT YOUR BONES", --yell
-	phase2_trigger2 = "BREAK YOU!", --yell
-	phase2_trigger3 = "KILL!", --yell
+	phase2_trigger1 = "eat your bones", --yell
+	phase2_trigger2 = "break you", --yell
+	phase2_trigger3 = "^kill$", --yell
 
 	stalaggDead_trigger = "Stalagg dies.", --"CHAT_MSG_COMBAT_HOSTILE_DEATH"
 	feugenDead_trigger = "Feugen dies.", --"CHAT_MSG_COMBAT_HOSTILE_DEATH"
@@ -82,7 +82,7 @@ L:RegisterTranslations("enUS", function() return {
 	phase2_bar = "Phase 2",
 	
 	polarityPosition_warn = "----- Thaddius +++++",
-	polarityShift_trigger = "Now YOU feel pain!", --yell
+	polarityShift_trigger = "now you feel pain", --yell
 	polarityShiftSoon_warn = "Polarity Shift Soon...",
 	polarityShiftCD_bar = "Polarity Shift CD",
 	polarityShiftSoon_bar = "Polarity Shift Soon...",
@@ -254,17 +254,17 @@ function module:NewPolarity(chargetype)
 end
 
 function module:Event(msg)
-	if string.find(msg, L["powerSurge_trigger"]) then
+	if BigWigs:Reads(msg, L["powerSurge_trigger"]) then
 		self:Sync(syncName.powerSurge)
 	end
-	if string.find(msg, L["magneticPull_trigger"]) then
+	if BigWigs:Reads(msg, L["magneticPull_trigger"]) then
 		self:Sync(syncName.magneticPull)
 	end
-	if string.find(msg, L["polarityShiftCast_trigger"]) then
+	if BigWigs:Reads(msg, L["polarityShiftCast_trigger"]) then
 		self:Sync(syncName.polarityShiftCast)
 	end
 	BigWigs:CheckForBossDeath(msg, self)
-	if string.find(msg, L["stalaggDead_trigger"]) or string.find(msg, L["feugenDead_trigger"]) then
+	if BigWigs:Reads(msg, L["stalaggDead_trigger"]) or BigWigs:Reads(msg, L["feugenDead_trigger"]) then
 		theyAreDead = theyAreDead + 1
 		if theyAreDead == 2 then
 			self:Sync(syncName.addsDead)
@@ -273,18 +273,18 @@ function module:Event(msg)
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if string.find(msg, L["polarityShift_trigger"]) then
+	if BigWigs:Reads(msg, L["polarityShift_trigger"]) then
 		self:Sync(syncName.polarity)
-	elseif string.find(msg, L["phase2_trigger1"]) or string.find(msg, L["phase2_trigger2"]) or string.find(msg, L["phase2_trigger3"]) then
+	elseif BigWigs:Reads(msg, L["phase2_trigger1"]) or BigWigs:Reads(msg, L["phase2_trigger2"]) or BigWigs:Reads(msg, L["phase2_trigger3"]) then
 		self:Sync(syncName.phase2)
 	end
 end
 
 function module:CheckEmotes(msg)
-	if string.find(msg, L["enrage_trigger"]) then
+	if BigWigs:Reads(msg, L["enrage_trigger"]) then
 		self:Sync(syncName.enrage)
 	end
-	if string.find(msg, L["teslaOverload_trigger"]) then
+	if BigWigs:Reads(msg, L["teslaOverload_trigger"]) then
 		self:Sync(syncName.teslaOverload)
 	end
 end

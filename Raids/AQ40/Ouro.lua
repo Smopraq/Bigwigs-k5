@@ -67,7 +67,7 @@ L:RegisterTranslations("enUS", function() return {
 	
 	hit_trigger = "hits Ouro for",
 	
-	popcorn_trigger = "Dirt Mound's Quake hits you for",
+	popcorn_trigger = "Dirt Mound's Quake hits/crits you for",
 } end )
 
 local timer = {
@@ -151,29 +151,29 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["hit_trigger"]) then
+	if BigWigs:Reads(msg, L["hit_trigger"]) then
 		if not BigWigs:KTM_IsTarget("Ouro") then
 			if UnitName("target") == "Ouro" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
 				BigWigs:KTM_SetTarget("Ouro")
 			end
 		end
 	end
-	if string.find(msg, L["berserk_trigger"]) then
+	if BigWigs:Reads(msg, L["berserk_trigger"]) then
 		self:Sync(syncName.berserk)
 	end
-	if string.find(msg, L["emerge_trigger"]) then
+	if BigWigs:Reads(msg, L["emerge_trigger"]) then
 		self:Sync(syncName.emerge)
 	end
-	if string.find(msg, L["sweep_trigger"]) then
+	if BigWigs:Reads(msg, L["sweep_trigger"]) then
 		self:Sync(syncName.sweep)
 	end
-	if string.find(msg, L["sandblast_trigger"]) then
+	if BigWigs:Reads(msg, L["sandblast_trigger"]) then
 		self:Sync(syncName.sandblast)
 	end
-	if string.find(msg, L["popcorn_trigger"]) and self.db.profile.popcorn then
+	if BigWigs:Reads(msg, L["popcorn_trigger"]) and self.db.profile.popcorn then
 		self:Popcorn()
 	end
-	if string.find(msg, L["sandblasted_trigger"]) then
+	if BigWigs:Reads(msg, L["sandblasted_trigger"]) then
 		self:KTM_Sandblast()
 		--klhtm.net.sendmessage("event " .. "sandblast")
 		

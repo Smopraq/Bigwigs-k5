@@ -26,7 +26,7 @@ L:RegisterTranslations("enUS", function() return {
 	fear_desc = "Fear timer bars",
 	
 	fearTrigger = "afflicted by Intimidating Shout",
-	fearTrigger2 = "Intimidating Shout fail",
+	fearTrigger2 = "Intimidating Shout fail*",
 	fearMessage = "Feared",
 	fearBar = "Fear CD",
 	
@@ -36,10 +36,10 @@ L:RegisterTranslations("enUS", function() return {
 	retaliationDownTrigger = "Retaliation fades from Captain Kromcrush",
 	retaliationDownMessage = "Retaliation faded! Go!",
 	
-	retaliationHurtTrigger = "Captain Kromcrush's Retaliation hits you for",
+	retaliationHurtTrigger = "Captain Kromcrush's Retaliation hits/crits you for",
 	retaliationHurtMessage = "I'm an idiot taking damage from Retaliation",
 	
-	addsTrigger = "Help me crush these punys",
+	addsTrigger = "help me * crush",
 	addsUpMessage = "Adds are up!",
 } end)
 
@@ -96,19 +96,19 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["fearTrigger"]) or string.find(msg, L["fearTrigger2"]) then
+	if BigWigs:Reads(msg, L["fearTrigger"]) or BigWigs:Reads(msg, L["fearTrigger2"]) then
 		self:Fear()
 	end
-	if string.find(msg, L["addsTrigger"]) then
+	if BigWigs:Reads(msg, L["addsTrigger"]) then
 		self:AddsUp()
 	end
-	if string.find(msg, L["retaliationUpTrigger"]) then
+	if BigWigs:Reads(msg, L["retaliationUpTrigger"]) then
 		self:RetaliationUp()
 	end
-	if string.find(msg, L["retaliationDownTrigger"]) then
+	if BigWigs:Reads(msg, L["retaliationDownTrigger"]) then
 		self:RetaliationDown()
 	end
-	if string.find(msg, L["retaliationHurtTrigger"]) then
+	if BigWigs:Reads(msg, L["retaliationHurtTrigger"]) then
 		self:RetaliationHurt()
 	end
 end

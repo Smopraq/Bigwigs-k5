@@ -95,22 +95,22 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["rain_run_trigger"]) then
+	if BigWigs:Reads(msg, L["rain_run_trigger"]) then
 		if self.db.profile.rain then
 			self:WarningSign(icon.rain, timer.rainTick)
 		end
 	end
-	if ((string.find(msg, L["curse_trigger"])) or (string.find(msg, L["curse_trigger2"]))) then
+	if ((BigWigs:Reads(msg, L["curse_trigger"])) or (BigWigs:Reads(msg, L["curse_trigger2"]))) then
 		self:Sync(syncName.curse)
 	end
-	if string.find(msg, L["rain_trigger"]) then
+	if BigWigs:Reads(msg, L["rain_trigger"]) then
 		if self.db.profile.rain then
 			self:Message(L["firewarn"], "Attention", true, "Alarm")
 			self:WarningSign(icon.rain, timer.rainDuration)
 		end
 	end
 	BigWigs:CheckForBossDeath(msg, self)
-	if string.find(msg, L["dead1"]) then
+	if BigWigs:Reads(msg, L["dead1"]) then
 		self:Sync(syncName.add .. " " .. tostring(flamewaker + 1))
 	end
 end

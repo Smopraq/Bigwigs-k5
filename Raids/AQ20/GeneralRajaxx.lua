@@ -18,15 +18,15 @@ L:RegisterTranslations("enUS", function() return {
 	thundercrash_name = "Thundercrash Alert",
 	thundercrash_desc = "Warn for Thundercrash",
 	
-	trigger0 = "Remember, Rajaxx, when I said I'd kill you last?",
-	trigger1 = "Kill first, ask questions later... Incoming!",
+	trigger0 = "Rajaxx * kill you last",
+	trigger1 = "kill first * questions later",
 	trigger2 = "?????",  -- There is no callout for wave 2 ><
-	trigger3 = "The time of our retribution is at hand! Let darkness reign in the hearts of our enemies!",
-	trigger4 = "No longer will we wait behind barred doors and walls of stone! No longer will our vengeance be denied! The dragons themselves will tremble before our wrath!",
-	trigger5 = "Fear is for the enemy! Fear and death!",
-	trigger6 = "Staghelm will whimper and beg for his life, just as his whelp of a son did! One thousand years of injustice will end this day!",
-	trigger7 = "Fandral! Your time has come! Go and hide in the Emerald Dream and pray we never find you!",
-	trigger8 = "Impudent fool! I will kill you myself!",
+	trigger3 = "time * our retribution",
+	trigger4 = "behind barred doors",
+	trigger5 = "fear is for * enemy",
+	trigger6 = "Staghelm will whimper",
+	trigger7 = "Fandral * time has come",
+	trigger8 = "impudent fool * kill you myself",
 	trigger10 = "I lied...",
 
 	shield_trigger ="gains Shield of Rajaxx",
@@ -94,19 +94,23 @@ function module:CheckForWipe()
 end
 
 function module:CHAT_MSG_SPELL_PERIODIC_CREATURE_BUFFS(msg)
-	if string.find(msg, L["shield_trigger"])then
+	if BigWigs:Reads(msg, L["shield_trigger"])then
 		self:Bar(L["shield"], timer.yeggethShield, icon.yeggethShield)
 	end
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if self.db.profile.wave and msg and self.warnsets[msg] then
-		self:Message(self.warnsets[msg], "Urgent")
+	if not self.db.profile.wave then return end
+	for trigger, warning in pairs(self.warnsets) do
+		if BigWigs:Reads(msg, trigger) then
+			self:Message(warning, "Urgent")
+			return
+		end
 	end
 end
 
 function module:Event(msg)
-	if string.find(msg, L["thundercrash_trigger"]) then
+	if BigWigs:Reads(msg, L["thundercrash_trigger"]) then
 		self:Sync(syncName.thundercrash)
 	end
 end

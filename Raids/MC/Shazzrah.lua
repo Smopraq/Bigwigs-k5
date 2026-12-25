@@ -35,16 +35,16 @@ L:RegisterTranslations("enUS", function() return {
 	-- Neither client prints "Gate of Shazzrah" (16 recorded Kronos V kills). The blink shows in the targets of
 	-- his Arcane Explosion instead, see BlinkCheck.
 	explosion_trigger = "Shazzrah's Arcane Explosion",
-	explosion_hit = "Explosion hits (.-) for ",
-	explosion_crit = "Explosion crits (.-) for ",
-	explosion_resist = "Explosion was resisted by (.+)%.",
-	explosion_resist_you = "Explosion was resisted%.",
-	explosion_absorb = "Explosion is absorbed by (.+)%.",
+	explosion_hit = "Explosion hits (.-) for",
+	explosion_crit = "Explosion crits (.-) for",
+	explosion_resist = "Explosion was resisted by (.+)",
+	explosion_resist_you = "Explosion was resisted$",
+	explosion_absorb = "Explosion is absorbed by (.+)",
 	explosion_absorb_you = "^You absorb Shazzrah",
-	melee_hit = "^Shazzrah hits (.-) for ",
-	melee_crit = "^Shazzrah crits (.-) for ",
-	melee_miss = "^Shazzrah misses (.+)%.",
-	melee_avoid = "^Shazzrah attacks%. (.-) ",
+	melee_hit = "^Shazzrah hits (.-) for",
+	melee_crit = "^Shazzrah crits (.-) for",
+	melee_miss = "^Shazzrah misses (.+)",
+	melee_avoid = "^Shazzrah attacks (.-) dodges/dodge/parries/parry/blocks/block/absorbs/absorb/resists/resist/evades/evade",
 	you = "you",
 	blink_warn = "Blink - next one in 44 to 50 seconds!",
 	blink_soon_warn = "Blink possible in 3 seconds!",	
@@ -60,11 +60,11 @@ L:RegisterTranslations("enUS", function() return {
 	deaden_resisted = "(%d+) resisted",
 	deaden_absorbed = "(%d+) absorbed",
 	deaden_wand = " Shoot ", -- wand damage varies too much to compare
-	deaden_purge = " Purge on Shazzrah%.",
-	deaden_dispel = " Dispel Magic on Shazzrah%.",
+	deaden_purge = "Purge on Shazzrah",
+	deaden_dispel = "Dispel Magic on Shazzrah",
 	
 	curse_trigger = "afflicted by Shazzrah",
-	curse_trigger2 = "Shazzrah(.+) Curse was resisted",
+	curse_trigger2 = "Shazzrah's Curse was resisted",
 	curse_warn = "Shazzrah's Curse! Decurse NOW!",
 	curse_bar = "Shazzrah's Curse",
 	
@@ -205,10 +205,10 @@ end
 
 -- First capture of the first pattern that matches, "You"/"you" as one name
 local function FindName(msg, p1, p2, p3, p4)
-	local _, _, name = string.find(msg, p1)
-	if not name then _, _, name = string.find(msg, p2) end
-	if not name then _, _, name = string.find(msg, p3) end
-	if not name then _, _, name = string.find(msg, p4) end
+	local _, _, name = BigWigs:Reads(msg, p1)
+	if not name then _, _, name = BigWigs:Reads(msg, p2) end
+	if not name then _, _, name = BigWigs:Reads(msg, p3) end
+	if not name then _, _, name = BigWigs:Reads(msg, p4) end
 	if name == "You" then name = L["you"] end
 	return name
 end
@@ -219,7 +219,7 @@ end
 
 function module:Explosion(msg)
 	local name = FindName(msg, L["explosion_hit"], L["explosion_crit"], L["explosion_resist"], L["explosion_absorb"])
-	if not name and (string.find(msg, L["explosion_resist_you"]) or string.find(msg, L["explosion_absorb_you"])) then
+	if not name and (BigWigs:Reads(msg, L["explosion_resist_you"]) or BigWigs:Reads(msg, L["explosion_absorb_you"])) then
 		name = L["you"]
 	end
 	if not name then return end
@@ -263,7 +263,7 @@ end
 -- 1.12 only: Deaden Magic went up when two players' spells hit for half, and is gone at a Purge or Dispel Magic
 -- or when two spells hit for full again.
 function module:SpellOnBoss(msg)
-	if string.find(msg, L["deaden_purge"]) or string.find(msg, L["deaden_dispel"]) then
+	if BigWigs:Reads(msg, L["deaden_purge"]) or BigWigs:Reads(msg, L["deaden_dispel"]) then
 		self:SetDeaden(false)
 		self:Sync(syncName.deadenOver)
 		return
@@ -305,15 +305,15 @@ function module:SpellOnBoss(msg)
 end
 
 function module:Event(msg)
-	if string.find(msg, L["explosion_trigger"], 1, true) then
+	if BigWigs:Reads(msg, L["explosion_trigger"]) then
 		self:Explosion(msg)
-	elseif (string.find(msg, L["deaden_trigger"])) then
+	elseif (BigWigs:Reads(msg, L["deaden_trigger"])) then
 		self:Sync(syncName.deaden)
-	elseif (string.find(msg, L["deaden_over_trigger"])) then
+	elseif (BigWigs:Reads(msg, L["deaden_over_trigger"])) then
 		self:Sync(syncName.deadenOver)
-	elseif (string.find(msg, L["cs_trigger2"]) or string.find(msg, L["cs_trigger"])) then
+	elseif (BigWigs:Reads(msg, L["cs_trigger2"]) or BigWigs:Reads(msg, L["cs_trigger"])) then
 		self:Sync(syncName.cs)
-	elseif (string.find(msg, L["curse_trigger"]) or string.find(msg, L["curse_trigger2"])) then
+	elseif (BigWigs:Reads(msg, L["curse_trigger"]) or BigWigs:Reads(msg, L["curse_trigger2"])) then
 		self:Sync(syncName.curse)
 	end
 end

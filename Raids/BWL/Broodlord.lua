@@ -41,7 +41,7 @@ L:RegisterTranslations("enUS", function() return {
 	sounds_name = "Blastwave over sound alert",
 	sounds_desc = "Sound effect when blastwave happenned",
 	
-	engage_trigger = "None of your kind should be here",
+	engage_trigger = "none of your kind * here",
 	
 	ms_trigger = "^(.+) (.+) afflicted by Mortal Strike",
 	ms_trigger2 = "Lashlayer's Mortal Strike",
@@ -171,7 +171,7 @@ function module:UNIT_HEALTH(msg)
 end
 
 function module:Event(msg)
-	local _, _, name, detect = string.find(msg, L["ms_trigger"])
+	local _, _, name, detect = BigWigs:Reads(msg, L["ms_trigger"])
 	if name and detect and self.db.profile.ms then
 		MS = name
 		lastMS = GetTime()
@@ -184,7 +184,7 @@ function module:Event(msg)
 			self:Message(string.format(L["ms_warn_other"], name), "Core", true, "Alarm")
 			self:Bar(string.format(L["ms_bar"], name), timer.mortalStrike, icon.mortalStrike, true, "Black")
 		end
-	elseif string.find(msg, L["bw_trigger"]) and self.db.profile.bw then
+	elseif BigWigs:Reads(msg, L["bw_trigger"]) and self.db.profile.bw then
 		if GetTime() - lastBlastWave > 5 then
 			self:IntervalBar(L["bw_bar"], timer.earliestBlastWave, timer.latestBlastWave, icon.blastWave, true, "Red")
 			if playerClass == "WARRIOR" or playerClass == "ROGUE" then
@@ -195,13 +195,13 @@ function module:Event(msg)
 		end
 		lastBlastWave = GetTime()
 	end
-	if string.find(msg, L["cleave_trigger"]) and self.db.profile.cleave then
+	if BigWigs:Reads(msg, L["cleave_trigger"]) and self.db.profile.cleave then
 		if GetTime() - lastCleave > 3 then
 			self:Bar(L["cleave_bar"], timer.cleave, icon.cleave, true, "Orange")
 		end
 		lastCleave = GetTime()
 	end
-	if string.find(msg, L["knock_trigger"]) and self.db.profile.knock then
+	if BigWigs:Reads(msg, L["knock_trigger"]) and self.db.profile.knock then
 		if GetTime() - lastKnock > 5 then
 			self:Bar(L["knock_bar"], timer.knockAwayInterval, icon.knockAway, true, "White")
 			if self.db.profile.knockwarn then
@@ -210,7 +210,7 @@ function module:Event(msg)
 			end
 		end
 		lastKnock = GetTime()
-	elseif string.find(msg, L["ms_trigger2"]) and self.db.profile.ms then
+	elseif BigWigs:Reads(msg, L["ms_trigger2"]) and self.db.profile.ms then
 		self:IntervalBar(L["msnext_bar"], timer.earliestMortalStrike, timer.latestMortalStrike, icon.mortalStrike)
 	end
 end

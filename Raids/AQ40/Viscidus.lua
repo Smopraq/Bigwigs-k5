@@ -29,11 +29,11 @@ L:RegisterTranslations("enUS", function() return {
 	freeze_desc = "Warn for the different frozen states",
 
 	slow_trigger 	= "begins to slow",
-	freeze_trigger 	= "is freezing up",
-	frozen_trigger 	= "is frozen solid",
+	freeze_trigger 	= "freezing up",
+	frozen_trigger 	= "frozen solid",
 	crack_trigger 	= "begins to crack",
-	shatter_trigger = "looks ready to shatter",
-	explode_trigger	= "explodes!",
+	shatter_trigger = "ready to shatter",
+	explode_trigger	= "explodes",
 	volley_trigger	= "afflicted by Poison Bolt Volley",
 	toxin_trigger 	= "^([^%s]+) ([^%s]+) afflicted by Toxin%.$",
 
@@ -160,10 +160,10 @@ end
 ------------------------------
 
 function module:CheckVis(arg1)
-	if self.db.profile.volley and string.find(arg1, L["volley_trigger"]) then
+	if self.db.profile.volley and BigWigs:Reads(arg1, L["volley_trigger"]) then
 		self:IntervalBar(L["volley_bar"], timer.earliestVolley, timer.latestVolley, icon.volley)
-	elseif string.find(arg1, L["toxin_trigger"]) then
-		local _,_, pl, ty = string.find(arg1, L["toxin_trigger"])
+	elseif BigWigs:Reads(arg1, L["toxin_trigger"]) then
+		local _,_, pl, ty = BigWigs:Reads(arg1, L["toxin_trigger"])
 		if (pl and ty) then
 			if self.db.profile.toxinyou and pl == L["you"] and ty == L["are"] then
 				self:Message(L["toxin_self_warn"], "Personal", true, "RunAway")
@@ -178,7 +178,7 @@ function module:CheckVis(arg1)
 end
 
 function module:Event(msg)
-	if string.find(msg, L["hit_trigger"]) then
+	if BigWigs:Reads(msg, L["hit_trigger"]) then
 		if not BigWigs:KTM_IsTarget("Viscidus") then
 			if UnitName("target") == "Viscidus" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
 				BigWigs:KTM_SetTarget("Viscidus")
@@ -190,10 +190,10 @@ end
 function module:Emote(arg1)
 	BigWigs:Debug("Emote: "..arg1)
 	if not self.db.profile.freeze then return end
-	if string.find(arg1, L["frozen_trigger"]) then
+	if BigWigs:Reads(arg1, L["frozen_trigger"]) then
 		self:Message(L["frozen_warn"], "Important")
 		self:Message(L["frozen_warn2"], "Important")
-	elseif string.find(arg1, L["explode_trigger"]) then
+	elseif BigWigs:Reads(arg1, L["explode_trigger"]) then
 		self:Message(L["explode_warn"], "Important")
 		self:Bar(L["dpsgo_bar"], timer.killslimes, icon.killslimes)
 		self:DelayedMessage(timer.killslimes, L["dpsout_warn"], "Urgent", nil, nil, true)

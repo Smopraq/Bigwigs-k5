@@ -31,7 +31,7 @@ L:RegisterTranslations("enUS", function() return {
 
 	cursewarn = "Curses removed! RENEW CURSES",
 	cursebar = "Remove Curse",
-	cursetrigger  = "Loatheb's Curse (.+) is removed.",
+	cursetrigger  = "Loatheb's Curse * is removed",
 
 
 	doomtimerbar = "Doom every 15sec",
@@ -190,13 +190,13 @@ function module:OnDisengage()
 end
 
 function module:Event( msg )
-	if string.find(msg, L["doomtrigger"]) then
+	if BigWigs:Reads(msg, L["doomtrigger"]) then
 		self:Sync(syncName.doom .. " " .. tostring(numDoom + 1))
 	end
 end
 
 function module:CurseEvent( msg )
-	if string.find(msg, L["cursetrigger"]) then
+	if BigWigs:Reads(msg, L["cursetrigger"]) then
 		self:Sync(syncName.curse)
 	end
 end

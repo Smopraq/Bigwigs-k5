@@ -46,16 +46,16 @@ L:RegisterTranslations("enUS", function() return {
 	sounds_desc = "Sound effect when you should sheep",
 	
 	curse_trigger = "afflicted by Lucifron",
-	curse_trigger2 = " Lucifron(.*) Curse was resisted",
+	curse_trigger2 = "Lucifron's Curse was resisted",
 	
 	doom_trigger = "afflicted by Impending Doom",
-	doom_trigger2 = "s Impending Doom was resisted",
+	doom_trigger2 = "Impending Doom was resisted",
 	doom_warn_soon = "5 seconds until Impending Doom!",
 	doom_warn_now = "Impending Doom - 15 seconds until next!",
 	doom_bar = "Impending Doom",
 	
-	shock_trigger = "s Shadow Shock hits",
-	shock_trigger2 = "s Shadow Shock was resisted",
+	shock_trigger = "Shadow Shock hits/crits",
+	shock_trigger2 = "Shadow Shock was resisted",
 	shock_bar = "Shadow Shock",
 		
 	curse_warn_soon = "5 seconds until Lucifron's Curse!",
@@ -151,20 +151,20 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	local _,_,mindcontrolother,_ = string.find(msg, L["mindcontrolother_trigger"])
-	local _,_,mindcontrolotherend,_ = string.find(msg, L["mindcontrolotherend_trigger"])
-	local _,_,mindcontrolotherdeath,_ = string.find(msg, L["deathother_trigger"])
-	if ((string.find(msg, L["curse_trigger"])) or (string.find(msg, L["curse_trigger2"]))) then
+	local _,_,mindcontrolother,_ = BigWigs:Reads(msg, L["mindcontrolother_trigger"])
+	local _,_,mindcontrolotherend,_ = BigWigs:Reads(msg, L["mindcontrolotherend_trigger"])
+	local _,_,mindcontrolotherdeath,_ = BigWigs:Reads(msg, L["deathother_trigger"])
+	if ((BigWigs:Reads(msg, L["curse_trigger"])) or (BigWigs:Reads(msg, L["curse_trigger2"]))) then
 		self:Sync(syncName.curse)
-	elseif ((string.find(msg, L["doom_trigger"])) or (string.find(msg, L["doom_trigger2"]))) then
+	elseif ((BigWigs:Reads(msg, L["doom_trigger"])) or (BigWigs:Reads(msg, L["doom_trigger2"]))) then
 		self:Sync(syncName.doom)
-	elseif ((string.find(msg, L["shock_trigger"])) or (string.find(msg, L["shock_trigger2"]))) then
+	elseif ((BigWigs:Reads(msg, L["shock_trigger"])) or (BigWigs:Reads(msg, L["shock_trigger2"]))) then
 		self:Sync(syncName.shock)
-	elseif string.find(msg, L["mindcontrolyou_trigger"]) then
+	elseif BigWigs:Reads(msg, L["mindcontrolyou_trigger"]) then
 		self:Sync(syncName.mc .. UnitName("player"))
-	elseif string.find(msg, L["mindcontrolyouend_trigger"]) then
+	elseif BigWigs:Reads(msg, L["mindcontrolyouend_trigger"]) then
 		self:Sync(syncName.mcEnd .. UnitName("player"))
-	elseif string.find(msg, L["deathyou_trigger"]) then
+	elseif BigWigs:Reads(msg, L["deathyou_trigger"]) then
 		self:Sync(syncName.mcEnd .. UnitName("player"))
 	elseif mindcontrolother then
 		self:Sync(syncName.mc .. mindcontrolother)
@@ -185,10 +185,10 @@ function module:Event(msg)
 	elseif mindcontrolotherdeath then
 		self:Sync(syncName.mcEnd .. mindcontrolotherdeath)
 	end
-	if string.find(msg, L["deadaddtrigger"]) then
+	if BigWigs:Reads(msg, L["deadaddtrigger"]) then
 		self:Sync(syncName.add .. " " .. tostring(self.protector + 1))
 	else
-		local _,_,mindcontrolotherdeath,_ = string.find(msg, L["deathother_trigger"])
+		local _,_,mindcontrolotherdeath,_ = BigWigs:Reads(msg, L["deathother_trigger"])
 		if mindcontrolotherdeath then
 			self:Sync(syncName.mcEnd .. mindcontrolotherdeath)
 		end

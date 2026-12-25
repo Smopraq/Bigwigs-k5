@@ -46,7 +46,7 @@ L:RegisterTranslations("enUS", function() return {
 	icon_name = "Raid Icon on Mind Control",
 	icon_desc = "Place a raid icon on the mind controlled player for the duration of the debuff.\n\n(Requires assistant or higher)",
 	
-	start_trigger = "Intruders have breached",
+	start_trigger = "intruders * breached",
 	start_message = "Phase 1",
 	
 	mobs_soon = "First Wave in 5sec!",
@@ -80,7 +80,7 @@ L:RegisterTranslations("enUS", function() return {
 	egg_message = "%d/30 eggs destroyed!",
 	egg_bar = "Destroy Egg",
 	
-	phase2_trigger = "I'm free! That device shall never torment me again!",
+	phase2_trigger = "free * device * torment",
 	phase2_message = "Phase 2",
 	
 	volley_trigger = "Razorgore the Untamed begins to cast Fireball Volley\.",
@@ -92,9 +92,9 @@ L:RegisterTranslations("enUS", function() return {
 	
 	warstomp_bar = "War Stomp",
 	
-	destroyegg_yell1 = "You'll pay for forcing me to do this!",
-	destroyegg_yell2 = "Fools! These eggs are more precious than you know!",
-	destroyegg_yell3 = "No - not another one! I'll have your heads for this atrocity!",
+	destroyegg_yell1 = "pay for forcing me",
+	destroyegg_yell2 = "fools * eggs * precious",
+	destroyegg_yell3 = "not another * heads * atrocity",
 } end)
 
 local timer = {
@@ -203,7 +203,7 @@ end
 
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 	BigWigs:CheckForBossDeath(msg, self)
-	if (msg == string.format(UNITDIESOTHER, controller)) then
+	if (BigWigs:ReadsDeath(msg, controller)) then
 		doCheckForWipe = false
 		self:ScheduleEvent("startRazorgoreWipeCheck", function()
 			doCheckForWipe = true
@@ -230,7 +230,7 @@ function module:CheckForWipe(event)
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if string.find(msg, L["start_trigger"]) then
+	if BigWigs:Reads(msg, L["start_trigger"]) then
 		-- fresh pull: forget any carried-over count
 		eggState.count = 0
 		if self.eggs ~= 0 then
@@ -239,7 +239,7 @@ function module:CHAT_MSG_MONSTER_YELL(msg)
 		end
 	end
 	-- 1.14.2 counts every egg from the combat log, so the yells (half of the eggs) would count twice there.
-	if not useCombatLog and (msg == L["destroyegg_yell1"] or msg == L["destroyegg_yell2"] or msg == L["destroyegg_yell3"]) then
+	if not useCombatLog and (BigWigs:Reads(msg, L["destroyegg_yell1"]) or BigWigs:Reads(msg, L["destroyegg_yell2"]) or BigWigs:Reads(msg, L["destroyegg_yell3"])) then
 		self:EggDestroyed(self.eggs + 1, true)
 	end
 end
@@ -296,22 +296,22 @@ end
 --end
 		
 function module:Events(msg)
-	local _, _, mcother = string.find(msg, L["mindcontrolother_trigger"])
-	local _, _, mcotherend = string.find(msg, L["mindcontrolotherend_trigger"])
-	local _, _, polyother = string.find(msg, L["polymorphother_trigger"])
-	local _, _, polyotherend = string.find(msg, L["polymorphotherend_trigger"])
-	local _, _, orbother = string.find(msg, L["orbcontrolother_trigger"])
+	local _, _, mcother = BigWigs:Reads(msg, L["mindcontrolother_trigger"])
+	local _, _, mcotherend = BigWigs:Reads(msg, L["mindcontrolotherend_trigger"])
+	local _, _, polyother = BigWigs:Reads(msg, L["polymorphother_trigger"])
+	local _, _, polyotherend = BigWigs:Reads(msg, L["polymorphotherend_trigger"])
+	local _, _, orbother = BigWigs:Reads(msg, L["orbcontrolother_trigger"])
 	if self.db.profile.icon then
 		if mcother then
 			self:Icon(mcother)
-		elseif msg == L["mindcontrolyou_trigger"] then
+		elseif BigWigs:Reads(msg, L["mindcontrolyou_trigger"]) then
 			self:Icon(UnitName("player"))
-		elseif mcotherend or msg == L["mindcontrolyouend_trigger"] or deathother or msg == L["deathyou_trigger"] then
+		elseif mcotherend or BigWigs:Reads(msg, L["mindcontrolyouend_trigger"]) or deathother or BigWigs:Reads(msg, L["deathyou_trigger"]) then
 			self:RemoveIcon()
 		end
 	end
 	if self.db.profile.mc then
-		if msg == L["mindcontrolyou_trigger"] then
+		if BigWigs:Reads(msg, L["mindcontrolyou_trigger"]) then
 			self:Message(L["mindcontrol_message_you"], "Important")
 			self:Bar(string.format(L["mindcontrol_bar"], UnitName("player")), timer.mc, "Spell_Shadow_ShadowWordDominate", true, "black")
 			self:SetCandyBarOnClick("BigWigsBar "..string.format(L["mindcontrol_bar"], UnitName("player")), function(name, button, extra) BigWigsK5Compat:TargetByName(extra) end, UnitName("player"))
@@ -319,14 +319,14 @@ function module:Events(msg)
 			self:Message(string.format(L["mindcontrol_message"], mcother), "Important")
 			self:Bar(string.format(L["mindcontrol_bar"], mcother), timer.mc, "Spell_Shadow_ShadowWordDominate", true, "black")
 			self:SetCandyBarOnClick("BigWigsBar "..string.format(L["mindcontrol_bar"], mcother), function(name, button, extra) BigWigsK5Compat:TargetByName(extra) end, mcother)
-		elseif string.find(msg, L["mindcontrolyouend_trigger"]) then
+		elseif BigWigs:Reads(msg, L["mindcontrolyouend_trigger"]) then
 			self:RemoveBar(string.format(L["mindcontrol_bar"], UnitName("player")))
 		elseif mcotherend then
 			self:RemoveBar(string.format(L["mindcontrol_bar"], mcotherend))
 		end
 	end
 	if self.db.profile.polymorph then
-		if msg == L["polymorphyou_trigger"] then
+		if BigWigs:Reads(msg, L["polymorphyou_trigger"]) then
 			self:Message(L["polymorph_message_you"], "Important")
 			self:Bar(string.format(L["polymorph_bar"], UnitName("player")), timer.polymorph, "Spell_Nature_Brilliance", true, "cyan")
 			self:SetCandyBarOnClick("BigWigsBar "..string.format(L["polymorph_bar"], UnitName("player")), function(name, button, extra) BigWigsK5Compat:TargetByName(extra) end, UnitName("player"))
@@ -334,7 +334,7 @@ function module:Events(msg)
 			self:Message(string.format(L["polymorph_message"], polyother), "Important")
 			self:Bar(string.format(L["polymorph_bar"], polyother), timer.polymorph, "Spell_Nature_Brilliance", true, "cyan")
 			self:SetCandyBarOnClick("BigWigsBar "..string.format(L["polymorph_bar"], polyother), function(name, button, extra) BigWigsK5Compat:TargetByName(extra) end, polyother)
-		elseif msg == L["polymorphyouend_trigger"] then
+		elseif BigWigs:Reads(msg, L["polymorphyouend_trigger"]) then
 			self:RemoveBar(string.format(L["polymorph_bar"], UnitName("player")))
 		elseif polyotherend then
 			self:RemoveBar(string.format(L["polymorph_bar"], polyotherend))
@@ -343,26 +343,26 @@ function module:Events(msg)
 	if self.db.profile.orb then
 		if orbother then
 			self:Sync(syncName.orb .. orbother)
-		elseif msg == L["orbcontrolyou_trigger"] then
+		elseif BigWigs:Reads(msg, L["orbcontrolyou_trigger"]) then
 			self:Sync(syncName.orb .. UnitName("player"))
 		end
 	end
-	if self.db.profile.conflagration and string.find(msg, L["conflagration_trigger"]) then
+	if self.db.profile.conflagration and BigWigs:Reads(msg, L["conflagration_trigger"]) then
 		self:Bar(L["conflagration_bar"], timer.conflagrate, "Spell_Fire_Incinerate", true, "red")
 	end
-	if string.find(msg, L["egg_trigger"]) then
+	if BigWigs:Reads(msg, L["egg_trigger"]) then
 		self:Sync(syncName.eggStart)
 	end
 end
 
 function module:CHAT_MSG_SPELL_FRIENDLYPLAYER_DAMAGE(msg)
-	if self.db.profile.fireballvolley and msg == L["volley_trigger"] then
+	if self.db.profile.fireballvolley and BigWigs:Reads(msg, L["volley_trigger"]) then
 		self:Bar(L["volley_bar"], timer.volley, icon.volley, true, "blue")
 	end
 end
 
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE(msg)
-	if msg == L["volley_trigger"] then
+	if BigWigs:Reads(msg, L["volley_trigger"]) then
 		self:Sync(syncName.volley)
 	end
 end

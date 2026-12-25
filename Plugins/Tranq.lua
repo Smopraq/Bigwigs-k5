@@ -4,7 +4,7 @@ assert(BigWigs, "BigWigs not found!")
 local L = AceLibrary("AceLocale-2.2"):new("BigWigsTranq")
 
 L:RegisterTranslations("enUS", function() return {
-	CHAT_MSG_SPELL_SELF_BUFF = "You fail to dispel (.+)'s Frenzy.",
+	CHAT_MSG_SPELL_SELF_BUFF = "You fail to dispel (.+)'s Frenzy",
 	CHAT_MSG_SPELL_SELF_DAMAGE = "You cast Tranquilizing Shot on (.+).",
 
 	["Tranq - %s"] = true,
@@ -51,7 +51,7 @@ end
 function BigWigsTranq:CHAT_MSG_SPELL_SELF_BUFF(msg)
 	if not msg then
 		self:Debug("CHAT_MSG_SPELL_SELF_BUFF: msg is nil")
-	elseif string.find(msg, L["CHAT_MSG_SPELL_SELF_BUFF"]) then
+	elseif BigWigs:Reads(msg, L["CHAT_MSG_SPELL_SELF_BUFF"]) then
 		self:TriggerEvent("BigWigs_SendSync", "TranqShotFail "..UnitName("player"))
 	end
 end
@@ -59,7 +59,7 @@ end
 function BigWigsTranq:CHAT_MSG_SPELL_SELF_DAMAGE(msg)
 	if not msg then
 		self:Debug("CHAT_MSG_SPELL_SELF_DAMAGE: msg is nil")
-	elseif string.find(msg, L["CHAT_MSG_SPELL_SELF_DAMAGE"]) then
+	elseif BigWigs:Reads(msg, L["CHAT_MSG_SPELL_SELF_DAMAGE"]) then
 		self:TriggerEvent("BigWigs_SendSync", "TranqShotFired "..UnitName("player"))
 	end
 end

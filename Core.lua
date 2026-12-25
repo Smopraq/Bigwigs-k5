@@ -393,6 +393,203 @@ function BigWigs.modulePrototype:SendBossDeathSync()
 	end
 end
 
+--------------------------------
+--      Reading game texts    --
+--------------------------------
+-- Every trigger that listens to a yell, emote, say, system or combat text goes through BigWigs:Reads.
+-- It compares the words that carry the meaning, not the exact text: capitals, punctuation, extra spaces
+-- and the small words in FILLER never matter.
+-- How a trigger is written:
+--   under attack       these words, right after each other
+--   tower * attack     * = any words, or none, in between
+--   hits/crits         one of these words
+--   fail*              a word that begins with "fail"
+--   (.+) (.-) (%a+)    returns the words found there: as many as possible, as few as possible, one word
+--   (Horde/Alliance)   returns which of these words it was
+--   ^ and $            the text starts, or ends, here
+local WORD = "[%w\128-\255]+"
+local FILLER = {the = true, a = true, an = true, of = true, to = true, s = true}
+
+local heard                       -- the text that is split into the tables below
+local count = 0                   -- its number of words
+local words, from, till = {}, {}, {} -- lower case word, first and last character of each word
+local has = {}                    -- [word] = true
+local capFrom, capTill = {}, {}   -- [capture] = first and last word
+local triggers = {}               -- [trigger text] = steps
+
+local function Listen(msg)
+	if msg == heard then return end
+	for w in pairs(has) do has[w] = nil end
+	count = 0
+	local low = string.lower(msg)
+	local s, e = string.find(low, WORD)
+	while s do
+		count = count + 1
+		words[count], from[count], till[count] = string.sub(low, s, e), s, e
+		has[words[count]] = true
+		s, e = string.find(low, WORD, e + 1)
+	end
+	heard = msg
+end
+
+-- "hits/crits" or "fail*": a step that takes one word out of a few
+local function Choice(text)
+	local step = {word = {}}
+	local pos, n, last = 1, 0, nil
+	while true do
+		local s, e, w = string.find(text, "([^/]+)", pos)
+		if not s then break end
+		if string.sub(w, -1) == "*" then
+			step.begins = string.sub(w, 1, -2)
+		else
+			step.word[w] = true
+			n, last = n + 1, w
+		end
+		pos = e + 1
+	end
+	if n == 1 and not step.begins then step.only = last end
+	return step
+end
+
+local function Understand(trigger)
+	local t = {captures = 0, first = string.sub(trigger, 1, 1) == "^", last = string.sub(trigger, -1) == "$"}
+	local text = string.lower(trigger)
+	local pos, len, n, filler = 1, string.len(text), 0, false
+	while pos <= len do
+		local c = string.sub(text, pos, pos)
+		local step
+		if c == "%" then -- an escaped sign
+			pos = pos + 2
+		elseif c == "(" then
+			local close = string.find(text, ")", pos, true) or len + 1
+			local inside = string.sub(text, pos + 1, close - 1)
+			if string.find(inside, "/", 1, true) then
+				step = Choice(inside)
+			elseif inside == ".+" or inside == ".*" then
+				step = {many = true}
+			elseif inside == ".-" then
+				step = {many = true, few = true}
+			else
+				step = {one = true, number = inside == "%d+"}
+			end
+			t.captures = t.captures + 1
+			step.capture = t.captures
+			step.skip = filler
+			pos = close + 1
+		elseif c == "*" then
+			step = {gap = true}
+			pos = pos + 1
+		else
+			local _, e = string.find(text, "^[%w\128-\255/]+%*?", pos)
+			if e then
+				local w = string.sub(text, pos, e)
+				if FILLER[w] then
+					filler = true
+					if n > 0 then t[n].trim = true end
+				else
+					step = Choice(w)
+				end
+				pos = e + 1
+			else
+				pos = pos + 1
+			end
+		end
+		if step then
+			n = n + 1
+			t[n] = step
+			filler = false
+		end
+	end
+	t.n = n
+	return t
+end
+
+local function Fits(step, w)
+	return step.word[w] or (step.begins and string.sub(w, 1, string.len(step.begins)) == step.begins)
+end
+
+-- do the steps of trigger t from step i on fit the text from word m on?
+local function Follow(t, i, m)
+	if i > t.n then
+		if t.last then
+			while m <= count and FILLER[words[m]] do m = m + 1 end
+			return m > count
+		end
+		return true
+	end
+	local step = t[i]
+	if step.gap then
+		for k = m, count + 1 do
+			if Follow(t, i + 1, k) then return true end
+		end
+		return false
+	end
+	if step.word then
+		while m <= count and not Fits(step, words[m]) do
+			if not FILLER[words[m]] then return false end
+			m = m + 1
+		end
+		if m > count then return false end
+		if step.capture then capFrom[step.capture], capTill[step.capture] = m, m end
+		return Follow(t, i + 1, m + 1)
+	end
+	if step.skip then
+		while m < count and FILLER[words[m]] do m = m + 1 end
+	end
+	if m > count then return false end
+	if step.one then
+		if step.number and not string.find(words[m], "^%d+$") then return false end
+		capFrom[step.capture], capTill[step.capture] = m, m
+		return Follow(t, i + 1, m + 1)
+	end
+	local k, stop, add = count, m, -1
+	if step.few then k, stop, add = m, count, 1 end
+	for e = k, stop, add do
+		if Follow(t, i + 1, e + 1) then
+			while step.trim and e > m and FILLER[words[e]] do e = e - 1 end
+			capFrom[step.capture], capTill[step.capture] = m, e
+			return true
+		end
+	end
+	return false
+end
+
+local function Captured(t, i)
+	if i > t.captures then return nil end
+	return string.sub(heard, from[capFrom[i]], till[capTill[i]])
+end
+
+-- Does this text say what the trigger means? Returns like string.find: start, end, captures. nil when it does not.
+function BigWigs:Reads(msg, trigger)
+	if type(msg) ~= "string" or type(trigger) ~= "string" then return nil end
+	local t = triggers[trigger]
+	if not t then
+		t = Understand(trigger)
+		triggers[trigger] = t
+	end
+	if t.n == 0 then return nil end
+	Listen(msg)
+	for i = 1, t.n do
+		if t[i].only and not has[t[i].only] then return nil end
+	end
+	local stop = count
+	if t.first or t[1].many then stop = 1 end
+	for m = 1, stop do
+		if Follow(t, 1, m) then
+			return 1, string.len(msg), Captured(t, 1), Captured(t, 2), Captured(t, 3), Captured(t, 4), Captured(t, 5)
+		end
+	end
+	return nil
+end
+
+-- Does this death line say that exactly this mob died? ("Shade of Taerar dies." is not Taerar.)
+function BigWigs:ReadsDeath(msg, name)
+	return self:Reads(msg, "^" .. string.format(UNITDIESOTHER, name) .. "$")
+end
+function BigWigs:ReadsSlain(msg, name)
+	return self:Reads(msg, "^" .. string.format(L["You have slain %s!"], name) .. "$")
+end
+
 -- event handler
 local yellTriggers = {} -- [i] = {yell, bossmod}
 function BigWigs.modulePrototype:RegisterYellEngage(yell)
@@ -403,7 +600,7 @@ function BigWigs:CHAT_MSG_MONSTER_YELL(msg)
 	for i=1, table.getn(yellTriggers) do
 		local yell  = yellTriggers[i][1]
 		local mod   = yellTriggers[i][2]
-		if string.find(msg, yell) then
+		if self:Reads(msg, yell) then
 			-- enable and engage
 			self:EnableModule(mod:ToString())
 			--self:TriggerEvent("BigWigs_SendSync", "BossEngaged "..self:ToString())
@@ -532,7 +729,7 @@ end
 
 function BigWigs:CheckForBossDeath(msg, module)
 	if module and module:IsBossModule() then
-		if msg == string.format(UNITDIESOTHER, module:ToString()) or msg == string.format(L["You have slain %s!"], module.translatedName) then
+		if self:ReadsDeath(msg, module:ToString()) or self:ReadsSlain(msg, module.translatedName) then
 			module:SendBossDeathSync()
 		end
 	end

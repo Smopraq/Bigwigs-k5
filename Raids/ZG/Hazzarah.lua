@@ -71,7 +71,7 @@ end
 ------------------------------
 
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_BUFF(msg)
-	if msg == L["nightmaresummon_trigger"] then
+	if BigWigs:Reads(msg, L["nightmaresummon_trigger"]) then
 		self:Sync(syncName.illusions)
 	end
 end

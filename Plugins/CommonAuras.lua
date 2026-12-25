@@ -329,7 +329,7 @@ function BigWigsCommonAuras:SpellStatus_SpellCastInstant(sId, sName, sRank, sFul
 end
 
 function BigWigsCommonAuras:CHAT_MSG_SPELL_PERIODIC_SELF_BUFFS(msg)
-	if string.find(msg, BS["Gift of Life"]) then
+	if BigWigs:Reads(msg, BS["Gift of Life"]) then
 		self:TriggerEvent("BigWigs_SendSync", "BWCALG")
 	end
 end

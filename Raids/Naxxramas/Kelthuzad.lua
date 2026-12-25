@@ -63,8 +63,7 @@ L:RegisterTranslations("enUS", function() return {
 	mc_bar = "Mind Control CD",
 	mindControlEffect_bar = " MC >ClickMe!<",
 
-	start_trigger = "Minions, servants, soldiers of the cold dark, obey the call of Kel'Thuzad!",
-	start_trigger1 = "Minions, servants, soldiers of the cold dark! Obey the call of Kel'Thuzad!",
+	start_trigger = "minions * servants * soldiers * obey * Kel'Thuzad",
 	start_bar = "Phase 1 Timer",
 
 	hit_trigger = "Kel'Thuzad hits",
@@ -72,14 +71,14 @@ L:RegisterTranslations("enUS", function() return {
 
 	phase1_warn = "Phase 1 ends in 20 seconds!",
 
-	phase2_trigger1 = "Pray for mercy!",
-	phase2_trigger2 = "Scream your dying breath!",
-	phase2_trigger3 = "The end is upon you!",
+	phase2_trigger1 = "pray for mercy",
+	phase2_trigger2 = "scream * dying breath",
+	phase2_trigger3 = "end is upon you",
 	phase2_warning = "Phase 2, Kel'Thuzad incoming!",
 	phase2_bar = "Kel'Thuzad Active!",
 
 	phase3_soon_warning = "Phase 3 soon!",
-	phase3_trigger = "Master! I require aid!",
+	phase3_trigger = "master * require aid",
 	phase3_warning = "Phase 3, Guardians incoming!",
 
 	guardians1_bar = "Guardian 1",
@@ -172,7 +171,6 @@ local mcDelay = 0
 local currentTime = 0
 
 module:RegisterYellEngage(L["start_trigger"])
-module:RegisterYellEngage(L["start_trigger1"])
 
 function module:OnRegister()
 	if BigWigsK5Compat.isVanilla then
@@ -267,16 +265,16 @@ function module:UNIT_HEALTH(msg)
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if ((msg == L["phase2_trigger1"]) or (msg == L["phase2_trigger2"]) or (msg == L["phase2_trigger3"])) then
+	if ((BigWigs:Reads(msg, L["phase2_trigger1"])) or (BigWigs:Reads(msg, L["phase2_trigger2"])) or (BigWigs:Reads(msg, L["phase2_trigger3"]))) then
 		self:Sync(syncName.phase2)
-	elseif string.find(msg, L["phase3_trigger"]) then
+	elseif BigWigs:Reads(msg, L["phase3_trigger"]) then
 		self:Sync(syncName.phase3)
 	end
 end
 
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 	BigWigs:CheckForBossDeath(msg, self)
-	local _,_, mob = string.find(msg, L["add_dead_trigger"])
+	local _,_, mob = BigWigs:Reads(msg, L["add_dead_trigger"])
 	if self.db.profile.addcount and (mob == "Unstoppable Abomination") then
 		self:Sync(syncName.abomination .. " " .. mob)
 	elseif self.db.profile.addcount and (mob == "Soul Weaver") then
@@ -287,22 +285,22 @@ function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 end
 
 function module:Event(msg)
-	if string.find(msg, L["hit_trigger"]) or string.find(msg, L["hit_trigger2"]) then
+	if BigWigs:Reads(msg, L["hit_trigger"]) or BigWigs:Reads(msg, L["hit_trigger2"]) then
 		if not BigWigs:KTM_IsTarget("Kel'Thuzad") then
 			if UnitName("target") == "Kel'Thuzad" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
 				BigWigs:KTM_SetTarget("Kel'Thuzad")
 			end
 		end
 	end
-	if string.find(msg, L["mindControlEffect_trigger"]) then
-		local _,_,mcPlayer = string.find(msg, L["mindControlEffect_trigger"])
+	if BigWigs:Reads(msg, L["mindControlEffect_trigger"]) then
+		local _,_,mcPlayer = BigWigs:Reads(msg, L["mindControlEffect_trigger"])
 		self:Sync(syncName.mindControl.." "..mcPlayer)
 	end
-	if string.find(msg, L["frostbolt_trigger"]) then
+	if BigWigs:Reads(msg, L["frostbolt_trigger"]) then
 		self:Sync(syncName.frostbolt)
 	end
-	if string.find(msg, L["frostblast_trigger"]) then
-		local _, _, sPlayer, sType = string.find(msg, L["frostblast_trigger"])
+	if BigWigs:Reads(msg, L["frostblast_trigger"]) then
+		local _, _, sPlayer, sType = BigWigs:Reads(msg, L["frostblast_trigger"])
 		if ( sPlayer and sType ) then
 			if ( sPlayer == "You" and sType == "are" ) then
 				self:Sync(syncName.frostblast.." "..UnitName("player"))
@@ -311,8 +309,8 @@ function module:Event(msg)
 			end
 		end
 	end
-	if string.find(msg, L["detonate_trigger"]) then
-		local _,_, dplayer, dtype = string.find( msg, L["detonate_trigger"])
+	if BigWigs:Reads(msg, L["detonate_trigger"]) then
+		local _,_, dplayer, dtype = BigWigs:Reads(msg, L["detonate_trigger"])
 		if dplayer and dtype then
 			if dplayer == L["you"] and dtype == L["are"] then
 				dplayer = UnitName("player")
@@ -320,7 +318,7 @@ function module:Event(msg)
 			self:Sync(syncName.detonate .. " ".. dplayer)
 		end
 	end
-	if string.find(msg, L["fissure_trigger"]) or string.find(msg, L["fissure_trigger2"]) then
+	if BigWigs:Reads(msg, L["fissure_trigger"]) or BigWigs:Reads(msg, L["fissure_trigger2"]) then
 		self:Sync(syncName.fissure)
 	end
 end

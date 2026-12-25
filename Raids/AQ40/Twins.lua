@@ -71,18 +71,18 @@ L:RegisterTranslations("enUS", function() return {
 	blizzard_warn = "Run from Blizzard!",
 
 
-	pull_trigger1 = "Ah, lambs to the slaughter.",
-	pull_trigger2 = "Prepare to embrace oblivion!",
-	pull_trigger3 = "Join me brother, there is blood to be shed.",
-	pull_trigger4 = "To decorate our halls.",
-	pull_trigger5 = "Let none survive!",
-	pull_trigger6 = "It's too late to turn away.",
-	pull_trigger7 = "Look brother, fresh blood.",
-	pull_trigger8 = "Like a fly in a web.",
-	pull_trigger9 = "Shall be your undoing!",
-	pull_trigger10 = "Your brash arrogance",
+	pull_trigger1 = "lambs * slaughter",
+	pull_trigger2 = "prepare * embrace oblivion",
+	pull_trigger3 = "join me * brother * blood",
+	pull_trigger4 = "decorate our halls",
+	pull_trigger5 = "let none survive",
+	pull_trigger6 = "too late * turn away",
+	pull_trigger7 = "look * brother * fresh blood",
+	pull_trigger8 = "like * fly * web",
+	pull_trigger9 = "shall be * undoing",
+	pull_trigger10 = "brash arrogance",
 
-	kill_trigger = "My brother...NO!",
+	kill_trigger = "my brother * no",
 } end )
 
 L:RegisterTranslations("deDE", function() return {
@@ -238,19 +238,19 @@ end
 ------------------------------
 
 function module:CheckForBossDeath(msg)
-	if msg == string.format(UNITDIESOTHER, veklor) or msg == string.format(UNITDIESOTHER, veknilash) then
+	if BigWigs:ReadsDeath(msg, veklor) or BigWigs:ReadsDeath(msg, veknilash) then
 		self:SendBossDeathSync()
 	end
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if string.find(msg, L["kill_trigger"]) then
+	if BigWigs:Reads(msg, L["kill_trigger"]) then
 		self:SendBossDeathSync()
 	end
 end
 
 function module:CHAT_MSG_SPELL_PERIODIC_SELF_DAMAGE(msg)
-	if string.find(msg, L["blizzard_trigger"]) then
+	if BigWigs:Reads(msg, L["blizzard_trigger"]) then
 		if self.db.profile.blizzard then
 			self:Message(L["blizzard_warn"], "Personal", true, "Alarm")
 			self:WarningSign(icon.blizzard, timer.blizzard)
@@ -259,23 +259,23 @@ function module:CHAT_MSG_SPELL_PERIODIC_SELF_DAMAGE(msg)
 end
 
 function module:CHAT_MSG_SPELL_AURA_GONE_SELF(msg)
-	if string.find(msg, L["blizzard_gone_trigger"]) then
+	if BigWigs:Reads(msg, L["blizzard_gone_trigger"]) then
 		self:RemoveWarningSign(icon.blizzard)
 	end
 end
 
 function module:CHAT_MSG_SPELL_PERIODIC_CREATURE_BUFFS(msg)
-	if (string.find(msg, L["porttrigger"])) then
+	if (BigWigs:Reads(msg, L["porttrigger"])) then
 		self:Sync(syncName.teleport)
 		self:DebugMessage("real port trigger")
 	end
-	if (string.find(msg, L["explodebugtrigger"]) and self.db.profile.bug) then
+	if (BigWigs:Reads(msg, L["explodebugtrigger"]) and self.db.profile.bug) then
 		self:Message(L["explodebugwarn"], "Personal", true)
 	end
 end
 
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_BUFF(msg)
-	if (not self.prior and (string.find(msg, L["healtrigger1"]) or string.find(msg, L["healtrigger2"])) and self.db.profile.heal) then
+	if (not self.prior and (BigWigs:Reads(msg, L["healtrigger1"]) or BigWigs:Reads(msg, L["healtrigger2"])) and self.db.profile.heal) then
 		self:Message(L["healwarn"], "Important")
 		self.prior = true
 		self:ScheduleEvent(function() module.prior = nil end, 10)
@@ -283,7 +283,7 @@ function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_BUFF(msg)
 end
 
 function module:CHAT_MSG_MONSTER_EMOTE(msg)
-	if (string.find(msg, L["enragetrigger"]) and self.db.profile.enrage) then
+	if (BigWigs:Reads(msg, L["enragetrigger"]) and self.db.profile.enrage) then
 		self:Message(L["enragewarn"], "Important")
 	end
 end

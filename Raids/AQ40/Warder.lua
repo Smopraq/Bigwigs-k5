@@ -114,13 +114,13 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["fearTrigger"]) then
+	if BigWigs:Reads(msg, L["fearTrigger"]) then
 		self:Sync(syncName.fear)
-	elseif string.find(msg, L["silenceTrigger"]) then
+	elseif BigWigs:Reads(msg, L["silenceTrigger"]) then
 		self:Sync(syncName.silence)
-	elseif string.find(msg, L["rootsTrigger"]) then
+	elseif BigWigs:Reads(msg, L["rootsTrigger"]) then
 		self:Sync(syncName.roots)
-	elseif string.find(msg, L["dustTrigger"]) then
+	elseif BigWigs:Reads(msg, L["dustTrigger"]) then
 		self:Sync(syncName.dust)
 	end
 end

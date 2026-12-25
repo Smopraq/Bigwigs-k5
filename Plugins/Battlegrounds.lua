@@ -134,12 +134,12 @@ L:RegisterTranslations("enUS", function() return {
 	wsgFlagCapTrigger = "captured",
 	wsgFlagSpawnBar = "Flags spawn",
 	
-	wsgHordeFcTrigger = "The Alliance Flag was picked up by (.+)!",
-	wsgHordeFcDropTrigger = "The Alliance Flag was dropped by (.+)!",
+	wsgHordeFcTrigger = "Alliance flag * picked up by (.+)",
+	wsgHordeFcDropTrigger = "Alliance flag * dropped by (.+)",
 	wsgHordeFcBar = "Horde FC ",
 	
-	wsgAllianceFcTrigger = "The Horde flag was picked up by (.+)!",
-	wsgAllianceFcDropTrigger = "The Horde flag was dropped by (.+)!",
+	wsgAllianceFcTrigger = "Horde flag * picked up by (.+)",
+	wsgAllianceFcDropTrigger = "Horde flag * dropped by (.+)",
 	wsgAllianceFcBar = "Alliance FC ",
 
 	wsgAllianceFlagReturnBar = "Alliance flag returns",
@@ -149,23 +149,23 @@ L:RegisterTranslations("enUS", function() return {
 	
 	--AB
 		--Cap
-	abFarmCapHordeTrigger = "claims the farm! If left unchallenged, the Horde will",
-	abBlacksmithCapHordeTrigger = "claims the blacksmith! If left unchallenged, the Horde will",
-	abGoldMineCapHordeTrigger = "claims the mine! If left unchallenged, the Horde will",
-	abLumberMillCapHordeTrigger = "claims the lumber mill! If left unchallenged, the Horde will",
-	abStablesCapHordeTrigger = "claims the stables! If left unchallenged, the Horde will",
+	abFarmCapHordeTrigger = "claims * farm * Horde",
+	abBlacksmithCapHordeTrigger = "claims * blacksmith * Horde",
+	abGoldMineCapHordeTrigger = "claims * mine * Horde",
+	abLumberMillCapHordeTrigger = "claims * lumber mill * Horde",
+	abStablesCapHordeTrigger = "claims * stables * Horde",
 	
-	abFarmCapAllianceTrigger = "claims the farm! If left unchallenged, the Alliance will",
-	abBlacksmithCapAllianceTrigger = "claims the blacksmith! If left unchallenged, the Alliance will",
-	abGoldMineCapAllianceTrigger = "claims the mine! If left unchallenged, the Alliance will",
-	abLumberMillCapAllianceTrigger = "claims the lumber mill! If left unchallenged, the Alliance will",
-	abStablesCapAllianceTrigger = "claims the stables! If left unchallenged, the Alliance will",
+	abFarmCapAllianceTrigger = "claims * farm * Alliance",
+	abBlacksmithCapAllianceTrigger = "claims * blacksmith * Alliance",
+	abGoldMineCapAllianceTrigger = "claims * mine * Alliance",
+	abLumberMillCapAllianceTrigger = "claims * lumber mill * Alliance",
+	abStablesCapAllianceTrigger = "claims * stables * Alliance",
 		--Defend
-	abFarmSaveTrigger = "has defended the farm",
-	abBlacksmithSaveTrigger = "has defended the blacksmith",
-	abGoldMineSaveTrigger = "has defended the mine",
-	abLumberMillSaveTrigger = "has defended the lumber mill",
-	abStablesSaveTrigger = "has defended the stables",
+	abFarmSaveTrigger = "defended * farm",
+	abBlacksmithSaveTrigger = "defended * blacksmith",
+	abGoldMineSaveTrigger = "defended * mine",
+	abLumberMillSaveTrigger = "defended * lumber mill",
+	abStablesSaveTrigger = "defended * stables",
 	
 	abFarmCapHordeBar = "Farm Horde Cap",
 	abBlacksmithCapHordeBar = "Blacksmith Horde Cap",
@@ -173,11 +173,11 @@ L:RegisterTranslations("enUS", function() return {
 	abLumberMillCapHordeBar = "Lumber Mill Horde Cap",
 	abStablesCapHordeBar = "Stables Horde Cap",
 		--Assault
-	abFarmAssaultTrigger = "(.+) has assaulted the farm",
-	abBlacksmithAssaultTrigger = "(.+) has assaulted the blacksmith",
-	abGoldMineAssaultTrigger = "(.+) has assaulted the mine",
-	abLumberMillAssaultTrigger = "(.+) has assaulted the lumber mill",
-	abStablesAssaultTrigger = "(.+) has assaulted the stables",
+	abFarmAssaultTrigger = "(.+) has assaulted * farm",
+	abBlacksmithAssaultTrigger = "(.+) has assaulted * blacksmith",
+	abGoldMineAssaultTrigger = "(.+) has assaulted * mine",
+	abLumberMillAssaultTrigger = "(.+) has assaulted * lumber mill",
+	abStablesAssaultTrigger = "(.+) has assaulted * stables",
 		--Bars
 	abFarmCapHordeBar = "Farm Horde Cap",
 	abBlacksmithCapHordeBar = "Blacksmith Horde Cap",
@@ -193,8 +193,8 @@ L:RegisterTranslations("enUS", function() return {
 	
 	-- Winner text: broadcast_text 10633/10634, CHAT_MSG_BG_SYSTEM_NEUTRAL (vmangos BattleGround.cpp
 	-- EndBattleGround; cmangos mangos_string 600/601 "The Alliance wins!" / "The Horde wins!").
-	abAllianceWinsTrigger = "The Alliance wins!",
-	abHordeWinsTrigger = "The Horde wins!",
+	abAllianceWinsTrigger = "Alliance wins",
+	abHordeWinsTrigger = "Horde wins",
 	abVictoryEndTimerBar = "Victory",
 	abDefeatEndTimerBar = "Defeat",
 	
@@ -204,11 +204,11 @@ L:RegisterTranslations("enUS", function() return {
 	abStablesResBar = "St Resurrect",
 	abLumberMillResBar = "Lm Resurrect",
 
-	--AV (Herald yells, same text as cmangos mangos_string 759-764: one space after "attack!")
-	avAttackTrigger = "^(.-) is under attack! +If left unchecked, the (%a+) will %a+ it!",
-	avTakenTrigger = "^(.-) was taken by the (%a+)!",
-	avDestroyedTrigger = "^(.-) was destroyed by the (%a+)!",
-	avMineTrigger = "^The (%a+) has taken the (.-)!",
+	--AV (Herald yells, cmangos mangos_string 759-764; how a trigger is written: BigWigs:Reads in Core.lua)
+	avAttackTrigger = "(.-) is under attack * (Horde/Alliance)",
+	avTakenTrigger = "(.-) was taken by * Horde/Alliance",
+	avDestroyedTrigger = "(.-) was destroyed by * Horde/Alliance",
+	avMineTrigger = "(Horde/Alliance) has taken the (.-) mine",
 	avResBar = "Resurrection",
 	
 	--[[AV
@@ -548,7 +548,7 @@ end
 
 function BigWigsBattlegrounds:AvYell(msg)
 	if not msg or GetZoneText() ~= "Alterac Valley" then return end
-	local _, _, node, faction = string.find(msg, L["avAttackTrigger"])
+	local _, _, node, faction = BigWigs:Reads(msg, L["avAttackTrigger"])
 	if node then
 		node = AvNode(node)
 		if faction == "Horde" then
@@ -558,9 +558,9 @@ function BigWigsBattlegrounds:AvYell(msg)
 		end
 		return
 	end
-	_, _, node = string.find(msg, L["avTakenTrigger"])
+	_, _, node = BigWigs:Reads(msg, L["avTakenTrigger"])
 	if not node then
-		_, _, node = string.find(msg, L["avDestroyedTrigger"])
+		_, _, node = BigWigs:Reads(msg, L["avDestroyedTrigger"])
 	end
 	if node then
 		self:RemoveBar(AvNode(node))
@@ -568,9 +568,9 @@ function BigWigsBattlegrounds:AvYell(msg)
 	end
 	-- A mine taken by the other side restarts the bar of the same name.
 	local mine
-	_, _, faction, mine = string.find(msg, L["avMineTrigger"])
+	_, _, faction, mine = BigWigs:Reads(msg, L["avMineTrigger"])
 	if mine then
-		self:PvPBar("avMine", mine, timer.avMineTimer, icon.avMineIcon, true, faction == "Horde" and color.hordeColor or color.allianceColor)
+		self:PvPBar("avMine", mine .. " Mine", timer.avMineTimer, icon.avMineIcon, true, faction == "Horde" and color.hordeColor or color.allianceColor)
 	end
 end
 
@@ -669,9 +669,9 @@ end
 
 function BigWigsBattlegrounds:PowerUpGain(msg)
 	if not msg or not InWsg() then return end
-	local _, _, player, spell = string.find(msg, "^(.+) gains (.+)%.$")
+	local _, _, player, spell = BigWigs:Reads(msg, "^(.+) gains (.+)$")
 	if not player then
-		_, _, spell = string.find(msg, "^You gain (.+)%.$")
+		_, _, spell = BigWigs:Reads(msg, "^You gain (.+)$")
 		player = UnitName("player")
 	end
 	self:PowerUpGained(player, spell)
@@ -691,7 +691,7 @@ end
 
 function BigWigsBattlegrounds:PowerUpFade(msg)
 	if not msg or not InWsg() then return end
-	local _, _, spell, player = string.find(msg, "^(.+) fades from (.+)%.$")
+	local _, _, spell, player = BigWigs:Reads(msg, "^(.+) fades from (.+)$")
 	if not spell then return end
 	if player == "you" then player = UnitName("player") end
 	self:PowerUpGone(player, spell)
@@ -774,7 +774,7 @@ function BigWigsBattlegrounds:ZoneCheck()
 end
 
 function BigWigsBattlegrounds:Event(msg)
-	if string.find(msg, L["gameStartTrigger"]) then
+	if BigWigs:Reads(msg, L["gameStartTrigger"]) then
 		self:PvPBar("start", L["gameStartBar"], timer.gameStartTimer, icon.gameStartIcon)
 		if "Warsong Gulch" == GetZoneText() then
 			self:ScheduleRepeatingEvent("wsgResTimerStart", self.BigWigs_Battlegrounds_WsgResTimerStart, 30, self)
@@ -783,33 +783,33 @@ function BigWigsBattlegrounds:Event(msg)
 	
 	--WSG
 		--Horde
-	if string.find(msg, L["wsgHordeFcTrigger"]) then
+	if BigWigs:Reads(msg, L["wsgHordeFcTrigger"]) then
 		self:RemoveBar(L["wsgAllianceFlagReturnBar"])
-		_,_,hordeFc,_ = string.find(msg, L["wsgHordeFcTrigger"])
+		_,_,hordeFc,_ = BigWigs:Reads(msg, L["wsgHordeFcTrigger"])
 		self:PvPBar("wsgFc", string.format(L["wsgHordeFcBar"] .. hordeFc), timer.wsgFcTimer, icon.wsgHordeFcIcon, color.hordeColor)
 		self:SetCandyBarOnClick("BigWigsBar "..string.format(L["wsgHordeFcBar"] .. hordeFc), function(name, button, extra) BigWigsK5Compat:TargetByName(extra) end, hordeFc)
 	end
-	if string.find(msg, L["wsgHordeFcDropTrigger"]) then
+	if BigWigs:Reads(msg, L["wsgHordeFcDropTrigger"]) then
 		self:PvPBar("wsgFlagDrop", L["wsgAllianceFlagReturnBar"], timer.wsgFlagDropTimer, icon.wsgAllianceFcIcon, true, color.allianceColor)
 		if hordeFc ~= nil then
 			self:RemoveBar(string.format(L["wsgHordeFcBar"] .. hordeFc))
 		end
 	end
 		--Alliance
-	if string.find(msg, L["wsgAllianceFcTrigger"]) then
+	if BigWigs:Reads(msg, L["wsgAllianceFcTrigger"]) then
 		self:RemoveBar(L["wsgHordeFlagReturnBar"])
-		_,_,allianceFc,_ = string.find(msg, L["wsgAllianceFcTrigger"])
+		_,_,allianceFc,_ = BigWigs:Reads(msg, L["wsgAllianceFcTrigger"])
 		self:PvPBar("wsgFc", string.format(L["wsgAllianceFcBar"] .. allianceFc), timer.wsgFcTimer, icon.wsgAllianceFcIcon, color.allianceColor)
 		self:SetCandyBarOnClick("BigWigsBar "..string.format(L["wsgAllianceFcBar"] .. allianceFc), function(name, button, extra) BigWigsK5Compat:TargetByName(extra) end, allianceFc)
 	end
-	if string.find(msg, L["wsgAllianceFcDropTrigger"]) then
+	if BigWigs:Reads(msg, L["wsgAllianceFcDropTrigger"]) then
 		self:PvPBar("wsgFlagDrop", L["wsgHordeFlagReturnBar"], timer.wsgFlagDropTimer, icon.wsgHordeFcIcon, true, color.hordeColor)
 		if allianceFc ~= nil then
 			self:RemoveBar(string.format(L["wsgAllianceFcBar"] .. allianceFc))
 		end
 	end
 		--Both
-	if string.find(msg, L["wsgFlagCapTrigger"]) then
+	if BigWigs:Reads(msg, L["wsgFlagCapTrigger"]) then
 		if hordeFc ~= nil then
 			self:RemoveBar(string.format(L["wsgHordeFcBar"] .. hordeFc))
 		end
@@ -821,50 +821,50 @@ function BigWigsBattlegrounds:Event(msg)
 	
 	--AB
 		--Horde
-	if string.find(msg, L["abFarmCapHordeTrigger"]) then
+	if BigWigs:Reads(msg, L["abFarmCapHordeTrigger"]) then
 		self:PvPBar("abCap", L["abFarmCapHordeBar"], timer.abFlagCapTimer, icon.abFlagCapHordeIcon, true, color.hordeColor)
 		self:ScheduleRepeatingEvent("abFarmResDelayedTimerStart", self.BigWigs_Battlegrounds_AbFarmResDelayedTimerStart, 62, self)
 	end
-	if string.find(msg, L["abBlacksmithCapHordeTrigger"]) then
+	if BigWigs:Reads(msg, L["abBlacksmithCapHordeTrigger"]) then
 		self:PvPBar("abCap", L["abBlacksmithCapHordeBar"], timer.abFlagCapTimer, icon.abFlagCapHordeIcon, true, color.hordeColor)
 		self:ScheduleRepeatingEvent("abBlacksmithResDelayedTimerStart", self.BigWigs_Battlegrounds_AbBlacksmithResDelayedTimerStart, 62, self)
 	end
-	if string.find(msg, L["abGoldMineCapHordeTrigger"]) then
+	if BigWigs:Reads(msg, L["abGoldMineCapHordeTrigger"]) then
 		self:PvPBar("abCap", L["abGoldMineCapHordeBar"], timer.abFlagCapTimer, icon.abFlagCapHordeIcon, true, color.hordeColor)
 		self:ScheduleRepeatingEvent("abGoldMineResDelayedTimerStart", self.BigWigs_Battlegrounds_AbGoldMineResDelayedTimerStart, 62, self)
 	end
-	if string.find(msg, L["abLumberMillCapHordeTrigger"]) then
+	if BigWigs:Reads(msg, L["abLumberMillCapHordeTrigger"]) then
 		self:PvPBar("abCap", L["abLumberMillCapHordeBar"], timer.abFlagCapTimer, icon.abFlagCapHordeIcon, true, color.hordeColor)
 		self:ScheduleRepeatingEvent("abLumberMillResDelayedTimerStart", self.BigWigs_Battlegrounds_AbLumberMillResDelayedTimerStart, 62, self)
 	end
-	if string.find(msg, L["abStablesCapHordeTrigger"]) then
+	if BigWigs:Reads(msg, L["abStablesCapHordeTrigger"]) then
 		self:PvPBar("abCap", L["abStablesCapHordeBar"], timer.abFlagCapTimer, icon.abFlagCapHordeIcon, true, color.hordeColor)
 		self:ScheduleRepeatingEvent("abStablesResDelayedTimerStart", self.BigWigs_Battlegrounds_AbStablesResDelayedTimerStart, 62, self)
 	end
 		--Alliance
-	if string.find(msg, L["abFarmCapAllianceTrigger"]) then
+	if BigWigs:Reads(msg, L["abFarmCapAllianceTrigger"]) then
 		self:PvPBar("abCap", L["abFarmCapAllianceBar"], timer.abFlagCapTimer, icon.abFlagCapAllianceIcon, true, color.allianceColor)
 		self:ScheduleRepeatingEvent("abFarmResDelayedTimerStart", self.BigWigs_Battlegrounds_AbFarmResDelayedTimerStart, 62, self)
 	end
-	if string.find(msg, L["abBlacksmithCapAllianceTrigger"]) then
+	if BigWigs:Reads(msg, L["abBlacksmithCapAllianceTrigger"]) then
 		self:PvPBar("abCap", L["abBlacksmithCapAllianceBar"], timer.abFlagCapTimer, icon.abFlagCapAllianceIcon, true, color.allianceColor)
 		self:ScheduleRepeatingEvent("abBlacksmithResDelayedTimerStart", self.BigWigs_Battlegrounds_AbBlacksmithResDelayedTimerStart, 62, self)
 	end
-	if string.find(msg, L["abGoldMineCapAllianceTrigger"]) then
+	if BigWigs:Reads(msg, L["abGoldMineCapAllianceTrigger"]) then
 		self:PvPBar("abCap", L["abGoldMineCapAllianceBar"], timer.abFlagCapTimer, icon.abFlagCapAllianceIcon, true, color.allianceColor)
 		self:ScheduleRepeatingEvent("abGoldMineResDelayedTimerStart", self.BigWigs_Battlegrounds_AbGoldMineResDelayedTimerStart, 62, self)
 	end
-	if string.find(msg, L["abLumberMillCapAllianceTrigger"]) then
+	if BigWigs:Reads(msg, L["abLumberMillCapAllianceTrigger"]) then
 		self:PvPBar("abCap", L["abLumberMillCapAllianceBar"], timer.abFlagCapTimer, icon.abFlagCapAllianceIcon, true, color.allianceColor)
 		self:ScheduleRepeatingEvent("abLumberMillResDelayedTimerStart", self.BigWigs_Battlegrounds_AbLumberMillResDelayedTimerStart, 62, self)
 	end
-	if string.find(msg, L["abStablesCapAllianceTrigger"]) then
+	if BigWigs:Reads(msg, L["abStablesCapAllianceTrigger"]) then
 		self:PvPBar("abCap", L["abStablesCapAllianceBar"], timer.abFlagCapTimer, icon.abFlagCapAllianceIcon, true, color.allianceColor)
 		self:ScheduleRepeatingEvent("abStablesResDelayedTimerStart", self.BigWigs_Battlegrounds_AbStablesResDelayedTimerStart, 62, self)
 	end
 		--Both
 			--Save
-	if string.find(msg, L["abFarmSaveTrigger"]) then
+	if BigWigs:Reads(msg, L["abFarmSaveTrigger"]) then
 		self:RemoveBar(L["abFarmCapHordeBar"])
 		self:RemoveBar(L["abFarmCapAllianceBar"])
 		self:CancelScheduledEvent("abFarmResDelayedTimerStart")
@@ -872,7 +872,7 @@ function BigWigsBattlegrounds:Event(msg)
 		self:RemoveBar(L["abFarmResBar"])
 		self:ScheduleRepeatingEvent("abFarmResDelayedTimerStart", self.BigWigs_Battlegrounds_AbFarmResDelayedTimerStart, 2, self)
 	end
-	if string.find(msg, L["abBlacksmithSaveTrigger"]) then
+	if BigWigs:Reads(msg, L["abBlacksmithSaveTrigger"]) then
 		self:RemoveBar(L["abBlacksmithCapHordeBar"])
 		self:RemoveBar(L["abBlacksmithCapAllianceBar"])
 		self:CancelScheduledEvent("abBlacksmithResDelayedTimerStart")
@@ -880,7 +880,7 @@ function BigWigsBattlegrounds:Event(msg)
 		self:RemoveBar(L["abBlacksmithResBar"])
 		self:ScheduleRepeatingEvent("abBlacksmithResDelayedTimerStart", self.BigWigs_Battlegrounds_AbBlacksmithResDelayedTimerStart, 2, self)
 	end
-	if string.find(msg, L["abGoldMineSaveTrigger"]) then
+	if BigWigs:Reads(msg, L["abGoldMineSaveTrigger"]) then
 		self:RemoveBar(L["abGoldMineCapHordeBar"])
 		self:RemoveBar(L["abGoldMineCapAllianceBar"])
 		self:CancelScheduledEvent("abGoldMineResDelayedTimerStart")
@@ -888,7 +888,7 @@ function BigWigsBattlegrounds:Event(msg)
 		self:RemoveBar(L["abGoldMineResBar"])
 		self:ScheduleRepeatingEvent("abGoldMineResDelayedTimerStart", self.BigWigs_Battlegrounds_AbGoldMineResDelayedTimerStart, 2, self)
 	end
-	if string.find(msg, L["abLumberMillSaveTrigger"]) then
+	if BigWigs:Reads(msg, L["abLumberMillSaveTrigger"]) then
 		self:RemoveBar(L["abLumberMillCapHordeBar"])
 		self:RemoveBar(L["abLumberMillCapAllianceBar"])
 		self:CancelScheduledEvent("abLumberMillResDelayedTimerStart")
@@ -896,7 +896,7 @@ function BigWigsBattlegrounds:Event(msg)
 		self:RemoveBar(L["abLumberMillResBar"])
 		self:ScheduleRepeatingEvent("abLumberMillResDelayedTimerStart", self.BigWigs_Battlegrounds_AbLumberMillResDelayedTimerStart, 2, self)
 	end
-	if string.find(msg, L["abStablesSaveTrigger"]) then
+	if BigWigs:Reads(msg, L["abStablesSaveTrigger"]) then
 		self:RemoveBar(L["abStablesCapHordeBar"])
 		self:RemoveBar(L["abStablesCapAllianceBar"])
 		self:CancelScheduledEvent("abStablesResDelayedTimerStart")
@@ -905,7 +905,7 @@ function BigWigsBattlegrounds:Event(msg)
 		self:ScheduleRepeatingEvent("abStablesResDelayedTimerStart", self.BigWigs_Battlegrounds_AbStablesResDelayedTimerStart, 2, self)
 	end
 			--Assault
-	if string.find(msg, L["abFarmAssaultTrigger"]) then
+	if BigWigs:Reads(msg, L["abFarmAssaultTrigger"]) then
 		self:RemoveBar(L["abFarmCapHordeBar"])
 		self:RemoveBar(L["abFarmCapAllianceBar"])
 		self:CancelScheduledEvent("abFarmResDelayedTimerStart")
@@ -913,7 +913,7 @@ function BigWigsBattlegrounds:Event(msg)
 		self:RemoveBar(L["abFarmResBar"])
 		self:ScheduleRepeatingEvent("abFarmResDelayedTimerStart", self.BigWigs_Battlegrounds_AbFarmResDelayedTimerStart, 62, self)
 		
-		local _,_,assaulter,_ = string.find(msg, L["abFarmAssaultTrigger"])
+		local _,_,assaulter,_ = BigWigs:Reads(msg, L["abFarmAssaultTrigger"])
 		local englishFaction, localizedFaction = UnitFactionGroup("player")
 		local members = BigWigsK5Compat:GetRaidCount()
 		sameFaction = false
@@ -939,7 +939,7 @@ function BigWigsBattlegrounds:Event(msg)
 			self:PvPBar("abCap", L["abFarmCapAllianceBar"], timer.abFlagCapTimer, icon.abFlagCapAllianceIcon, true, color.allianceColor)
 		end
 	end
-	if string.find(msg, L["abBlacksmithAssaultTrigger"]) then
+	if BigWigs:Reads(msg, L["abBlacksmithAssaultTrigger"]) then
 		self:RemoveBar(L["abBlacksmithCapHordeBar"])
 		self:RemoveBar(L["abBlacksmithCapAllianceBar"])
 		self:CancelScheduledEvent("abBlacksmithResDelayedTimerStart")
@@ -947,7 +947,7 @@ function BigWigsBattlegrounds:Event(msg)
 		self:RemoveBar(L["abBlacksmithResBar"])
 		self:ScheduleRepeatingEvent("abBlacksmithResDelayedTimerStart", self.BigWigs_Battlegrounds_AbBlacksmithResDelayedTimerStart, 62, self)
 		
-		local _,_,assaulter,_ = string.find(msg, L["abBlacksmithAssaultTrigger"])
+		local _,_,assaulter,_ = BigWigs:Reads(msg, L["abBlacksmithAssaultTrigger"])
 		local englishFaction, localizedFaction = UnitFactionGroup("player")
 		local members = BigWigsK5Compat:GetRaidCount()
 		sameFaction = false
@@ -973,7 +973,7 @@ function BigWigsBattlegrounds:Event(msg)
 			self:PvPBar("abCap", L["abBlacksmithCapAllianceBar"], timer.abFlagCapTimer, icon.abFlagCapAllianceIcon, true, color.allianceColor)
 		end
 	end
-	if string.find(msg, L["abGoldMineAssaultTrigger"]) then
+	if BigWigs:Reads(msg, L["abGoldMineAssaultTrigger"]) then
 		self:RemoveBar(L["abGoldMineCapHordeBar"])
 		self:RemoveBar(L["abGoldMineCapAllianceBar"])
 		self:CancelScheduledEvent("abGoldMineResDelayedTimerStart")
@@ -981,7 +981,7 @@ function BigWigsBattlegrounds:Event(msg)
 		self:RemoveBar(L["abGoldMineResBar"])
 		self:ScheduleRepeatingEvent("abGoldMineResDelayedTimerStart", self.BigWigs_Battlegrounds_AbGoldMineResDelayedTimerStart, 62, self)
 
-		local _,_,assaulter,_ = string.find(msg, L["abGoldMineAssaultTrigger"])
+		local _,_,assaulter,_ = BigWigs:Reads(msg, L["abGoldMineAssaultTrigger"])
 		local englishFaction, localizedFaction = UnitFactionGroup("player")
 		local members = BigWigsK5Compat:GetRaidCount()
 		sameFaction = false
@@ -1007,7 +1007,7 @@ function BigWigsBattlegrounds:Event(msg)
 			self:PvPBar("abCap", L["abGoldMineCapAllianceBar"], timer.abFlagCapTimer, icon.abFlagCapAllianceIcon, true, color.allianceColor)
 		end
 	end
-	if string.find(msg, L["abLumberMillAssaultTrigger"]) then
+	if BigWigs:Reads(msg, L["abLumberMillAssaultTrigger"]) then
 		self:RemoveBar(L["abLumberMillCapHordeBar"])
 		self:RemoveBar(L["abLumberMillCapAllianceBar"])
 		self:CancelScheduledEvent("abLumberMillResDelayedTimerStart")
@@ -1015,7 +1015,7 @@ function BigWigsBattlegrounds:Event(msg)
 		self:RemoveBar(L["abLumberMillResBar"])
 		self:ScheduleRepeatingEvent("abLumberMillResDelayedTimerStart", self.BigWigs_Battlegrounds_AbLumberMillResDelayedTimerStart, 62, self)
 		
-		local _,_,assaulter,_ = string.find(msg, L["abLumberMillAssaultTrigger"])
+		local _,_,assaulter,_ = BigWigs:Reads(msg, L["abLumberMillAssaultTrigger"])
 		local englishFaction, localizedFaction = UnitFactionGroup("player")
 		local members = BigWigsK5Compat:GetRaidCount()
 		sameFaction = false
@@ -1041,7 +1041,7 @@ function BigWigsBattlegrounds:Event(msg)
 			self:PvPBar("abCap", L["abLumberMillCapAllianceBar"], timer.abFlagCapTimer, icon.abFlagCapAllianceIcon, true, color.allianceColor)
 		end
 	end
-	if string.find(msg, L["abStablesAssaultTrigger"]) then
+	if BigWigs:Reads(msg, L["abStablesAssaultTrigger"]) then
 		self:RemoveBar(L["abStablesCapHordeBar"])
 		self:RemoveBar(L["abStablesCapAllianceBar"])
 		self:CancelScheduledEvent("abStablesResDelayedTimerStart")
@@ -1049,7 +1049,7 @@ function BigWigsBattlegrounds:Event(msg)
 		self:RemoveBar(L["abStablesResBar"])
 		self:ScheduleRepeatingEvent("abStablesResDelayedTimerStart", self.BigWigs_Battlegrounds_AbStablesResDelayedTimerStart, 62, self)
 		
-		local _,_,assaulter,_ = string.find(msg, L["abStablesAssaultTrigger"])
+		local _,_,assaulter,_ = BigWigs:Reads(msg, L["abStablesAssaultTrigger"])
 		local englishFaction, localizedFaction = UnitFactionGroup("player")
 		local members = BigWigsK5Compat:GetRaidCount()
 		sameFaction = false
@@ -1078,8 +1078,8 @@ function BigWigsBattlegrounds:Event(msg)
 		--Time to victory/defeat
 	if GetZoneText() == "Arathi Basin" then
 		local winner
-		if string.find(msg, L["abAllianceWinsTrigger"], 1, true) then winner = "Alliance"
-		elseif string.find(msg, L["abHordeWinsTrigger"], 1, true) then winner = "Horde" end
+		if BigWigs:Reads(msg, L["abAllianceWinsTrigger"]) then winner = "Alliance"
+		elseif BigWigs:Reads(msg, L["abHordeWinsTrigger"]) then winner = "Horde" end
 		if winner then
 			if winner == UnitFactionGroup("player") then
 				self:PvPBar("abEnd", L["abVictoryEndTimerBar"], timer.abEndTimer, icon.abEndTimerIcon, true, color.abVictoryColor)

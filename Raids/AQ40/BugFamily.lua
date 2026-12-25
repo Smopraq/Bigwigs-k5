@@ -22,16 +22,16 @@ L:RegisterTranslations("enUS", function() return {
 	panic_bar = "Fear",
 	first_panic_bar = "Possible Fear",
 	panic_message = "Fear in 3 Seconds!",
-	toxicvolleyhit_trigger = "Toxic Volley hits",
+	toxicvolleyhit_trigger = "Toxic Volley hits/crits",
 	toxicvolleyafflicted_trigger = "afflicted by Toxic Volley\.",
 	toxicvolleyresist_trigger = "Toxic Volley was resisted",
-	toxicvolleyimmune_trigger = "Toxic Volley fail(.+) immune",
+	toxicvolleyimmune_trigger = "Toxic Volley fail* * immune",
 	toxicvolley_bar = "Toxic Volley",
 	toxicvolley_message = "Toxic Volley in 3 Seconds!",
 
 	panic_trigger = "afflicted by Fear%.",
 	panicresist_trigger = "Princess Yauj's Fear was resisted",
-	panicimmune_trigger = "Princess Yauj's Fear fail(.+) immune",
+	panicimmune_trigger = "Princess Yauj's Fear fail* * immune",
 
 	toxicvaporsyou_trigger = "You are afflicted by Toxic Vapors\.",
 	toxicvaporsother_trigger = "(.+) is afflicted by Toxic Vapors\.",
@@ -53,7 +53,7 @@ L:RegisterTranslations("enUS", function() return {
 	vemdeadcontkri_message = "Vem is dead! Lord Kri is enraged!",
 	vemdeadcontyauj_message = "Vem is dead! Princess Yauj is enraged!",
 	vemdeadcontboth_message = "Vem is dead! Lord Kri & Princess Yauj are enraged!",
-	enrage_trigger = "%s goes into a berserker rage!",
+	enrage_trigger = "berserker rage",
 	enrage_warning = "Enraged!",
 
 	panic_cmd = "panic",
@@ -175,7 +175,7 @@ function module:OnDisengage()
 end
 
 function module:CHAT_MSG_MONSTER_EMOTE(msg)
-	if msg == L["enrage_trigger"] then
+	if BigWigs:Reads(msg, L["enrage_trigger"]) then
 		self:Sync(syncName.enrage)
 	end
 end
@@ -183,17 +183,17 @@ end
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 	BigWigs:CheckForBossDeath(msg, self)
 
-	if msg == string.format(UNITDIESOTHER, kri) then
+	if BigWigs:ReadsDeath(msg, kri) then
 		self:Sync(syncName.kriDead)
-	elseif msg == string.format(UNITDIESOTHER, yauj) then
+	elseif BigWigs:ReadsDeath(msg, yauj) then
 		self:Sync(syncName.yaujDead)
-	elseif msg == string.format(UNITDIESOTHER, vem) then
+	elseif BigWigs:ReadsDeath(msg, vem) then
 		self:Sync(syncName.vemDead)
 	end
 end
 
 function module:Melee(msg)
-	if string.find(msg, L["attack_trigger1"]) or string.find(msg, L["attack_trigger2"]) or string.find(msg, L["attack_trigger3"]) or string.find(msg, L["attack_trigger4"]) then
+	if BigWigs:Reads(msg, L["attack_trigger1"]) or BigWigs:Reads(msg, L["attack_trigger2"]) or BigWigs:Reads(msg, L["attack_trigger3"]) or BigWigs:Reads(msg, L["attack_trigger4"]) then
 		if castingheal then
 			if (GetTime() - healtime) < timer.heal then
 				self:Sync(syncName.healStop)
@@ -205,19 +205,19 @@ function module:Melee(msg)
 end
 
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_BUFF(msg)
-	if msg == L["healtrigger"] then
+	if BigWigs:Reads(msg, L["healtrigger"]) then
 		self:Sync(syncName.heal)
 	end
 end
 
 function module:Spells(msg)
-	local _,_,toxicvaporsother,_ = string.find(msg, L["toxicvaporsother_trigger"])
-	local _,_,toxicvaporsother2,_ = string.find(msg, L["toxicvaporsother_trigger2"])
-	if string.find(msg, L["panic_trigger"]) or string.find(msg, L["panicresist_trigger"]) or string.find(msg, L["panicimmune_trigger"]) then
+	local _,_,toxicvaporsother,_ = BigWigs:Reads(msg, L["toxicvaporsother_trigger"])
+	local _,_,toxicvaporsother2,_ = BigWigs:Reads(msg, L["toxicvaporsother_trigger2"])
+	if BigWigs:Reads(msg, L["panic_trigger"]) or BigWigs:Reads(msg, L["panicresist_trigger"]) or BigWigs:Reads(msg, L["panicimmune_trigger"]) then
 		self:Sync(syncName.panic)
-	elseif string.find(msg, L["toxicvolleyhit_trigger"]) or string.find(msg, L["toxicvolleyafflicted_trigger"]) or string.find(msg, L["toxicvolleyresist_trigger"]) or string.find(msg, L["toxicvolleyimmune_trigger"]) then
+	elseif BigWigs:Reads(msg, L["toxicvolleyhit_trigger"]) or BigWigs:Reads(msg, L["toxicvolleyafflicted_trigger"]) or BigWigs:Reads(msg, L["toxicvolleyresist_trigger"]) or BigWigs:Reads(msg, L["toxicvolleyimmune_trigger"]) then
 		self:Sync(syncName.volley)
-	elseif ( msg == L["toxicvaporsyou_trigger"] or string.find(msg, L["toxicvaporsyou_trigger2"]) ) and self.db.profile.announce then
+	elseif ( BigWigs:Reads(msg, L["toxicvaporsyou_trigger"]) or BigWigs:Reads(msg, L["toxicvaporsyou_trigger2"]) ) and self.db.profile.announce then
 		self:Message(L["toxicvapors_message"], "Attention", "Alarm")
 	elseif toxicvaporsother and self.db.profile.announce then
 		self:TriggerEvent("BigWigs_SendTell", toxicvaporsother, L["toxicvapors_message"])

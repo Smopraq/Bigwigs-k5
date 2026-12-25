@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Every bar and alert that listens to a yell, emote, system or combat text now reads the words that carry the meaning ("under attack" + the tower name) instead of an exact copy of the text. Capitals, punctuation and extra spaces no longer stop a trigger.
+- Sulfuron: the Flame Spear bar works (its trigger never read the text).
 - Threat meter: a bear with Feral Instinct counts 1.45 times its damage, not 1.495. The talent adds to the Bear Form bonus.
 - Threat meter: a druid's form is read from the rage or energy bar, so Cat Form is right for a druid without Aquatic Form.
 - Threat meter: Righteous Fury now also raises the threat of a paladin's own heals.

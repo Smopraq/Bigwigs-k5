@@ -55,7 +55,7 @@ L:RegisterTranslations("enUS", function() return {
 	
 	hex_trigger = "(.+) (.+) afflicted by Hex.",
 	hexend_trigger = "Hex fades from (.+).",
-	hexfail_trigger = "Hex fails",
+	hexfail_trigger = "Hex fail*",
 	hexcd_bar = "Hex CD",
 	hexed_bar = "Hex on ",
 	hex_warn = "Dispel! Hex on ",
@@ -138,24 +138,24 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	local _,_,cursedperson = string.find(msg, L["curse_trigger"])
-	local _,_,hexedperson= string.find(msg, L["hex_trigger"])
-	if string.find(msg, L["healtotem_trigger"]) then
+	local _,_,cursedperson = BigWigs:Reads(msg, L["curse_trigger"])
+	local _,_,hexedperson= BigWigs:Reads(msg, L["hex_trigger"])
+	if BigWigs:Reads(msg, L["healtotem_trigger"]) then
 		self:Sync(syncName.healtotem)
 	end
-	if string.find(msg, L["mctotem_trigger"]) then
+	if BigWigs:Reads(msg, L["mctotem_trigger"]) then
 		self:Sync(syncName.mctotem)
 	end
-	if string.find(msg, L["hexend_trigger"]) then
+	if BigWigs:Reads(msg, L["hexend_trigger"]) then
 		self:Sync(syncName.hexend)
 	end
-	if string.find(msg, L["hexfail_trigger"]) then
+	if BigWigs:Reads(msg, L["hexfail_trigger"]) then
 		self:Sync(syncName.hexfail)
 	end	
-	if string.find(msg, L["hex_trigger"]) then
+	if BigWigs:Reads(msg, L["hex_trigger"]) then
 		self:Sync(syncName.hex.." "..hexedperson)
 	end
-	if string.find(msg, L["curse_trigger"]) then
+	if BigWigs:Reads(msg, L["curse_trigger"]) then
 		self:Sync(syncName.curse.." "..cursedperson)
 	end	
 end

@@ -52,7 +52,7 @@ L:RegisterTranslations("enUS", function() return {
 	nextinferno_message = "3 seconds until Inferno!",
 	inferno_message = "Inferno for 8 seconds!",
 
-	service_trigger = "performs one last service for Ragnaros",
+	service_trigger = "one last service",
 	service_message = "Last Service! Baron Geddon exploding in 8 seconds!",
 	service_bar = "Last Service",
 	
@@ -141,9 +141,9 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	local _,_, bombother, mcverb = string.find(msg, L["bombother_trigger"])
-	local _,_, bombotherend, mcverb = string.find(msg, L["bombotherend_trigger"])
-	if string.find(msg, L["bombyou_trigger"]) then
+	local _,_, bombother, mcverb = BigWigs:Reads(msg, L["bombother_trigger"])
+	local _,_, bombotherend, mcverb = BigWigs:Reads(msg, L["bombotherend_trigger"])
+	if BigWigs:Reads(msg, L["bombyou_trigger"]) then
 		self:Sync(syncName.bomb)
 		if self.db.profile.bomb then
 			self:Bar(string.format(L["bomb_bar1"], UnitName("player")), timer.bomb, icon.bomb, true, "red")
@@ -159,10 +159,10 @@ function module:Event(msg)
 		if self.db.profile.icon then
 			self:Icon(UnitName("player"))
 		end
-	elseif string.find(msg, L["bombyouend_trigger"]) then
+	elseif BigWigs:Reads(msg, L["bombyouend_trigger"]) then
 		self:RemoveBar(string.format(L["bomb_bar1"], UnitName("player")))
 		self:Sync(syncName.bombStop)
-	elseif string.find(msg, L["deathyou_trigger"]) then
+	elseif BigWigs:Reads(msg, L["deathyou_trigger"]) then
 		self:RemoveBar(string.format(L["bomb_bar1"], UnitName("player")))
 	elseif bombother then
 		bombt = bombother
@@ -180,13 +180,13 @@ function module:Event(msg)
 	elseif bombotherend then
 		self:RemoveBar(string.format(L["bomb_bar"], bombotherend))
 		self:TriggerEvent("BigWigs_RemoveRaidIcon")
-	elseif (string.find(msg, L["ignitemana_trigger1"]) or string.find(msg, L["ignitemana_trigger2"])) then
+	elseif (BigWigs:Reads(msg, L["ignitemana_trigger1"]) or BigWigs:Reads(msg, L["ignitemana_trigger2"])) then
 		self:Sync(syncName.ignite)
 	end
-	if string.find(msg, L["service_trigger"]) and self.db.profile.service then
+	if BigWigs:Reads(msg, L["service_trigger"]) and self.db.profile.service then
 		self:Sync(syncName.service)
 	end
-	if string.find(msg, L["inferno_trigger"]) or string.find(msg, L["inferno_trigger2"]) then
+	if BigWigs:Reads(msg, L["inferno_trigger"]) or BigWigs:Reads(msg, L["inferno_trigger2"]) then
 		BigWigs:DebugMessage("inferno trigger")
 		self:Sync(syncName.inferno)
 	end

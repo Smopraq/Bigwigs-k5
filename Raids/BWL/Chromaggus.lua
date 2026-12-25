@@ -35,9 +35,9 @@ L:RegisterTranslations("enUS", function() return {
 	breath_trigger = "Chromaggus begins to cast (.+)\.",
 	vulnerability_direct_test = "^[%w]+[%s's]* ([%w%s:]+) ([%w]+) Chromaggus for ([%d]+) ([%w]+) damage%.[%s%(]*([%d]*)",
 	vulnerability_dots_test = "^Chromaggus suffers ([%d]+) ([%w]+) damage from [%w]+[%s's]* ([%w%s:]+)%.[%s%(]*([%d]*)",
-	frenzy_trigger = "goes into a killing frenzy",
+	frenzy_trigger = "killing frenzy",
 	frenzyfade_trigger = "Frenzy fades from Chromaggus\.",
-	vulnerability_trigger = "flinches as its skin shimmers.",
+	vulnerability_trigger = "flinches * skin shimmers",
 
 	hit = "hits",
 	crit = "crits",
@@ -211,7 +211,7 @@ function module:UNIT_HEALTH( msg )
 end
 
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE( msg )
-	local _,_, spellName = string.find(msg, L["breath_trigger"])
+	local _,_, spellName = BigWigs:Reads(msg, L["breath_trigger"])
 	if spellName then
 		local breath = L:HasReverseTranslation(spellName) and L:GetReverseTranslation(spellName) or nil
 		if breath then
@@ -222,9 +222,9 @@ function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE( msg )
 end
 
 function module:CHAT_MSG_MONSTER_EMOTE(msg, sender)
-	if string.find(msg, L["frenzy_trigger"]) and sender == module.translatedName then
+	if BigWigs:Reads(msg, L["frenzy_trigger"]) and sender == module.translatedName then
 		self:Sync(syncName.frenzy)
-	elseif string.find(msg, L["vulnerability_trigger"]) then
+	elseif BigWigs:Reads(msg, L["vulnerability_trigger"]) then
 		if self.db.profile.vulnerability then
 			self:Message(L["vulnerability_warning"], "Positive")
 			if vulnerability then
@@ -238,7 +238,7 @@ function module:CHAT_MSG_MONSTER_EMOTE(msg, sender)
 end
 
 function module:CHAT_MSG_SPELL_AURA_GONE_OTHER(msg)
-	if msg == L["frenzyfade_trigger"] then
+	if BigWigs:Reads(msg, L["frenzyfade_trigger"]) then
 		self:Sync(syncName.frenzyOver)
 	end
 end
@@ -380,7 +380,7 @@ function module:PlayerDamageEvents(msg)
 end
 
 function module:Event(msg)
-	if string.find(msg, L["bronze"]) and self.db.profile.bigicon then
+	if BigWigs:Reads(msg, L["bronze"]) and self.db.profile.bigicon then
 		self:WarningSign(icon.bronze, 3)
 	end
 end

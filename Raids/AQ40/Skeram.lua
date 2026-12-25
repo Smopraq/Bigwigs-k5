@@ -147,8 +147,8 @@ end
 
 
 function module:CheckForBossDeath(msg)
-	if msg == string.format(UNITDIESOTHER, self:ToString())
-		or msg == string.format(L["You have slain %s!"], self.translatedName) then
+	if BigWigs:ReadsDeath(msg, self:ToString())
+		or BigWigs:ReadsSlain(msg, self.translatedName) then
 		local function IsBossInCombat()
 			local t = module.enabletrigger
 			if not t then return false end
@@ -185,14 +185,14 @@ function module:CheckForBossDeath(msg)
 end
 
 function module:Event(msg)
-	local _,_, mindcontrolother, mctype = string.find(msg, L["mcplayerother"])
-	local _,_, mindcontrolotherend, mctype = string.find(msg, L["mcplayerotherend"])
-	local _,_, mindcontrolotherdeath,mctype = string.find(msg, L["deathother_trigger"])
-	if string.find(msg, L["mcplayer"]) then
+	local _,_, mindcontrolother, mctype = BigWigs:Reads(msg, L["mcplayerother"])
+	local _,_, mindcontrolotherend, mctype = BigWigs:Reads(msg, L["mcplayerotherend"])
+	local _,_, mindcontrolotherdeath,mctype = BigWigs:Reads(msg, L["deathother_trigger"])
+	if BigWigs:Reads(msg, L["mcplayer"]) then
 		self:Sync(syncName.mc .. " " .. UnitName("player"))
-	elseif string.find(msg, L["mcplayeryouend"]) then
+	elseif BigWigs:Reads(msg, L["mcplayeryouend"]) then
 		self:Sync(syncName.mcOver .. " " .. UnitName("player"))
-	elseif string.find(msg, L["deathyou_trigger"]) then
+	elseif BigWigs:Reads(msg, L["deathyou_trigger"]) then
 		self:Sync(syncName.mcOver .. " " .. UnitName("player"))
 	elseif mindcontrolother then
 		self:Sync(syncName.mc .. " " .. mindcontrolother)
@@ -204,15 +204,15 @@ function module:Event(msg)
 end
 
 function module:Abilities(msg)
-	if string.find(msg, L["blink_trigger"]) or msg == L["blink_split_trigger"] then
+	if BigWigs:Reads(msg, L["blink_trigger"]) or BigWigs:Reads(msg, L["blink_split_trigger"]) then
 		self:Sync(syncName.blink)
-	elseif string.find(msg, L["ae_trigger"]) then
+	elseif BigWigs:Reads(msg, L["ae_trigger"]) then
 		self:Sync(syncName.ae)
 	end
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if string.find(msg, L["kill_trigger"]) then
+	if BigWigs:Reads(msg, L["kill_trigger"]) then
 		BigWigs:Debug("yell kill trigger")
 
 	end

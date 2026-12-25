@@ -28,15 +28,15 @@ L:RegisterTranslations("enUS", function() return {
 	manaburn_name = "Mana Burn Alert",
 	manaburn_desc = "Warn for Mana Burn",
 
-	starttrigger = "You are mine now!",
-	starttrigger2 = "You...are next!",
-	starttrigger3 = "I see you!",
-	toPlatform_trigger1 = "teleports and begins to channel a spell!",
-	toPlatform_trigger2 = "The end is upon you.",
-	toFloor_trigger = "rushes to attack once more!",
-	die_trigger = "takes his last breath.",
+	starttrigger = "you are mine now",
+	starttrigger2 = "you are next",
+	starttrigger3 = "i see you",
+	toPlatform_trigger1 = "teleports * channel*",
+	toPlatform_trigger2 = "end is upon you",
+	toFloor_trigger = "rushes to attack",
+	die_trigger = "last breath",
 	dtrigger = "afflicted by Decrepit Fever.",
-	manaburn_trigger = "Heigan the Unclean's Mana Burn hits you",
+	manaburn_trigger = "Heigan the Unclean's Mana Burn hits/crits you",
 
 	engage_message = "Heigan the Unclean engaged!",
 
@@ -140,24 +140,24 @@ function module:OnDisengage()
 end
 
 function module:CHAT_MSG_MONSTER_EMOTE( msg )
-	if string.find(msg, L["die_trigger"]) then
+	if BigWigs:Reads(msg, L["die_trigger"]) then
 		self:SendBossDeathSync()
 	end
 end
 
 function module:Teleport(msg)
-	if string.find(msg, L["toPlatform_trigger1"]) or string.find(msg, L["toPlatform_trigger2"]) then
+	if BigWigs:Reads(msg, L["toPlatform_trigger1"]) or BigWigs:Reads(msg, L["toPlatform_trigger2"]) then
 		self:Sync(syncName.toPlatform)
-	elseif string.find(msg, L["toFloor_trigger"]) then
+	elseif BigWigs:Reads(msg, L["toFloor_trigger"]) then
 		self:Sync(syncName.toFloor)
 	end
 end
 
 function module:Event(msg)
-	if string.find(msg, L["dtrigger"]) then
+	if BigWigs:Reads(msg, L["dtrigger"]) then
 		self:Sync(syncName.disease)
 	end
-	if string.find(msg, L["manaburn_trigger"]) and self.db.profile.manaburn then
+	if BigWigs:Reads(msg, L["manaburn_trigger"]) and self.db.profile.manaburn then
 		self:WarningSign(icon.manaburn, 0.7)
 	end
 end

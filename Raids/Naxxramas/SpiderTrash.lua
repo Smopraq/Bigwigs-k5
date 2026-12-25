@@ -51,7 +51,7 @@ function module:OnEngage()
 end
 
 function module:CHAT_MSG_SPELL_AURA_GONE_SELF(msg)
-	if string.find(msg, L["chargegone_self"]) then
+	if BigWigs:Reads(msg, L["chargegone_self"]) then
 		poisonsOnSelf = poisonsOnSelf - 1
 		if poisonsOnSelf == 0 then
 			self:RemoveWarningSign(icon.charge)
@@ -60,8 +60,8 @@ function module:CHAT_MSG_SPELL_AURA_GONE_SELF(msg)
 end
 		
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
-	if msg == string.format(UNITDIESOTHER, "Venom Stalker") or
-	msg == string.format(UNITDIESOTHER, "Necro Stalker") then
+	if BigWigs:ReadsDeath(msg, "Venom Stalker") or
+	BigWigs:ReadsDeath(msg, "Necro Stalker") then
 		deathCount = deathCount + 1
 		if deathCount == 2 then
 			self:SendBossDeathSync()
@@ -70,7 +70,7 @@ function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 end
 
 function module:Event(msg)
-	if self.db.profile.charge and string.find(msg, L["charge_trigger"]) then
+	if self.db.profile.charge and BigWigs:Reads(msg, L["charge_trigger"]) then
 		if GetTime() > lastCharge + 1 then
 			lastCharge = GetTime()
 			local registered, time, elapsed, running = self:BarStatus(L["charge_bar"]..chargeNumber)
@@ -87,7 +87,7 @@ function module:Event(msg)
 				self:IntervalBar(L["charge_bar"]..chargeNumber, timer.charge[1], timer.charge[2], icon.charge, true, "red")
 			end
 		end
-	elseif self.db.profile.charge and string.find(msg, L["chargeself_trigger"]) then
+	elseif self.db.profile.charge and BigWigs:Reads(msg, L["chargeself_trigger"]) then
 		poisonsOnSelf = poisonsOnSelf + 1
 		self:WarningSign(icon.charge, 6)
 	end

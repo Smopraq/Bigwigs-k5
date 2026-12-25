@@ -124,19 +124,19 @@ function module:UNIT_HEALTH(arg1)
 end
 
 function module:Event(msg)
-	if string.find(msg, L["magma_trigger"]) and self.db.profile.magma then
+	if BigWigs:Reads(msg, L["magma_trigger"]) and self.db.profile.magma then
 		self:Magma()
 	end
-	if string.find(msg, L["magmaend_trigger"]) then
+	if BigWigs:Reads(msg, L["magmaend_trigger"]) then
 		self:RemoveWarningSign(icon.magma)
 	end
-	if string.find(msg, L["golemaggenrage"]) then
+	if BigWigs:Reads(msg, L["golemaggenrage"]) then
 		self:Sync(syncName.enrage)
 	end
 end
 
 function module:PyroblastEvent(msg)
-	if not string.find(msg, L["pyroblast_trigger"]) then return end
+	if not BigWigs:Reads(msg, L["pyroblast_trigger"]) then return end
 	local now = GetTime()
 	if pyroblastSeen and now - pyroblastSeen < timer.pyroblastGap then return end
 	pyroblastSeen = now

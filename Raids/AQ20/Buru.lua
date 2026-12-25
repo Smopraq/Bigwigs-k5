@@ -21,7 +21,7 @@ L:RegisterTranslations("enUS", function() return {
 	icon_name = "Place icon",
 	icon_desc = "Place raid icon on watched person (requires promoted or higher)",
 
-	watchtrigger = "sets eyes on (.+)!",
+	watchtrigger = "sets eyes on (.+)",
 	watchwarn = " is being watched!",
 	watchwarnyou = "You are being watched!",
 	you = "You",
@@ -67,7 +67,7 @@ function module:OnDisengage()
 end
 
 function module:CHAT_MSG_MONSTER_EMOTE( msg )
-	local _, _, player = string.find(msg, L["watchtrigger"])
+	local _, _, player = BigWigs:Reads(msg, L["watchtrigger"])
 	if player then
 		if player == L["you"] and self.db.profile.you then
 			player = UnitName("player")
@@ -95,8 +95,8 @@ function module:UNIT_HEALTH(arg1)
 end
 
 function module:Event(msg)
-	local _,_,one = string.find(msg, L["dismember1_trigger"])
-	local _,_,name, amount = string.find(msg, L["dismember_trigger"])
+	local _,_,one = BigWigs:Reads(msg, L["dismember1_trigger"])
+	local _,_,name, amount = BigWigs:Reads(msg, L["dismember_trigger"])
 	if name and amount then
 		self:Sync(syncName.dismember .. " " .. name .. " " .. amount)
 	end

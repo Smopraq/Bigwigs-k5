@@ -123,25 +123,25 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if msg == L["frenzygain_trigger"] or msg == L["frenzygain_trigger2"] then
+	if BigWigs:Reads(msg, L["frenzygain_trigger"]) or BigWigs:Reads(msg, L["frenzygain_trigger2"]) then
 		self:Sync(syncName.frenzy)
 	end
-	if msg == L["frenzyend_trigger"] then
+	if BigWigs:Reads(msg, L["frenzyend_trigger"]) then
 		self:Sync(syncName.frenzyOver)
 	end
-	if string.find(msg, L["taunt_trigger"]) then
+	if BigWigs:Reads(msg, L["taunt_trigger"]) then
 		self:RemoveWarningSign(icon.taunt)
 	end
-	if string.find(msg, L["firenova_trigger"]) and self.db.profile.firenova then
+	if BigWigs:Reads(msg, L["firenova_trigger"]) and self.db.profile.firenova then
 		if GetTime() - lastFireNova > 3 then
 			self:Bar(L["firenova_bar"], timer.firenova, icon.firenova, true, "Orange")
 		end
 		lastFireNova = GetTime()
 	end
-	if msg == L["wingbuffet_trigger"] then
+	if BigWigs:Reads(msg, L["wingbuffet_trigger"]) then
 		self:Sync(syncName.wingbuffet)
 	end
-	if msg == L["shadowflame_trigger"] then
+	if BigWigs:Reads(msg, L["shadowflame_trigger"]) then
 		self:Sync(syncName.shadowflame)
 	end
 end

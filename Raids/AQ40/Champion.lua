@@ -15,7 +15,7 @@ L:RegisterTranslations("enUS", function() return {
 	
 	fear_trigger = "afflicted by Intimidating Shout",
 	fear_trigger2 = "Qiraji Champion's Intimidating Shout was resisted",
-	fear_trigger3 = "Qiraji Champion's Intimidating Shout fail",
+	fear_trigger3 = "Qiraji Champion's Intimidating Shout fail*",
 	fear_bar = "Intimidating Shout CD",
 } end )
 
@@ -48,7 +48,7 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["fear_trigger"]) or string.find(msg, L["fear_trigger2"]) or string.find(msg, L["fear_trigger3"]) then
+	if BigWigs:Reads(msg, L["fear_trigger"]) or BigWigs:Reads(msg, L["fear_trigger2"]) or BigWigs:Reads(msg, L["fear_trigger3"]) then
 		self:Bar(string.format(L["fear_bar"]), timer.fear, icon.fear, true, "blue")
 	end
 end

@@ -55,9 +55,9 @@ L:RegisterTranslations("enUS", function() return {
 	sounds_name = "Sheep! sound alert",
 	sounds_desc = "Sound effect when you should sheep",
 
-	engage_trigger = "Let the games begin!",
-	landed_trigger = "BURN! You wretches",
-	landingSOON_trigger = "courage begins to wane",
+	engage_trigger = "let * games begin",
+	landed_trigger = "burn * wretches",
+	landingSOON_trigger = "courage * wane",
 	land = "Estimated Landing",
 	landing_warning = "Nefarian is landing!",
 	landed_warning = "Nefarian has Landed!",
@@ -85,17 +85,17 @@ L:RegisterTranslations("enUS", function() return {
 	
 	Mob_Spawn = "Mob Spawn",
 
-	triggershamans	= "Shamans, show me",
-	triggerdruid	= "Druids and your silly",
-	triggerwarlock	= "Warlocks, you shouldn't be playing",
-	triggerpriest	= "Priests! If you're going to keep",
-	triggerhunter	= "Hunters and your annoying",
-	triggerwarrior	= "Warriors, I know you can hit harder",
-	triggerrogue	= "Rogues%? Stop hiding",
-	triggerpaladin	= "Paladins",
-	triggermage		= "Mages too%?",
+	triggershamans	= "shamans * show",
+	triggerdruid	= "druids * silly",
+	triggerwarlock	= "warlocks * playing",
+	triggerpriest	= "priests * keep",
+	triggerhunter	= "hunters * annoying",
+	triggerwarrior	= "warriors * hit harder",
+	triggerrogue	= "rogues * hiding",
+	triggerpaladin	= "paladins",
+	triggermage		= "mages too",
 
-	zerg_trigger = "Impossible! Rise my",
+	zerg_trigger = "impossible * rise",
 	zerg_warning = "Zerg incoming!",
 
 	shadowflame_trigger = "Nefarian begins to cast Shadow Flame",
@@ -127,7 +127,7 @@ L:RegisterTranslations("enUS", function() return {
 	mindcontrol_message_you = "You are mindcontrolled!",
 	mindcontrol_bar = "MC: %s",
 
-	["NefCounter_Trigger"] = "^([%w ]+) dies.",
+	["NefCounter_Trigger"] = "^(.+) dies",
 	["NefCounter_RED"] = "Red Drakonid",
 	["NefCounter_GREEN"] = "Green Drakonid",
 	["NefCounter_BLUE"] = "Blue Drakonid",
@@ -256,7 +256,7 @@ end
 
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 	BigWigs:CheckForBossDeath(msg, self)
-	local _, _, drakonid = string.find(msg, L["NefCounter_Trigger"])
+	local _, _, drakonid = BigWigs:Reads(msg, L["NefCounter_Trigger"])
 	-- Every death line counts once in this player's own log, so two drakonids dying together count twice.
 	-- The sync sends this player's own total; others take the higher number (players out of range catch up).
 	if drakonid and L:HasReverseTranslation(drakonid) and not self.phase2 and nefCounter < nefCounterMax then
@@ -268,18 +268,18 @@ function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if string.find(msg, L["engage_trigger"]) and not self.engaged then
+	if BigWigs:Reads(msg, L["engage_trigger"]) and not self.engaged then
 		self:DebugMessage("SendEngageSync")
 		self:SendEngageSync()
 	end
-	if string.find(msg, L["landingSOON_trigger"]) then
+	if BigWigs:Reads(msg, L["landingSOON_trigger"]) then
 		self:Sync(syncName.landing)
 	end
-	if string.find(msg, L["landed_trigger"]) then
+	if BigWigs:Reads(msg, L["landed_trigger"]) then
 		self:Sync(syncName.landed)
 	end
 	for i,v in pairs(warnpairs) do
-		if string.find(msg, i) then
+		if BigWigs:Reads(msg, i) then
 			if v[2] then
 				if self.db.profile.classcall then
 					for k,w in pairs(warnpairs) do
@@ -287,7 +287,7 @@ function module:CHAT_MSG_MONSTER_YELL(msg)
 					end
 					self:RemoveBar(L["classcall_bar"])
 					local localizedClass, englishClass = UnitClass("player");
-					if string.find(msg, localizedClass) then
+					if BigWigs:Reads(msg, localizedClass .. "*") then
 						self:Message(v[1], "Core", nil, "Beware")
 						self:WarningSign(icon.classcall, 3)
 					else
@@ -301,7 +301,7 @@ function module:CHAT_MSG_MONSTER_YELL(msg)
 					self:DelayedSound(timer.classcallInterval - 1, "One")
 				end
 			else
-				if self.db.profile.otherwarn and string.find(msg, L["zerg_trigger"]) then
+				if self.db.profile.otherwarn and BigWigs:Reads(msg, L["zerg_trigger"]) then
 					self:Message(v[1], "Important", true, "Long")
 				end
 			end
@@ -311,20 +311,20 @@ function module:CHAT_MSG_MONSTER_YELL(msg)
 end
 
 function module:Event(msg)
-	local _,_,mindcontrolother,_ = string.find(msg, L["mindcontrolother_trigger"])
-	local _,_,mindcontrolotherend,_ = string.find(msg, L["mindcontrolotherend_trigger"])
-	local _,_,mindcontrolotherdeath,_ = string.find(msg, L["deathother_trigger"])
-	local _,_,shadowcurseother,_ = string.find(msg, L["shadowcurseother_trigger"])
-	if string.find(msg, L["shadowcurseyou_trigger"]) then
+	local _,_,mindcontrolother,_ = BigWigs:Reads(msg, L["mindcontrolother_trigger"])
+	local _,_,mindcontrolotherend,_ = BigWigs:Reads(msg, L["mindcontrolotherend_trigger"])
+	local _,_,mindcontrolotherdeath,_ = BigWigs:Reads(msg, L["deathother_trigger"])
+	local _,_,shadowcurseother,_ = BigWigs:Reads(msg, L["shadowcurseother_trigger"])
+	if BigWigs:Reads(msg, L["shadowcurseyou_trigger"]) then
 		self:Sync(syncName.curse)
 	elseif shadowcurseother then
 		self:Sync(syncName.curse)
 	end
-	if string.find(msg, L["mindcontrolyou_trigger"]) then
+	if BigWigs:Reads(msg, L["mindcontrolyou_trigger"]) then
 		self:Sync(syncName.mc .. UnitName("player"))
-	elseif string.find(msg, L["mindcontrolyouend_trigger"]) then
+	elseif BigWigs:Reads(msg, L["mindcontrolyouend_trigger"]) then
 		self:Sync(syncName.mcEnd .. UnitName("player"))
-	elseif string.find(msg, L["deathyou_trigger"]) then
+	elseif BigWigs:Reads(msg, L["deathyou_trigger"]) then
 		self:Sync(syncName.mcEnd .. UnitName("player"))
 	elseif mindcontrolother then
 		self:Sync(syncName.mc .. mindcontrolother)
@@ -343,18 +343,18 @@ function module:Event(msg)
 	elseif mindcontrolotherdeath then
 		self:Sync(syncName.mcEnd .. mindcontrolotherdeath)
 	end
-	if string.find(msg, L["fear_trigger"]) then
+	if BigWigs:Reads(msg, L["fear_trigger"]) then
 		self:Sync(syncName.fear)
 	end
-	if string.find(msg, L["shadowflame_trigger"]) then
+	if BigWigs:Reads(msg, L["shadowflame_trigger"]) then
 		self:Sync(syncName.shadowflame)
 	end
-	if string.find(msg, L["victorfear_trigger"]) then
+	if BigWigs:Reads(msg, L["victorfear_trigger"]) then
 		self:VictorCast("victorFear")
-	elseif string.find(msg, L["volley_trigger"]) then
+	elseif BigWigs:Reads(msg, L["volley_trigger"]) then
 		self:VictorCast("volley")
 	end
-	if self.db.profile.tail and string.find(msg, L["tail_trigger"]) then
+	if self.db.profile.tail and BigWigs:Reads(msg, L["tail_trigger"]) then
 		if GetTime() - lastTail > 3 then
 			self:Bar(L["tail_bar"], timer.tail, icon.shadowflame, true, "Orange")
 		end

@@ -36,15 +36,15 @@ L:RegisterTranslations("enUS", function() return {
 	drainlife_trigger = "afflicted by Drain Life",
 	drainlife_warn = "Drain Life! Interrupt!",
 
-	volley_trigger = "Poison Bolt Volley hits you",
+	volley_trigger = "Poison Bolt Volley hits/crits you",
 	volley_warn = "Poison hit you, MAX RANGE!!!",
 
-	trollphase_trigger = "The brood shall not fall",	
+	trollphase_trigger = "brood * not fall",	
 	trollphase_warn = "Troll phase",
 	trollphase_bar = "Next Troll Phase",
 
-	spiderphase_trigger1 = "Draw me to your web mistress Shadra",
-	spiderphase_trigger2 = "Shadra, make of me your avatar",	
+	spiderphase_trigger1 = "web mistress Shadra",
+	spiderphase_trigger2 = "Shadra * make * avatar",	
 	spiderphase_warn = "Spider phase",
 	spiderphase_bar = "Next Spider Phase",
 	
@@ -52,7 +52,7 @@ L:RegisterTranslations("enUS", function() return {
 	charge_warn = "Charge! Stop damage.",
 	charge_bar = "Charge CD",
 
-	spiders_trigger = "Aid me my brood!",	
+	spiders_trigger = "aid me * brood",	
 	spiders_warn = "Kill the ADDS!",	
 } end )
 
@@ -113,23 +113,23 @@ function module:OnDisengage()
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if string.find(msg, L["spiders_trigger"]) then
+	if BigWigs:Reads(msg, L["spiders_trigger"]) then
 		self:Sync(syncName.spiders)
-	elseif string.find(msg, L["trollphase_trigger"]) then
+	elseif BigWigs:Reads(msg, L["trollphase_trigger"]) then
 		self:Sync(syncName.trollPhase)
-	elseif string.find(msg, L["spiderphase_trigger1"]) or string.find(msg, L["spiderphase_trigger2"]) then
+	elseif BigWigs:Reads(msg, L["spiderphase_trigger1"]) or BigWigs:Reads(msg, L["spiderphase_trigger2"]) then
 		self:Sync(syncName.spiderPhase)
 	end
 end
 
 function module:Event(msg)
-	if string.find(msg, L["volley_trigger"]) then
+	if BigWigs:Reads(msg, L["volley_trigger"]) then
 		self:Volley()
 	end
-	if string.find(msg, L["drainlife_trigger"]) then
+	if BigWigs:Reads(msg, L["drainlife_trigger"]) then
 		self:Sync(syncName.drain)
 	end
-	if string.find(msg, L["charge_trigger"]) then
+	if BigWigs:Reads(msg, L["charge_trigger"]) then
 		self:Sync(syncName.charge)
 	end
 end

@@ -44,16 +44,16 @@ L:RegisterTranslations("enUS", function() return {
 	lava_name = "Stand in lava alert",
 	lava_desc = "Shows a big icon when you are standing in the fire",	
 	
-	engage_trigger = "^NOW FOR YOU",
-	engage_soon_trigger1 = "Impudent whelps!",
-	engage_soon_trigger2 = "TOO SOON! YOU HAVE AWAKENED ME TOO SOON",
-	engage_soon_trigger3 = "YOU ALLOWED THESE INSECTS",
+	engage_trigger = "^now for you",
+	engage_soon_trigger1 = "impudent whelps",
+	engage_soon_trigger2 = "awakened me too soon",
+	engage_soon_trigger3 = "allowed these insects",
 	nomana_message = "No mana allowed near tanks or Melee",
 	FR_message = "Tanks, do you have 315FR?",
 	
-	hammer_trigger = "^BY FIRE BE PURGED!",
+	hammer_trigger = "by fire be purged",
 
-	knockback_trigger = "^TASTE",	
+	knockback_trigger = "^taste",	
 	knockback_message = "Knockback!",
 	knockback_soon_message = "Melee OUT!",
 	knockback_bar = "AoE knockback",
@@ -62,8 +62,8 @@ L:RegisterTranslations("enUS", function() return {
 	emerge_message = "Ragnaros emerged, 3 minutes until submerge!",
 	emerge_bar = "Ragnaros emerge",
 
-	submerge_trigger = "^COME FORTH,",
-	submerge_trigger2 = "^YOU CANNOT DEFEAT THE LIVING FLAME,",	
+	submerge_trigger = "^come forth",
+	submerge_trigger2 = "cannot defeat * living flame",	
 	submerge_60sec_message = "60 sec to submerge!",
 	submerge_30sec_message = "30 sec to submerge!",
 	submerge_10sec_message = "10 sec to submerge!",
@@ -149,30 +149,30 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["lava_trigger"]) and self.db.profile.lava and self.db.profile.bigicon then
+	if BigWigs:Reads(msg, L["lava_trigger"]) and self.db.profile.lava and self.db.profile.bigicon then
 		self:WarningSign(icon.lava, timer.lava)
 	end
 	BigWigs:CheckForBossDeath(msg, self)
-	if string.find(msg, L["sonDies"]) then
+	if BigWigs:Reads(msg, L["sonDies"]) then
 		self:Sync(syncName.sonDiesSync .. " " .. tostring(sonsdead + 1))
 	end
-	if string.find(msg, L["knockback_trigger"]) and self.db.profile.aoeknock then
+	if BigWigs:Reads(msg, L["knockback_trigger"]) and self.db.profile.aoeknock then
 		self:Sync(syncName.knockback)
-	elseif string.find(msg, L["submerge_trigger"]) or string.find(msg, L["submerge_trigger2"]) then
+	elseif BigWigs:Reads(msg, L["submerge_trigger"]) or BigWigs:Reads(msg, L["submerge_trigger2"]) then
 		self:Sync(syncName.submerge)
-	elseif string.find(msg, L["engage_trigger"]) then
+	elseif BigWigs:Reads(msg, L["engage_trigger"]) then
 		self:SendEngageSync()
-	elseif string.find(msg, L["engage_soon_trigger1"]) and self.db.profile.start then
+	elseif BigWigs:Reads(msg, L["engage_soon_trigger1"]) and self.db.profile.start then
 		self:Bar(L["Combat"], timer.emerge_soon1, icon.emerge_soon)
 		self.barstarted = true
-	elseif string.find(msg, L["engage_soon_trigger2"]) and self.db.profile.start and not self.barstarted then
+	elseif BigWigs:Reads(msg, L["engage_soon_trigger2"]) and self.db.profile.start and not self.barstarted then
 		self:Bar(L["Combat"], timer.emerge_soon2, icon.emerge_soon)
 		self.barstarted = true
 		self:Message(L["nomana_message"], "Attention")
 		self:Message(L["FR_message"], "Attention")
-	elseif string.find(msg, L["engage_soon_trigger3"]) and self.db.profile.start and not self.barstarted then
+	elseif BigWigs:Reads(msg, L["engage_soon_trigger3"]) and self.db.profile.start and not self.barstarted then
 		self:Bar(L["Combat"], timer.emerge_soon3, icon.emerge_soon)
-	elseif string.find(msg ,L["hammer_trigger"]) then
+	elseif BigWigs:Reads(msg, L["hammer_trigger"]) then
 	end
 end
 

@@ -86,25 +86,25 @@ igniteStack = 1
 
 
 function BigWigsIgnite:Event(msg)
-	local _,_,_,igniteDamage,ignitedPlayer = string.find(msg, L["igniteDamage_trigger"])
-	local _,_,_,igniteStacks = string.find(msg, L["igniteStacks_trigger2"])
+	local _,_,_,igniteDamage,ignitedPlayer = BigWigs:Reads(msg, L["igniteDamage_trigger"])
+	local _,_,_,igniteStacks = BigWigs:Reads(msg, L["igniteStacks_trigger2"])
 	
-	if string.find(msg, L["igniteStacks_trigger1"]) then
+	if BigWigs:Reads(msg, L["igniteStacks_trigger1"]) then
 		igniteStack = 1
 		isIgnited = true
 		self:TriggerEvent("BigWigs_SendSync", "ignite".." ".."?")
 	end
 
-	if string.find(msg, L["igniteStacks_trigger2"]) then
+	if BigWigs:Reads(msg, L["igniteStacks_trigger2"]) then
 		igniteStack = igniteStacks
 	end
 	
-	if string.find(msg, L["igniteDamage_trigger"]) then
+	if BigWigs:Reads(msg, L["igniteDamage_trigger"]) then
 		self:TriggerEvent("BigWigs_SendSync", "refreshDamage".." "..igniteDamage.."dmg // "..igniteStack.."stacks")
 		ignitePlayer = ignitedPlayer
 	end
 
-	if string.find(msg, L["refresh_trigger1"]) or string.find(msg, L["refresh_trigger2"]) or string.find(msg, L["refresh_trigger3"]) or string.find(msg, L["refresh_trigger4"]) then
+	if BigWigs:Reads(msg, L["refresh_trigger1"]) or BigWigs:Reads(msg, L["refresh_trigger2"]) or BigWigs:Reads(msg, L["refresh_trigger3"]) or BigWigs:Reads(msg, L["refresh_trigger4"]) then
 		if isIgnited == true then
 			if ignitePlayer == nil then
 				ignitePlayer = "?"
@@ -115,7 +115,7 @@ function BigWigsIgnite:Event(msg)
 		end
 	end
 
-	if string.find(msg, L["fade_trigger"]) then
+	if BigWigs:Reads(msg, L["fade_trigger"]) then
 			if ignitePlayer == nil then
 				ignitePlayer = "?"
 			elseif ignitePlayer == "your" then

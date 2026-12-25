@@ -35,12 +35,12 @@ L:RegisterTranslations("enUS", function() return {
 	spear_cast = "begins to perform Flame Spear",
 	flame_spear_bar = "Flame Spear",
 
-	knockback1 = "Hand of Ragnaros hits",
+	knockback1 = "Hand of Ragnaros hits/crits",
 	knockback11 = "Hand of Ragnaros hits",
 	knockback2 = "Hand of Ragnaros was resisted",
-	knockback3 = "absorb (.+) Hand of Ragnaros",
+	knockback3 = "absorb * Hand of Ragnaros",
 	knockback33 = "Hand of Ragnaros is absorbed",
-	knockback4 = "Hand of Ragnaros (.+) immune",	
+	knockback4 = "Hand of Ragnaros * immune",	
 	knockbacktimer = "~AoE knockback",
 	knockbackannounce = "3 seconds until knockback!",
 } end)
@@ -101,16 +101,16 @@ function module:OnDisengage()
 end
 
 function module:Events(msg)
-	if (string.find(msg, L["knockback1"]) or string.find(msg, L["knockback11"]) or string.find(msg, L["knockback2"]) or string.find(msg, L["knockback3"]) or string.find(msg, L["knockback33"]) or string.find(msg, L["knockback4"])) then
+	if (BigWigs:Reads(msg, L["knockback1"]) or BigWigs:Reads(msg, L["knockback11"]) or BigWigs:Reads(msg, L["knockback2"]) or BigWigs:Reads(msg, L["knockback3"]) or BigWigs:Reads(msg, L["knockback33"]) or BigWigs:Reads(msg, L["knockback4"])) then
 		self:Sync(syncName.knockback)
-	elseif string.find(msg,"spear_cast") then
+	elseif BigWigs:Reads(msg, L["spear_cast"]) then
 		self:Sync(syncName.flame_spear)
 	end
 	BigWigs:CheckForBossDeath(msg, self)
-	if string.find(msg, L["triggeradddead"]) then
+	if BigWigs:Reads(msg, L["triggeradddead"]) then
 		self:Sync(syncName.add_dead .. " " .. tostring(deadpriests + 1))
 	end
-	if string.find(msg, L["triggercast"]) then
+	if BigWigs:Reads(msg, L["triggercast"]) then
 		self:Sync(syncName.heal)
 	end
 end

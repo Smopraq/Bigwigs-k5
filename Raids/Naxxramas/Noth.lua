@@ -25,11 +25,11 @@ L:RegisterTranslations("enUS", function() return {
 	wave_name = "Wave Alert",
 	wave_desc = "Warn for waves",
 
-	starttrigger1 = "Die, trespasser!",
-	starttrigger2 = "Glory to the master!",
-	starttrigger3 = "Your life is forfeit!",
+	starttrigger1 = "die * trespasser",
+	starttrigger2 = "glory to the master",
+	starttrigger3 = "your life is forfeit",
 
-	addtrigger = "Rise, my soldiers! Rise and fight once more!",
+	addtrigger = "rise * soldiers * fight",
 
 	blinktrigger = "Noth the Plaguebringer gains Blink.",
 	blinkwarn = "Blink!",
@@ -171,13 +171,13 @@ function module:OnDisengage()
 end
 
 function module:CheckForCurse(msg)
-	if string.find(msg, L["cursetrigger"]) then
+	if BigWigs:Reads(msg, L["cursetrigger"]) then
 		self:Sync(syncName.curse)
 	end
 end
 
 function module:CheckForBlink(msg)
-	if msg == L["blinktrigger"] then
+	if BigWigs:Reads(msg, L["blinktrigger"]) then
 		self:Sync(syncName.blink)
 	end
 end

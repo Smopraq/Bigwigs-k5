@@ -62,9 +62,9 @@ L:RegisterTranslations("enUS", function() return {
 	adrenaline_message_you = "You have Burning Adrenaline! Go away!",
 	adrenaline_bar = "Burning Adrenaline: %s",
 	
-	yell1 = "^Too late, friends",
-	yell2 = "^I beg you, mortals",
-	yell3 = "^FLAME! DEATH! DESTRUCTION!",
+	yell1 = "too late * friends",
+	yell2 = "beg you * mortals",
+	yell3 = "flame * death * destruction",
 	start_trigger = "afflicted by Essence of the Red",
 	start_bar = "Start",
 	flamebreath_trigger = "Vaelastrasz the Corrupt begins to cast Flame Breath\.",
@@ -173,7 +173,7 @@ function module:CheckForEngage()
 end
 
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE(msg)
-	if msg == L["flamebreath_trigger"] then
+	if BigWigs:Reads(msg, L["flamebreath_trigger"]) then
 		self:Sync(syncName.flamebreath)
 	end
 	self:Abilities(msg)
@@ -181,13 +181,13 @@ end
 
 function module:Abilities(msg)
 	local now = GetTime()
-	if self.db.profile.cleave and string.find(msg, L["cleave_trigger"]) then
+	if self.db.profile.cleave and BigWigs:Reads(msg, L["cleave_trigger"]) then
 		if now - lastCleave > 3 then self:Bar(L["cleave_bar"], timer.cleave, icon.cleave, true, "Orange") end
 		lastCleave = now
-	elseif self.db.profile.tailsweep and string.find(msg, L["tailsweep_trigger"]) then
+	elseif self.db.profile.tailsweep and BigWigs:Reads(msg, L["tailsweep_trigger"]) then
 		if now - lastTail > 3 then self:Bar(L["tailsweep_bar"], timer.tailSweep, icon.tailsweep, true, "Yellow") end
 		lastTail = now
-	elseif self.db.profile.firenova and string.find(msg, L["firenova_trigger"]) then
+	elseif self.db.profile.firenova and BigWigs:Reads(msg, L["firenova_trigger"]) then
 		if now - lastNova > 2 then self:Bar(L["firenova_bar"], timer.fireNova, icon.firenova, true, "Red") end
 		lastNova = now
 	end
@@ -197,8 +197,8 @@ function module:CHAT_MSG_COMBAT_FRIENDLY_DEATH(msg)
 	if self.engaged then
 		BigWigs:CheckForWipe(self)
 	end
-	local _, _, deathother = string.find(msg, L["deathother_trigger"])
-	if msg == L["deathyou_trigger"] then
+	local _, _, deathother = BigWigs:Reads(msg, L["deathother_trigger"])
+	if BigWigs:Reads(msg, L["deathyou_trigger"]) then
 		ownAlert = nil
 		if self.db.profile.adrenaline then
 			self:RemoveBar(string.format(L["adrenaline_bar"], UnitName("player")))
@@ -211,19 +211,19 @@ function module:CHAT_MSG_COMBAT_FRIENDLY_DEATH(msg)
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if string.find(msg, L["yell1"]) and self.db.profile.start then
+	if BigWigs:Reads(msg, L["yell1"]) and self.db.profile.start then
 		self:Bar(L["start_bar"], timer.start1, icon.start, true, "Cyan")
 		self.barstarted = true
-	elseif string.find(msg, L["yell2"]) and self.db.profile.start and not self.barstarted then
+	elseif BigWigs:Reads(msg, L["yell2"]) and self.db.profile.start and not self.barstarted then
 		self:Bar(L["start_bar"], timer.start2, icon.start, true, "Cyan")
 		self.barstarted = true
-	elseif string.find(msg, L["yell3"]) and self.db.profile.start and not self.barstarted then
+	elseif BigWigs:Reads(msg, L["yell3"]) and self.db.profile.start and not self.barstarted then
 		self:Bar(L["start_bar"], timer.start3, icon.start, true, "Cyan")
 	end
 end
 
 function module:Event(msg)
-	local _, _, name, detect = string.find(msg, L["adrenaline_trigger"])
+	local _, _, name, detect = BigWigs:Reads(msg, L["adrenaline_trigger"])
 	if name and detect then
 		if detect == L["are"] then
 			name = UnitName("player")

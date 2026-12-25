@@ -109,8 +109,8 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	local _,_,shadowcurseother,_ = string.find(msg, L["shadowcurseother_trigger"])
-	if string.find(msg, L["shadowcurseyou_trigger"]) then
+	local _,_,shadowcurseother,_ = BigWigs:Reads(msg, L["shadowcurseother_trigger"])
+	if BigWigs:Reads(msg, L["shadowcurseyou_trigger"]) then
 		self:Sync(syncName.curse .. " " .. UnitName("player"))
 		if self.db.profile.curse then
 			self:Message(L["shadowcurse_message_you"], "Attention")
@@ -125,13 +125,13 @@ function module:Event(msg)
 			end
 		end
 	end
-	if string.find(msg, L["taunt_trigger"]) or string.find(msg,L["tauntyouresist_trigger"]) then
+	if BigWigs:Reads(msg, L["taunt_trigger"]) or BigWigs:Reads(msg, L["tauntyouresist_trigger"]) then
 		self:RemoveWarningSign(icon.taunt)
 	end
-	if msg == L["shadowflame_trigger"] then
+	if BigWigs:Reads(msg, L["shadowflame_trigger"]) then
 		self:Sync(syncName.shadowflame)
 	end
-	if msg == L["wingbuffet_trigger"] then
+	if BigWigs:Reads(msg, L["wingbuffet_trigger"]) then
 		self:Sync(syncName.wingbuffet)
 	end
 end

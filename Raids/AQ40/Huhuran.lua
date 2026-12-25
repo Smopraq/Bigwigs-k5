@@ -30,8 +30,8 @@ L:RegisterTranslations("enUS", function() return {
 	frenzy_Nextbar = "Possible Frenzy",
 	frenzy_message = "Frenzy - Tranq Shot!",
 
-	berserktrigger = "goes into a berserker rage!",
-	frenzytrigger = "goes into a killing frenzy!",
+	berserktrigger = "berserker rage",
+	frenzytrigger = "killing frenzy",
 	berserkwarn = "Berserk! Berserk! Berserk!",
 	berserksoonwarn = "Berserk Soon!",
 	stingtrigger = "afflicted by Wyvern Sting",
@@ -138,15 +138,15 @@ function module:OnDisengage()
 end
 
 function module:FrenzyCheck(msg)
-	if msg == L["frenzygain_trigger"] then
+	if BigWigs:Reads(msg, L["frenzygain_trigger"]) then
 		self:Sync(syncName.frenzy)
-	elseif msg == L["frenzyend_trigger"] then
+	elseif BigWigs:Reads(msg, L["frenzyend_trigger"]) then
 		self:Sync(syncName.frenzyOver)
 	end
 end
 
 function module:CHAT_MSG_MONSTER_EMOTE(arg1)
-	if self.db.profile.berserk and arg1 == L["berserktrigger"] then
+	if self.db.profile.berserk and BigWigs:Reads(arg1, L["berserktrigger"]) then
 		self:CancelDelayedMessage(L["berserkwarn1"])
 		self:CancelDelayedMessage(L["berserkwarn2"])
 		self:CancelDelayedMessage(L["berserkwarn3"])
@@ -172,9 +172,9 @@ function module:UNIT_HEALTH(arg1)
 end
 
 function module:checkSting(arg1)
-	if string.find(arg1, L["stingtrigger"]) then
+	if BigWigs:Reads(arg1, L["stingtrigger"]) then
 		self:Sync(syncName.sting)
-	elseif string.find(arg1, L["noxiousself_trigger"]) then
+	elseif BigWigs:Reads(arg1, L["noxiousself_trigger"]) then
 		self:Sync(syncName.noxiousCD)
 		local _, playerClass = UnitClass("player")
 		if playerClass == "PRIEST" then
@@ -186,7 +186,7 @@ function module:checkSting(arg1)
 		elseif playerClass == "SHAMAN" then
 			self:sync(syncName.noxiousShaman)
 		end
-	elseif string.find(arg1, L["noxious_trigger"]) then
+	elseif BigWigs:Reads(arg1, L["noxious_trigger"]) then
 		self:Sync(syncName.noxiousCD)
 	end
 end

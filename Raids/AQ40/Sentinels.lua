@@ -200,8 +200,8 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 end
 
 function module:CheckForBossDeath(msg)
-	if msg == string.format(UNITDIESOTHER, self:ToString())
-		or msg == string.format(L["You have slain %s!"], self.translatedName) then
+	if BigWigs:ReadsDeath(msg, self:ToString())
+		or BigWigs:ReadsSlain(msg, self.translatedName) then
 		local function IsBossInCombat()
 			local t = module.enabletrigger
 			if not t then return false end
@@ -367,7 +367,7 @@ function module:Abilities(msg)
 
 	-- Arcane Reflect
 	if firstarcref == true then
-		if string.find(msg, L["arcreftrigger"]) then
+		if BigWigs:Reads(msg, L["arcreftrigger"]) then
 			if GetRaidTargetIndex("target")== nil then arcreficon = "No Icon" end
 			if GetRaidTargetIndex("target")==1 then arcreficon = "Star"; end
 			if GetRaidTargetIndex("target")==2 then arcreficon = "Circle"; end

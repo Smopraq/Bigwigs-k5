@@ -72,7 +72,7 @@ function BigWigsSewageSlime:OnSetup()
 end
 
 function BigWigsSewageSlime:Event(msg)
-	if string.find(msg, L["sewageSlime_trigger"]) then
+	if BigWigs:Reads(msg, L["sewageSlime_trigger"]) then
 		self:TriggerEvent("BigWigs_SendSync", "sewageSlime")
 	end
 end
