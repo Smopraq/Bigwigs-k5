@@ -2068,12 +2068,31 @@ function C:ShowNode(node, fromNav, keepOffset)
 	RenderRows()
 end
 
--- Shows a merged plugin page (PLUGIN_PAGES) and selects its nav row.
+-- The nav offset that puts nav row i on screen, with "visible" rows on screen from row offset + 1 on. The offset
+-- stays as it is when the row is on screen already.
+function C.NavOffsetFor(i, offset, visible)
+	if i <= offset then return i - 1 end
+	if i > offset + visible then return i - visible end
+	return offset
+end
+
+-- Shows a merged plugin page (PLUGIN_PAGES) and selects its nav row. The page can be opened from outside the nav
+-- (right-click on the threat panel, the Back button), so the nav scrolls until that row is on screen.
 function C:ShowPluginPage(id)
 	local node = PluginPageNode(id)
 	if not node then return end
 	selected = "pluginpage-" .. id
 	C:ShowNode(node, true)
+	for i = 1, table.getn(navEntries) do
+		if navEntries[i].id == selected then
+			local offset = C.NavOffsetFor(i, navOffset, table.getn(navSlots))
+			if offset ~= navOffset then
+				navOffset = offset
+				RenderNav()
+			end
+			break
+		end
+	end
 end
 
 function C:ShowPage(id)
