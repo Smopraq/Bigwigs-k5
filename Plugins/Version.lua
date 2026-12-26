@@ -12,6 +12,19 @@ local COLOR_WHITE = "ffffff"
 
 local isInitialQuery = true
 
+-- Outdated check (the text next to the title of the options window). The addon cannot look on the internet, so
+-- players with Big Wigs K5 tell each other the .toc version, in the guild and in the group, under their own prefix.
+-- "Q 3.0.8" asks and tells, "A 3.0.8" answers. The first answer keeps the others quiet.
+local Compat = BigWigsK5Compat
+local PREFIX = "BWK5Ver"
+local ASK_GAP = 60      -- seconds between two questions
+local myVersion = GetAddOnMetadata("Bigwigs-k5", "Version")
+local compared = nil    -- true: another player told a version since login
+local lastAsk = nil
+local inGroup = nil
+local greeted = nil     -- the load line was printed
+local warned = nil      -- the newer version the red line was printed for
+
 ---------------------------------
 --      Localization           --
 ---------------------------------
@@ -169,6 +182,113 @@ function BigWigsVersionQuery:OnEnable()
 
 	--BigWigsVersionQuery:QueryVersion("BigWigs")
 	self:ScheduleEvent("versionquerytest", BigWigsVersionQuery.Test, 1, self) -- check version in 1s
+
+	self:PrintVersion()
+	Compat:RegisterAddonPrefix(PREFIX)
+	self:RegisterEvent("CHAT_MSG_ADDON")
+	if Compat.isVanilla then
+		self:RegisterEvent("PARTY_MEMBERS_CHANGED", "GroupChanged")
+		self:RegisterEvent("RAID_ROSTER_UPDATE", "GroupChanged")
+	else
+		self:RegisterEvent("GROUP_ROSTER_UPDATE", "GroupChanged")
+	end
+	inGroup = Compat:GetRaidCount() > 0 or Compat:GetPartyCount() > 0
+	self:ScheduleEvent("BigWigsK5VersionAsk", self.AskVersion, 10, self)
+end
+
+------------------------------
+--      Outdated check      --
+------------------------------
+
+-- "3.0.8" as one number to compare, nil for anything else
+local function VersionNumber(v)
+	local _, _, a, b, c = string.find(v or "", "^(%d%d?)%.(%d%d?)%.(%d%d?)$")
+	if not a then return nil end
+	return tonumber(a) * 10000 + tonumber(b) * 100 + tonumber(c)
+end
+
+local function SendVersion(kind, channel)
+	Compat:SendAddonMessage(PREFIX, kind .. " " .. myVersion, channel)
+end
+
+-- the channel group members read (Plugins\Res.lua Channel)
+local function GroupChannel()
+	if BigWigs.InBattleground and BigWigs:InBattleground() then return nil end
+	if Compat:GetRaidCount() > 0 then return "RAID" end
+	if Compat:GetPartyCount() > 0 then return Compat.isVanilla and "RAID" or "PARTY" end
+	return nil
+end
+
+-- Chat line when the addon loads: the version, or in red that it is outdated. The red line also comes when a
+-- newer version is first heard of later.
+function BigWigsVersionQuery:PrintVersion()
+	local version, newer = self:GetVersionState()
+	if not version then return end
+	if newer then
+		if warned == newer then return end
+		warned = newer
+		DEFAULT_CHAT_FRAME:AddMessage("|cffff2020Big Wigs K5 v" .. version .. " is outdated, " .. newer .. " is out. Update now!|r")
+	elseif not greeted then
+		DEFAULT_CHAT_FRAME:AddMessage("|cff4daeffBig Wigs K5|r v" .. version .. " loaded.")
+	end
+	greeted = true
+end
+
+function BigWigsVersionQuery:AskVersion()
+	if not VersionNumber(myVersion) then return end
+	if lastAsk and GetTime() - lastAsk < ASK_GAP then return end
+	local group = GroupChannel()
+	local guild = IsInGuild()
+	if not group and not guild then return end
+	lastAsk = GetTime()
+	if guild then SendVersion("Q", "GUILD") end
+	if group then SendVersion("Q", group) end
+end
+
+function BigWigsVersionQuery:GroupChanged()
+	local now = Compat:GetRaidCount() > 0 or Compat:GetPartyCount() > 0
+	if now and not inGroup then
+		lastAsk = nil
+		self:ScheduleEvent("BigWigsK5VersionAsk", self.AskVersion, 3, self)
+	end
+	inGroup = now
+end
+
+function BigWigsVersionQuery:CHAT_MSG_ADDON(prefix, msg, channel, sender)
+	if prefix ~= PREFIX or type(msg) ~= "string" or not sender then return end
+	sender = string.gsub(sender, "%-.*", "") -- 1.14.2 adds the realm
+	if sender == UnitName("player") then return end
+	local _, _, kind, version = string.find(msg, "^([QA]) (%S+)$")
+	local theirs, mine = VersionNumber(version), VersionNumber(myVersion)
+	if not theirs or not mine then return end
+
+	compared = true
+	if theirs > mine and theirs > (VersionNumber(self.db.profile.newest) or 0) then
+		self.db.profile.newest = version
+	end
+	self:PrintVersion()
+	BigWigsK5Config:UpdateVersion()
+
+	local answer = "BigWigsK5VersionAnswer" .. (channel == "GUILD" and "GUILD" or "GROUP")
+	if kind == "A" then
+		-- somebody answered with this version or a newer one: nothing to add
+		if theirs >= mine then self:CancelScheduledEvent(answer) end
+	elseif not self:IsEventScheduled(answer) then
+		self:ScheduleEvent(answer, function()
+			local ch = GroupChannel()
+			if channel == "GUILD" then ch = IsInGuild() and "GUILD" or nil end
+			if ch then SendVersion("A", ch) end
+		end, 1 + math.random() * 4)
+	end
+end
+
+-- For the options window: the version, and the newer version (outdated), false (nobody has a newer one) or nil
+-- (no other player compared yet).
+function BigWigsVersionQuery:GetVersionState()
+	local newest, mine = VersionNumber(self.db.profile.newest), VersionNumber(myVersion)
+	if newest and mine and newest > mine then return myVersion, self.db.profile.newest end
+	if compared then return myVersion, false end
+	return myVersion, nil
 end
 
 function BigWigsVersionQuery:PopulateRevisions()
