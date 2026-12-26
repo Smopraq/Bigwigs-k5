@@ -84,7 +84,7 @@ local ANSWER_TIME = 3
 local GREEN = {0.25, 0.82, 0.38}
 local UNKNOWN = "Exact targeting: not known yet"
 local ACTIVE = "Exact targeting: active"
-local INACTIVE = "Exact targeting: not active, optional proxy patch needed"
+local INACTIVE = "Exact targeting: not active. It needs the optional proxy patch."
 
 local lines = {}
 local text = UNKNOWN

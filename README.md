@@ -72,27 +72,29 @@ Settings are saved under their own names (`BigWigsK5DB` and others), separate fr
 
 ## Optional: exact targeting (1.14.2 only)
 
-**Only for the 1.14.2 client. On 1.12.1 you don't need it:** there a click on the raid target bar already works in combat without a patch. Boss adds are marked there when you or a raid member target them or they are under your mouse; the patch is not for that client.
+Click a raid icon and get that exact mob, even in combat and among mobs with the same name.
 
-Big Wigs K5 also works without it on 1.14.2. The [proxy patch](proxy-patch) is a small Windows installer that puts a patched version of jimsproxy 5.2.5-beta.1 in your game folder. It is made for Enemy Frames, and Big Wigs K5 uses the same patch. You don't need Enemy Frames for it.
+**Playing on 1.12.1? Skip this.** Clicking the raid target bar already works in combat there.
 
-| On 1.14.2 | With the patch | Without it |
+On 1.14.2, Big Wigs K5 works without it too. Exact targeting needs the [proxy patch](proxy-patch), a small Windows installer for jimsproxy 5.2.5-beta.1. It was made for Enemy Frames, but you don't need Enemy Frames to use it.
+
+| On 1.14.2 | With the patch | Without the patch |
 |---|---|---|
-| **Raid target bar** | A left-click targets the exact mob that has the icon, also in combat and among mobs with the same name. | Out of combat a click targets the exact mob if a group member has it targeted. Otherwise, and in combat, it targets the nearest mob with that name. |
-| **Mark boss adds automatically** (the enemy selector) | Also marks adds that nobody targets, if they have a nameplate or show up in the combat log. | Marks adds that you or a raid member target, or that are under your mouse. |
-
-The Raid marks page of the options window shows whether the patch is active.
-
-It is only for jimsproxy 5.2.5-beta.1. A jimsproxy update removes the patch; don't install this version again over a newer jimsproxy.
+| **Raid target bar** | A left-click targets the exact mob with that icon, in and out of combat. | In combat, a left-click targets the nearest mob with that name. Out of combat, it targets the exact mob only if a group member has it targeted. |
+| **Mark boss adds automatically** (the enemy selector) | Also marks adds nobody targets, if they have a nameplate or show up in the combat log. | Marks adds that you or a raid member target, or that are under your mouse. |
 
 **Install**
 1. Download [EnemyFrames-ProxyPatch-5.2.5-beta.1.zip](../../raw/main/proxy-patch/EnemyFrames-ProxyPatch-5.2.5-beta.1.zip) and unzip it. It is not part of `Bigwigs-k5.zip`.
 2. Close the game, the launcher and the proxy.
 3. Run `Enemy Frames Proxy Patch.exe` and click OK.
 
-**Remove:** close all three, run it again and click OK. Your original proxy is put back.
+**Check:** type `/bw` and open Raid marks. It says "Exact targeting: active" in green.
 
-jimsproxy is made by Jimothy and based on HermesProxy; this is an unofficial patched version. The license (GPL v3) and the source changes are in the [proxy-patch](proxy-patch) folder.
+**Remove:** close the game, the launcher and the proxy, run the installer again and click OK. Your original proxy is put back.
+
+**After a jimsproxy update** the patch is gone. Don't install this version over a newer jimsproxy.
+
+jimsproxy is made by Jimothy and based on HermesProxy. This is an unofficial patched version. The license (GPL v3) and source changes are in the [proxy-patch](proxy-patch) folder.
 
 ## Threat panel
 
