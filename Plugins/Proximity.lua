@@ -7,15 +7,20 @@ Boss modules can override the following properties:
 module.proximityRange = 11
 module.proximitySilent = true
 
-module.proximityRange is the distance in yards the frame opens at for that module (one of RANGES below); without it the
-frame keeps the distance last set with /bwp or on the frame.
+module.proximityRange is the lowest distance in yards for that fight: a lower number of your own is raised to it, a
+higher one is kept; without it your own number is used.
 module.proximitySilent allows you to configure whether a warning sound should be played, whenever a raid member is too close
 
-/bwp opens and closes the frame by hand, /bwp <yards> opens it at that distance, and the distance badge on the frame
-changes it. Both clients can only measure the distances of CheckInteractDistance, centre to centre in 3D:
+/bwp opens and closes the frame by hand, /bwp <yards> opens it at that distance; a click on the distance on the frame
+lets you type it, and the options page has a bar for it. It goes from 10 to 30 yards. What a client can measure:
+- 1.14.2: the steps of the 1.14.2 BigWigs (BigWigs_Plugins Proximity.lua initRanges): CheckInteractDistance, and
+  IsItemInRange with a bandage (18), Mistletoe (23) and Egan's Blaster (28).
+- 1.12.1 with SuperWoW: UnitPosition gives the position of raid members, so every yard is exact.
+- 1.12.1 without it: CheckInteractDistance only; WoW.exe has no IsItemInRange and no UnitPosition.
+Any other number is shown as you set it and measured at the next step above it. CheckInteractDistance, centre to
+centre in 3D:
 1.12.1 WoW.exe CheckInteractDistance 0x48BA00 compares with the squared table at 0xB4E3CC (10, 11.11, 10, 30 yd);
 1.14.2 WowClassic_ForCustomServers.exe 0x1415BDC30 compares with the squared table at 0x1427E07F8 (10, 11.11, 10, 30, 10 yd).
-Any other number opens at the next measurable distance above it (30 at most).
 --]]
 
 
@@ -29,6 +34,7 @@ local L = AceLibrary("AceLocale-2.2"):new("BigWigsProximity")
 
 local active = false
 local activeModule = nil -- The module we're currently tracking proximity for.
+local fightModule = nil -- the last boss module that asked for the frame; its lowest distance counts while it is engaged
 local anchor = nil
 local lastplayed = 0 -- When we last played an alarm sound for proximity.
 local tooClose = {} -- List of players who are too close.
@@ -37,19 +43,61 @@ local debuffTexture = nil
 local debuffActive = false -- tracking a debuff instead of distance (StartDebuffTrack)
 local sectionShown, sectionRows = false, 0 -- Frost Blast section (Plugins\FrostBlast.lua)
 local manual = false -- opened with /bwp: stays open until /bwp or the close button, whatever boss modules do
-local range = 11 -- distance in yards the list measures now (a key of RANGE_INDEX)
+local range = 11 -- distance in yards the list measures now (from FitRange)
 
--- The distances both clients can measure (see the header) and the CheckInteractDistance index for each.
+local MIN_RANGE, MAX_RANGE = 10, 30 -- every client can measure both
+-- The steps this client can measure (see the header): CheckInteractDistance index, or item id for IsItemInRange.
 local RANGES = {10, 11, 30}
 local RANGE_INDEX = {[10] = 3, [11] = 2, [30] = 4}
+local RANGE_ITEM = {}
+if IsItemInRange and not BigWigsK5Compat.isVanilla then
+	RANGES = {10, 11, 18, 23, 28, 30}
+	RANGE_ITEM = {[18] = 14530, [23] = 21519, [28] = 13289} -- Heavy Runecloth Bandage, Mistletoe, Egan's Blaster
+end
 
--- The measurable distance for a number: the smallest one at or above it, 30 at most.
+-- 1.12.1 with SuperWoW: real positions.
+local function Exact()
+	return BigWigsK5Compat.isVanilla and SUPERWOW_VERSION and UnitPosition and true or false
+end
+
+-- true when this raid member is within r yards (r from FitRange).
+local function InRange(unit, r)
+	if Exact() then
+		local x1, y1, z1 = UnitPosition("player")
+		local x2, y2, z2 = UnitPosition(unit)
+		if not x1 or not y1 or not z1 or not x2 or not y2 or not z2 then return false end
+		local x, y, z = x2 - x1, y2 - y1, z2 - z1
+		return x * x + y * y + z * z <= r * r
+	end
+	if RANGE_ITEM[r] then
+		local near = IsItemInRange(RANGE_ITEM[r], unit)
+		if near ~= nil then return near == true or near == 1 end
+		r = 30 -- no answer (item data not loaded yet): too many names rather than none
+	end
+	return CheckInteractDistance(unit, RANGE_INDEX[r])
+end
+
+-- The distance that is measured for a number: the number itself, or the smallest step at or above it.
 local function FitRange(n)
+	if Exact() then return n end
 	local i
 	for i = 1, table.getn(RANGES) do
 		if n <= RANGES[i] then return RANGES[i] end
 	end
 	return RANGES[table.getn(RANGES)]
+end
+
+-- The lowest distance that can be set now: that of the boss you are fighting, else 10.
+local function Lowest()
+	return fightModule and fightModule.engaged and fightModule.proximityRange or MIN_RANGE
+end
+
+-- A number as a distance that can be set now: whole yards, from Lowest() to 30.
+local function Allowed(n)
+	n = math.floor((tonumber(n) or MIN_RANGE) + 0.5)
+	if n < Lowest() then n = Lowest() end
+	if n > MAX_RANGE then n = MAX_RANGE end
+	return n
 end
 
 -- The module has the "proximity" toggle option (Sapphiron, Kel'Thuzad); Ragnaros opens the frame without one.
@@ -149,6 +197,8 @@ L:RegisterTranslations("enUS", function() return {
 
 	["Test"] = true,
 	["Perform a Proximity test."] = true,
+	["Distance"] = true,
+	["Raid members closer than this many yards are listed. During Ragnaros (20), Sapphiron and Kel'Thuzad (11) it cannot be set lower than that. A distance your client cannot measure is checked at the next one it can."] = true,
 
 	["Reset position"] = true,
 	["Reset the anchor position, moving it to the center of your screen."] = true,
@@ -190,7 +240,7 @@ BigWigsProximity.defaultDB = {
 	disabled = nil,
 	lock = false,
 	scale = 1.0, -- section scale (mouse wheel in config mode), times the global scale
-	range = 11, -- yards, set with /bwp <yards> or the distance badge on the frame
+	range = 11, -- yards, set on the frame, on the options page or with /bwp <yards>
 }
 --BigWigsProximity.external = true
 
@@ -215,6 +265,19 @@ BigWigsProximity.consoleOptions = {
 		end
 	end,
 	args = {
+		range = {
+			type = "range",
+			name = L["Distance"],
+			desc = L["Raid members closer than this many yards are listed. During Ragnaros (20), Sapphiron and Kel'Thuzad (11) it cannot be set lower than that. A distance your client cannot measure is checked at the next one it can."],
+			order = 1,
+			min = MIN_RANGE,
+			max = MAX_RANGE,
+			step = 1,
+			suffix = " yd",
+			snap = Allowed,
+			get = function() return Allowed(BigWigsProximity.db.profile.range) end,
+			set = function(v) BigWigsProximity:SaveRange(v) end,
+		},
 		lock = {
 			type = "toggle",
 			name = L["Lock frame"],
@@ -303,6 +366,9 @@ function BigWigsProximity:OnEnable()
 	self:RegisterEvent("BigWigs_HideProximity")
 	self:RegisterEvent("BigWigs_StartDebuffTrack")
 	self:RegisterEvent("BigWigs_StopDebuffTrack")
+	-- loads the item data IsItemInRange needs
+	local _, id
+	for _, id in pairs(RANGE_ITEM) do GetItemInfo(id) end
 end
 
 function BigWigsProximity:OnDisable()
@@ -332,10 +398,12 @@ function BigWigsProximity:BigWigs_ShowProximity(moduleName)
 	end]]
 	if moduleName and BigWigs:HasModule(moduleName) then
 		local module = BigWigs:GetModule(moduleName)
+		fightModule = module
 		self:OpenProximity(module)
 	else
 		self:OpenProximity()
 	end
+	BigWigsK5Config:Refresh() -- the distance bar follows the boss's lowest distance
 end
 
 function BigWigsProximity:BigWigs_HideProximity()
@@ -343,11 +411,12 @@ function BigWigsProximity:BigWigs_HideProximity()
 		-- A boss module is done with the frame, but it was opened by hand: it stays, at its own distance again.
 		if activeModule then
 			activeModule = nil
-			self:SetRange(self.db.profile.range)
+			self:UpdateRange()
 		end
-		return
+	else
+		self:CloseProximity()
 	end
-	self:CloseProximity()
+	BigWigsK5Config:Refresh()
 end
 
 function BigWigsProximity:Ace2_AddonDisabled()
@@ -392,15 +461,15 @@ function BigWigsProximity:OpenProximity(module)
 	if module and HasToggle(module) and not module.db.profile.proximity then return end
 
 	activeModule = module
-	self:ShowList(module and module.proximityRange or self.db.profile.range)
+	self:ShowList()
 end
 
--- Shows the close players list, measuring at distance r (yards).
-function BigWigsProximity:ShowList(r)
+-- Shows the close players list, at the distance that counts now.
+function BigWigsProximity:ShowList()
 	active = true
 
 	self:SetupFrames()
-	self:SetRange(r)
+	self:UpdateRange()
 
 	for k in pairs(tooClose) do tooClose[k] = nil end
 	anchor.text:SetText(L["|cff777777Nobody|r"])
@@ -413,21 +482,19 @@ function BigWigsProximity:ShowList(r)
 	end
 end
 
--- Sets the distance the list measures and shows it on the distance badge.
-function BigWigsProximity:SetRange(r)
-	range = FitRange(tonumber(r) or 11)
-	if anchor then anchor.rangebadge.text:SetText(range .. " yd") end
+-- Measures at your own distance, or at the boss's lowest one when that is higher, and shows it on the badge.
+function BigWigsProximity:UpdateRange()
+	local n = Allowed(self.db.profile.range)
+	range = FitRange(n)
+	if anchor then anchor.rangebadge.text:SetText(n .. " yd") end
 end
 
--- Distance badge click: the next measurable distance, after 30 back to 10. Saved for /bwp and Ragnaros.
-function BigWigsProximity:NextRange()
-	local i, nxt
-	nxt = RANGES[1]
-	for i = 1, table.getn(RANGES) do
-		if RANGES[i] == range and RANGES[i + 1] then nxt = RANGES[i + 1] end
-	end
-	self.db.profile.range = nxt
-	self:SetRange(nxt)
+-- Saves the distance typed on the frame, set on the options page or given to /bwp. A number raised to the boss's
+-- lowest distance does not replace a lower one of your own, which comes back after the fight.
+function BigWigsProximity:SaveRange(n)
+	n = Allowed(n)
+	if n > Lowest() or self.db.profile.range > n then self.db.profile.range = n end
+	self:UpdateRange()
 end
 
 -- /bwp opens the frame by hand and closes it again; /bwp <yards> opens it at that distance, or changes the
@@ -435,20 +502,19 @@ end
 function BigWigsProximity:Slash(msg)
 	local n = tonumber(msg)
 	if n then
-		self.db.profile.range = FitRange(n)
+		self:SaveRange(n)
 		manual = true
-		if active then
-			self:SetRange(self.db.profile.range)
-		else
+		if not active then
 			activeModule = nil
-			self:ShowList(self.db.profile.range)
+			self:ShowList()
 		end
+		BigWigsK5Config:Refresh()
 	elseif active then
 		self:CloseProximity()
 	else
 		manual = true
 		activeModule = nil
-		self:ShowList(self.db.profile.range)
+		self:ShowList()
 	end
 end
 
@@ -478,13 +544,12 @@ function BigWigsProximity:UpdateProximity()
 	tooClose = {}
 
 	local num = BigWigsK5Compat:GetRaidCount()
-	local index = RANGE_INDEX[range] or 2
 
 	for i = 1, num do
 		local name = GetRaidRosterInfo(i)
 		local unit = "raid"..i
 		if UnitExists(unit) and not UnitIsDeadOrGhost(unit) and not UnitIsUnit(unit, "player") then
-			if CheckInteractDistance(unit, index) then
+			if InRange(unit, range) then
 				table.insert(tooClose, tostring(coloredNames[unit]))
 			end
 		end
@@ -635,7 +700,7 @@ function BigWigsProximity:SetupFrames()
 	end
 	frame.close = S.CloseButton(frame, frame.CloseAll)
 	-- Distance badge at the bottom right of the list (clear of the names, which are centred, and of the Frost
-	-- Blast rows below the list): the yards the list measures; a click moves to the next measurable distance.
+	-- Blast rows below the list): the yards the list measures; a click opens a box to type it.
 	-- Shown with the list only (Layout).
 	local rb = CreateFrame("Button", nil, frame)
 	rb:SetWidth(36)
@@ -662,7 +727,36 @@ function BigWigsProximity:SetupFrames()
 	end
 	rb:SetScript("OnEnter", function() rb.Paint(true) end)
 	rb:SetScript("OnLeave", function() rb.Paint(false) end)
-	rb:SetScript("OnClick", function() self:NextRange() end)
+	-- The box: Enter saves, Escape or a click elsewhere leaves the distance as it was.
+	local eb = CreateFrame("EditBox", "BigWigsK5ProximityEdit", rb, "BigWigsK5EditBoxTemplate")
+	eb:SetWidth(36)
+	eb:SetHeight(16)
+	eb:SetPoint("RIGHT", rb, "RIGHT", 0, 0)
+	eb:SetFrameLevel(rb:GetFrameLevel() + 2)
+	eb:SetTextInsets(6, 4, 0, 0)
+	eb:SetNumeric(true)
+	eb:SetMaxLetters(2)
+	eb.bg = S.Tex(eb, "BACKGROUND", S.COLOR.control, 1)
+	eb.bg:SetAllPoints(eb)
+	S.Border(eb, S.COLOR.accent, 1)
+	eb:Hide()
+	eb:SetScript("OnEnterPressed", function()
+		local n = tonumber(eb:GetText())
+		eb:Hide()
+		if n then
+			self:SaveRange(n)
+			S:Refresh()
+		end
+	end)
+	eb:SetScript("OnEscapePressed", function() eb:Hide() end)
+	eb:SetScript("OnEditFocusLost", function() eb:Hide() end)
+	eb:SetScript("OnHide", function() eb:ClearFocus() eb:Hide() end) -- also when the panel itself hides
+	rb:SetScript("OnClick", function()
+		eb:SetText(tostring(Allowed(self.db.profile.range)))
+		eb:Show()
+		eb:SetFocus()
+		eb:HighlightText()
+	end)
 	rb.text:SetText(range .. " yd")
 	frame.rangebadge = rb
 	-- In config mode the mouse wheel over the panel scales it; the badge left of the close button
