@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Proximity: the options page (Raid tools) has a button that shows and hides the screen, and the distance, from 10 to 30 yards. The page, the badge on the screen and `/bwp <yards>` use the same number.
+- Proximity: more distances than 10, 11 and 30. 1.12.1 with SuperWoW measures every yard; 1.14.2 also measures 18, 23 and 28. A number your client cannot measure becomes the next one it can, and that one is shown.
 - New raid target bar (Raid tools, off by default): the raid icons that are on mobs, with the number of raid or party members targeting each. Left-click targets that mob, right-click puts that icon on your target. Raid leader and assistants can show all 8 icons to set marks; everybody else sees only the icons in use.
 - Raid target bar: "Mark enemies under the mouse" (off by default) gives an unmarked enemy under your mouse the next free icon. Raid leader and assistants only.
 - Boss timer log: saves one summary per fight instead of every cast: boss, date, attempt, length, kill or wipe, and for every boss spell the number of casts, the time of the first cast, the average, shortest and longest gap and the outliers with their time in the fight. Fights already saved are turned into summaries once. Whole raids are kept; when it is full, the oldest raid goes first.

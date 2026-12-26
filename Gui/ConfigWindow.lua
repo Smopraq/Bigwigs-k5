@@ -1072,7 +1072,7 @@ local function FormatRange(opt, v)
 	if type(v) ~= "number" then return "" end
 	if opt.isPercent then return string.format("%d%%", math.floor(v * 100 + 0.5)) end
 	local step = opt.step or 0
-	if step >= 1 and math.floor(v) == v then return string.format("%d", v) end
+	if step >= 1 and math.floor(v) == v then return string.format("%d", v) .. (opt.suffix or "") end
 	if step >= 0.1 then return string.format("%.1f", v) end
 	return string.format("%.2f", v)
 end
@@ -1565,6 +1565,7 @@ local function CreateRow(parent, i)
 		end
 		if v > max then v = max elseif v < min then v = min end
 		if row.disabled then return end
+		if opt.snap then v = opt.snap(v) end -- only values the option can really have
 		if v ~= row.lastValue then
 			row.lastValue = v
 			NodeSet(row.node, v)
@@ -1574,6 +1575,10 @@ local function CreateRow(parent, i)
 	end)
 	sl:SetScript("OnEnter", function() ShowTip(row, row.tipTitle, row.tipText) end)
 	sl:SetScript("OnLeave", HideTip)
+	-- a snapped value: the thumb moves onto it when the mouse is released
+	sl:SetScript("OnMouseUp", function()
+		if row.node and row.node.opt.snap then C:Refresh() end
+	end)
 	row.slider = sl
 
 	-- color swatch
