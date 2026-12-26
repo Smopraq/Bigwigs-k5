@@ -2297,6 +2297,12 @@ local function CreateWindow()
 	sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
 	sub:SetText("Options for 1.12.1 and 1.14.2")
 	SetColor(sub, COLOR.muted)
+	-- version number, read from the .toc file of the running client
+	local tocVersion = GetAddOnMetadata("Bigwigs-k5", "Version")
+	local ver = Text(header, GameFontHighlightSmall)
+	ver:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
+	ver:SetText(tocVersion and "v" .. tocVersion or "")
+	SetColor(ver, COLOR.muted)
 
 	local close = FlatButton(header, 28, 28, "X")
 	close:SetPoint("RIGHT", header, "RIGHT", -12, 0)
