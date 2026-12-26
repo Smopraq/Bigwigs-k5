@@ -9,12 +9,18 @@ local C = BigWigsK5Config
 
 local WIDTH, HEIGHT = 800, 540
 local HEADER_H = 58
-local FOOTER_H = 26
 local NAV_W = 220
-local ROW_H = 30
-local NAV_ROW_H = 24
 local PAD = 16
+local CONTENT_W, CONTENT_H = 546, 472
 local CONTROL_W = 200
+local TITLE_H = 50              -- page title
+local STAGE_H = 104             -- sample bars on the Bars & colors page
+local TAB_H = 30
+local ROW_MAX, ROW_MIN = 34, 23 -- rows share the free height; a page that would need lower rows gets page buttons
+local MAX_ROWS = math.floor((CONTENT_H - TITLE_H) / ROW_MIN)
+local PAGED_ROW_H, PAGER_H = 24, 34
+local PROFILE_ROW_H = 30
+local SIDE_W, SIDE_GAP = 150, 14 -- list beside the rows: the bosses of a raid, or the sections of a long tab
 
 local COLOR = {
 	bg = {0.050, 0.054, 0.070, 0.97},
@@ -27,11 +33,20 @@ local COLOR = {
 	muted = {0.55, 0.58, 0.66},
 	off = {0.20, 0.21, 0.26},
 	danger = {0.48, 0.14, 0.16},   -- buttons that reset, delete or switch off
+	dangerfill = {0.137, 0.082, 0.102},
+	dangertext = {1.00, 0.62, 0.62},
 	control = {0.11, 0.12, 0.15},
+	button = {0.19, 0.42, 0.62},
+	choice = {0.16, 0.29, 0.41},
+	config = {0.42, 0.23, 0.57},   -- config mode button while it is on
+	white = {1, 1, 1},
+	nav_text = {0.76, 0.78, 0.83},
+	tab_text = {0.64, 0.67, 0.74},
 }
 
 local ICON = "Interface\\AddOns\\Bigwigs-k5\\Icons\\core-enabled"
 local FLAT = "Interface\\ChatFrame\\ChatFrameBackground"
+local TEXTURES = "Interface\\AddOns\\Bigwigs-k5\\Textures\\"
 
 ----------------------------------------------------------------
 --      Drawing helpers
@@ -84,6 +99,42 @@ local function Border(f, c, a)
 	local right = Tex(f, "BORDER", c, a)
 	right:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0) right:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0) right:SetWidth(1)
 	return top, bottom, left, right
+end
+
+-- Font size of a text in this window. Same font file as the game text, so other languages keep their letters.
+local function Size(fs, size)
+	fs:SetFont(GameFontNormal:GetFont(), size)
+end
+
+-- The K5 bar texture in one color: filled switches, sliders, choice lists and buttons.
+local function Sheen(parent, layer, c)
+	local t = parent:CreateTexture(nil, layer)
+	t:SetTexture(TEXTURES .. "k5sheen")
+	t:SetVertexColor(c[1], c[2], c[3], 1)
+	return t
+end
+
+-- Small triangle, for example "k5down".
+local function Triangle(parent, file, w, h)
+	local t = parent:CreateTexture(nil, "OVERLAY")
+	t:SetTexture(TEXTURES .. file)
+	t:SetVertexColor(COLOR.accent[1], COLOR.accent[2], COLOR.accent[3], 1)
+	t:SetWidth(w) t:SetHeight(h)
+	return t
+end
+
+-- Black edge with a light rim around it, under the fill of a switch, slider or color.
+local function Well(f, rim)
+	local outer = Tex(f, "BACKGROUND", COLOR.white, rim or 0.12)
+	outer:SetPoint("TOPLEFT", f, "TOPLEFT", -1, 1)
+	outer:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 1, -1)
+	local edge = Tex(f, "BORDER", {0, 0, 0})
+	edge:SetAllPoints(f)
+end
+
+local function Inset(t, f)
+	t:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1)
+	t:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
 end
 
 -- Splits text into lines of at most "max" characters at spaces (the flat tooltip uses
@@ -173,6 +224,56 @@ local function FlatButton(parent, w, h, label, kind)
 	return b
 end
 
+-- Button of this window, as wide as its label unless w is given. kind: "accent", "danger", "on" (config mode
+-- runs) or nil.
+local function PaintEdge(b, c, a)
+	for i = 1, 4 do Solid(b.edge[i], c[1], c[2], c[3], a) end
+end
+
+local function PaintButton(b, kind)
+	b.kind = kind
+	local bg, text = COLOR.control, COLOR.white
+	if kind == "danger" then bg, text = COLOR.dangerfill, COLOR.dangertext elseif kind == "on" then bg = COLOR.config end
+	Solid(b.bg, bg[1], bg[2], bg[3], 1)
+	if kind == "accent" then b.sheen:Show() else b.sheen:Hide() end
+	SetColor(b.text, text)
+	if kind == "accent" then PaintEdge(b, COLOR.accent, 1)
+	elseif kind == "danger" then PaintEdge(b, COLOR.danger, 1)
+	else PaintEdge(b, COLOR.white, 0.18) end
+end
+
+local function SetButtonLabel(b, label)
+	b.text:SetText(label)
+	b:SetWidth(math.ceil(b.text:GetStringWidth()) + 28)
+end
+
+local function WindowButton(parent, w, h, label, kind)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetHeight(h)
+	b.bg = Tex(b, "BACKGROUND", COLOR.control)
+	b.bg:SetAllPoints(b)
+	b.sheen = Sheen(b, "BORDER", COLOR.button)
+	b.sheen:SetAllPoints(b)
+	b.edge = {Border(b, COLOR.white, 0.18)}
+	for i = 1, 4 do b.edge[i]:SetDrawLayer("ARTWORK") end -- over the sheen
+	b.text = Text(b, GameFontHighlightSmall)
+	Size(b.text, 11)
+	b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+	SetButtonLabel(b, label or "")
+	if w then b:SetWidth(w) end
+	PaintButton(b, kind)
+	b:SetScript("OnEnter", function(a1) local self = a1 or this
+		PaintEdge(self, COLOR.white, 1)
+		if self.tipTitle or self.tipText then ShowTip(self, self.tipTitle, self.tipText) end
+	end)
+	b:SetScript("OnLeave", function(a1) local self = a1 or this
+		PaintButton(self, self.kind)
+		HideTip()
+	end)
+	return b
+end
+C.WindowButton = WindowButton
+
 local function SetButtonEnabled(b, enabled)
 	b.disabled = not enabled
 	b:SetAlpha(enabled and 1 or 0.4)
@@ -211,7 +312,7 @@ end
 ----------------------------------------------------------------
 --      Oldskool skin
 ----------------------------------------------------------------
--- Core profile key oldskool (nil = off; the "Oldskool skin" toggle on the General page). While it is on, the
+-- Core profile key oldskool (nil = off; the "Oldskool skin" toggle on the Bars & colors page). While it is on, the
 -- timer bars, the anchor boxes, the warning sign, the Proximity panel with its Frost Blast rows and the Loatheb
 -- consumable icons are drawn as the original BigWigs-Kronos drew them. The saved look settings (bar style and
 -- texture, sign style and size) are not changed, so the K5 look comes back as it was when the skin is switched off.
@@ -828,7 +929,7 @@ local function MakeNode(opt, key, parent)
 end
 
 local function NodeName(node)
-	return node.opt.guiName or node.opt.name or tostring(node.key)
+	return node.label or node.opt.guiName or node.opt.name or tostring(node.key)
 end
 
 local function IsHidden(node)
@@ -1039,15 +1140,6 @@ local function Children(node)
 	return list
 end
 
-local function HasGroupChildren(node)
-	local args = node.opt.args
-	if type(args) ~= "table" then return false end
-	for _, v in pairs(args) do
-		if type(v) == "table" and v.type == "group" then return true end
-	end
-	return false
-end
-
 -- "text" options with a validate table are a choice list. The table is either a list
 -- {"a", "b"} (value = label) or a map {key = label}. Returns an ordered list of {value, label}.
 local function Choices(validate)
@@ -1066,7 +1158,16 @@ local function Choices(validate)
 	return out
 end
 
-local function ChoiceLabel(validate, value)
+local function ChoiceLabel(opt, value)
+	local validate = opt.validate
+	if opt.guiChoices then
+		for i = 1, table.getn(opt.guiChoices) do
+			local column = opt.guiChoices[i]
+			for j = 1, table.getn(column) do
+				if column[j][2] and column[j][1] == value then return column[j][2] end
+			end
+		end
+	end
 	if type(validate) ~= "table" then return tostring(value or "") end
 	if validate[1] ~= nil then return tostring(value or "") end
 	if value ~= nil and validate[value] ~= nil then return tostring(validate[value]) end
@@ -1091,8 +1192,12 @@ local navSlots = {}    -- nav row widgets
 local rowSlots = {}    -- content row widgets
 local navEntries = {}  -- current nav list
 local rows = {}        -- current content rows (nodes)
-local navOffset, rowOffset = 0, 0
-local expanded = {}    -- nav path -> true
+-- What the content area shows: tabs = the tabs of this page, tab = the open one, acts = the buttons in the stage,
+-- stage = sample bars on or off, rowH and perPage = the row layout, no and count = the page numbers of a list that is
+-- longer than the page, foot = the buttons under such a list.
+local page = {tabs = {}, acts = {}, foot = {}, side = {}, x = 0, rowH = ROW_MAX, perPage = MAX_ROWS, no = 1, count = 1}
+local openTab = {}     -- page id -> number of the tab that was open last
+local openSide = {}    -- tab id -> number of the section, raid path -> key of the boss that was open last
 local selected         -- selected nav entry id (page name or node path)
 local current          -- node shown in the content area (nil for a special page)
 local special          -- "profiles" when a special page with its own layout is shown
@@ -1126,7 +1231,7 @@ end
 local function GeneralOptions()
 	local running = RunningBossModules()
 	table.sort(running)
-	local runningText = "None running."
+	local runningText = "None running. A module starts by itself when you meet the boss."
 	if table.getn(running) > 0 then runningText = table.concat(running, ", ") end
 	return {
 		type = "group",
@@ -1150,21 +1255,6 @@ local function GeneralOptions()
 					if v then BigWigsOptions:Show() else BigWigsOptions:Hide() end
 					C:FixMinimapButton()
 				end,
-			},
-			globalscale = {
-				type = "range", order = 4,
-				name = "Global scale",
-				desc = "Scales every Big Wigs frame at once: bars, emphasized bars, messages, warning sign and the proximity panel. Each anchor's own scale is multiplied by this.",
-				min = C.SCALE_MIN, max = C.SCALE_MAX, step = C.SCALE_STEP, isPercent = true,
-				get = function() return C.GlobalScale() end,
-				set = function(v) C.SetGlobalScale(v) end,
-			},
-			oldskool = {
-				type = "toggle", order = 5,
-				name = "Oldskool skin",
-				desc = "Shows the timer bars, the anchors, the warning sign and the proximity panel in the look of the original Big Wigs. Your own look settings are kept and come back when you switch this off.",
-				get = function() return C.Oldskool() end,
-				set = function(v) C.SetOldskool(v) end,
 			},
 			header1 ={type = "header", order = 10, name = "Running boss modules"},
 			running = {
@@ -1215,6 +1305,38 @@ local function GeneralOptions()
 	}
 end
 
+-- The "Skin and scale" tab of the Bars & colors page.
+local LOOK = {
+	type = "group",
+	name = "Skin and scale",
+	args = {
+		globalscale = {
+			type = "range", order = 1,
+			name = "Global scale",
+			desc = "Scales every Big Wigs frame at once: bars, emphasized bars, messages, warning sign and the proximity panel. Each anchor's own scale is multiplied by this.",
+			min = C.SCALE_MIN, max = C.SCALE_MAX, step = C.SCALE_STEP, isPercent = true,
+			get = function() return C.GlobalScale() end,
+			set = function(v) C.SetGlobalScale(v) end,
+		},
+		oldskool = {
+			type = "toggle", order = 2,
+			name = "Oldskool skin",
+			desc = "Shows the timer bars, the anchors, the warning sign and the proximity panel in the look of the original Big Wigs. Your own look settings are kept and come back when you switch this off.",
+			get = function() return C.Oldskool() end,
+			set = function(v) C.SetOldskool(v) end,
+		},
+	},
+}
+
+-- Tables on the Timer deviations page. A column: left edge, width, side of the text and color.
+local LOG_COLUMNS = {
+	{10, 44, "LEFT", COLOR.muted}, {54, 128, "LEFT", COLOR.text}, {190, 124, "LEFT", COLOR.white},
+	{316, 58, "RIGHT", COLOR.text}, {376, 46, "RIGHT", COLOR.text},
+	{424, 56, "RIGHT", COLOR.dangertext}, {482, 54, "RIGHT", COLOR.dangertext},
+}
+local ATTEMPT_COLUMNS = {{10, 260, "LEFT", COLOR.text}, {280, 80, "RIGHT", COLOR.text}, {370, 80, "RIGHT", COLOR.text}}
+local MONTHS = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
+
 local function TimerOptions()
 	local opt = {
 		type = "group",
@@ -1229,22 +1351,40 @@ local function TimerOptions()
 		opt.get = tc.consoleOptions.get
 		opt.set = tc.consoleOptions.set
 		for k, v in pairs(tc.consoleOptions.args) do opt.args[k] = v end
+		-- the "Clear" button goes under the log it clears
+		local clear = opt.args.clear
+		opt.args.header2 = nil
+		opt.args.clear = {type = clear.type, order = 700, name = clear.name, desc = clear.desc, danger = clear.danger, func = clear.func}
 	end
-	opt.args.zzlogheader = {type = "header", order = 500, name = "Bars per raid (newest first)"}
+	opt.args.zzlogheader = {type = "header", order = 500, name = "Deviation log"}
 	local lines = tc and tc.GetLogLines and tc:GetLogLines(60) or {}
 	if table.getn(lines) == 0 then
 		opt.args.zzlog0 = {type = "description", order = 501, name = "Nothing recorded yet."}
+	else
+		opt.args.zzlog0 = {type = "description", order = 500.5, head = true, columns = LOG_COLUMNS, name = "", cells = {"Date", "Boss", "Bar", "Expected", "On time", "Early", "Late"}}
 	end
 	for i = 1, table.getn(lines) do
-		opt.args["zzlog" .. i] = {type = "description", order = 500 + i, name = lines[i]}
+		local e = lines[i].entry
+		local _, _, month, day = string.find(e.date, "^%d+%-(%d+)%-(%d+)")
+		opt.args["zzlog" .. i] = {
+			type = "description", order = 500 + i, columns = LOG_COLUMNS, name = e.bar, desc = lines[i].text,
+			cells = {
+				month and tonumber(day) .. " " .. MONTHS[tonumber(month)] or e.date, e.boss, e.bar, e.expected,
+				(e.casts - e.early - e.late) .. "/" .. e.casts,
+				e.early > 0 and string.format("%d (%.1fs)", e.early, -e.worstEarly) or "-",
+				e.late > 0 and string.format("%d (%.1fs)", e.late, e.worstLate) or "-",
+			},
+		}
 	end
 	local attempts = tc and tc.GetAttemptLines and tc:GetAttemptLines() or {}
-	opt.args.zzattheader = {type = "header", order = 800, name = "Logged boss attempts (timer logger)"}
+	opt.args.zzattheader = {type = "header", order = 800, name = "Logged attempts"}
 	if table.getn(attempts) == 0 then
 		opt.args.zzatt0 = {type = "description", order = 801, name = "No attempts logged yet."}
+	else
+		opt.args.zzatt0 = {type = "description", order = 800.5, head = true, columns = ATTEMPT_COLUMNS, name = "", cells = {"Boss", "Attempts", "Kills"}}
 	end
 	for i = 1, table.getn(attempts) do
-		opt.args["zzatt" .. i] = {type = "description", order = 800 + i, name = attempts[i]}
+		opt.args["zzatt" .. i] = {type = "description", order = 800 + i, columns = ATTEMPT_COLUMNS, name = attempts[i][1], cells = attempts[i]}
 	end
 	return opt
 end
@@ -1259,7 +1399,9 @@ end
 
 -- Plugin pages: the Plugins section is shown as a few merged pages instead of one page per plugin.
 -- Each member is the global name of a plugin module (Plugins\*.lua) and the header shown above its
--- options. The page shows that plugin's own option table, so options added to a plugin appear by
+-- options. A page with many rows shows each header as a tab. A third value puts members together on one tab with that
+-- name, without headers; the switches "Bars" and "Messages" then get the fourth value (or the header) in front of
+-- their name. The page shows that plugin's own option table, so options added to a plugin appear by
 -- themselves. A plugin in the Plugins section that is in no list here goes to the "Other" page.
 local PLUGIN_PAGES = {
 	{id = "barscolors", label = "Bars & colors", desc = "Timer bars and the colors of bars and messages.", members = {
@@ -1284,13 +1426,13 @@ local PLUGIN_PAGES = {
 		{"BigWigsRes", "Res panel"},
 	}},
 	{id = "raidtimers", label = "Raid timers", desc = "Bars and messages for the pull, cooldowns, crowd control, Bombard Slime and world buffs.", members = {
-		{"BigWigsPulltimer", "Pull timer"},
+		{"BigWigsPulltimer", "Pull timer", "Timers"},
 		{"BigWigsCommonAuras", "Common auras"},
-		{"BigWigsCcMonitor", "Crowd control monitor"},
-		{"BigWigsTranq", "Tranquilizing Shot"},
-		{"BigWigsIgnite", "Ignite"},
-		{"BigWigsSewageSlime", "Bombard Slime (Grobbulus)"},
-		{"BigWigsWorldBuffs", "World buffs"},
+		{"BigWigsCcMonitor", "Crowd control monitor", "Timers", "Crowd control"},
+		{"BigWigsTranq", "Tranquilizing Shot", "Timers"},
+		{"BigWigsIgnite", "Ignite", "Timers"},
+		{"BigWigsSewageSlime", "Bombard Slime (Grobbulus)", "Timers", "Bombard Slime"},
+		{"BigWigsWorldBuffs", "World buffs", "Timers", "World buff"},
 	}},
 	{id = "groupchecks", label = "Group checks", desc = "Version check, sync test and the heal sender.", members = {
 		{"BigWigsVersionQuery", "Version check"},
@@ -1299,7 +1441,7 @@ local PLUGIN_PAGES = {
 	}},
 	{id = "threat", label = "Threat", desc = "The threat meter, its warnings, the master target and the KTM threat reset.", members = {
 		{"BigWigsThreat", "Threat meter"},
-		{"BigWigsKtm", "KTM threat reset"},
+		{"BigWigsKtm", "KTM threat reset", "Panel"},
 	}},
 	{id = "combatlog", label = "Combat log & records", desc = "Combat log range and boss kill records.", members = {
 		{"BigWigsRange", "Combat log range"},
@@ -1359,6 +1501,8 @@ local function PageMembers(page, secs)
 			for i = 1, table.getn(kids) do
 				if kids[i].opt == mod.consoleOptions then
 					kids[i].pageLabel = page.members[j][2]
+					kids[i].pageTab = page.members[j][3]
+					kids[i].pagePrefix = page.members[j][4] or page.members[j][2]
 					table.insert(list, kids[i])
 				end
 			end
@@ -1385,7 +1529,8 @@ local function PluginPageNode(id)
 	return node
 end
 
--- Drops header rows without a title and header rows with nothing under them.
+-- Drops header rows without a title and header rows with nothing under them. A header with sub = true is a section
+-- inside the tab of the header above it.
 local function CleanHeaders(list)
 	local out = {}
 	local n = table.getn(list)
@@ -1397,7 +1542,7 @@ local function CleanHeaders(list)
 		end
 		if keep then
 			local last = out[table.getn(out)]
-			if opt.type == "header" and last and last.opt.type == "header" then table.remove(out) end
+			if opt.type == "header" and last and last.opt.type == "header" and (last.sub or not list[i].sub) then table.remove(out) end
 			table.insert(out, list[i])
 		end
 	end
@@ -1412,8 +1557,22 @@ local ROOT_SKIP = {standby = true, hide = true, debug = true, about = true}
 
 -- Rows of a page. The General page also gets the options that sit directly in the root table
 -- (the minimap icon and tooltip options FuBarPlugin-2.0 adds, Options.lua:97-104).
--- A sub group with guiInline is shown on the page itself, under a header with its name.
-local function PageRows(node)
+-- A sub group is shown on the page itself, under a header with its name, so no option needs a page of its own. On a
+-- plugin page that header becomes a tab, after the plugin's own rows.
+local function AddKids(list, parent, skip, sub)
+	local kids, groups = Children(parent), {}
+	for i = 1, table.getn(kids) do
+		if kids[i].opt.type == "group" then
+			table.insert(groups, kids[i])
+		elseif not skip or not skip[kids[i].opt] then
+			kids[i].sub = sub
+			table.insert(list, kids[i])
+		end
+	end
+	return groups
+end
+
+local function AllRows(node)
 	if node.pluginPage then
 		local list = {}
 		local members = PageMembers(FindPluginPage(node.pluginPage), PluginSections())
@@ -1426,27 +1585,34 @@ local function PageRows(node)
 		end
 		for i = 1, table.getn(members) do
 			local m = members[i]
-			table.insert(list, MakeNode({type = "header", name = m.pageLabel}, "header-" .. tostring(m.key), m))
-			local kids = Children(m)
-			for j = 1, table.getn(kids) do
-				if not skip[kids[j].opt] then
-					kids[j].fromPage = node.pluginPage
-					table.insert(list, kids[j])
+			local head = MakeNode({type = "header", name = m.pageLabel}, "header-" .. tostring(m.key), m)
+			head.pageTab, head.pagePrefix = m.pageTab, m.pagePrefix
+			table.insert(list, head)
+			local groups = AddKids(list, m, skip)
+			for j = 1, table.getn(groups) do
+				local g = groups[j]
+				table.insert(list, MakeNode({type = "header", name = NodeName(g)}, "header-" .. tostring(g.key), m))
+				local inner = AddKids(list, g, nil, true)
+				for k = 1, table.getn(inner) do
+					local h = MakeNode({type = "header", name = NodeName(inner[k])}, "header-" .. tostring(inner[k].key), g)
+					h.sub = true
+					table.insert(list, h)
+					AddKids(list, inner[k], nil, true)
 				end
 			end
+		end
+		if node.pluginPage == "barscolors" then
+			table.insert(list, MakeNode({type = "header", name = LOOK.name}, "header-look", nil))
+			local kids = Children(MakeNode(LOOK, "look", nil))
+			for j = 1, table.getn(kids) do table.insert(list, kids[j]) end
 		end
 		return CleanHeaders(list)
 	end
 	local list = {}
-	local own = Children(node)
-	for i = 1, table.getn(own) do
-		if own[i].opt.type == "group" and own[i].opt.guiInline then
-			table.insert(list, MakeNode({type = "header", name = NodeName(own[i])}, "header-" .. tostring(own[i].key), node))
-			local kids = Children(own[i])
-			for j = 1, table.getn(kids) do table.insert(list, kids[j]) end
-		else
-			table.insert(list, own[i])
-		end
+	local groups = AddKids(list, node)
+	for i = 1, table.getn(groups) do
+		table.insert(list, MakeNode({type = "header", name = NodeName(groups[i])}, "header-" .. tostring(groups[i].key), node))
+		AddKids(list, groups[i])
 	end
 	if node.isSpecial == "general" then
 		local extra = Children(RootNode())
@@ -1464,6 +1630,190 @@ local function PageRows(node)
 		end
 	end
 	return CleanHeaders(list)
+end
+
+-- Buttons that belong side by side: every "execute" option without its own label (opt.button).
+local function IsButton(node)
+	return node.opt.type == "execute" and not node.opt.button
+end
+
+-- The rows as they are drawn. The dangerous buttons go to the end of their section (not on the General page), and
+-- buttons that follow each other share one row.
+local function PackRows(list, keepOrder)
+	local out, last = {}, {}
+	local function Add(node)
+		local prev = out[table.getn(out)]
+		if not IsButton(node) then
+			table.insert(out, node)
+		elseif prev and prev.buttons then
+			table.insert(prev.buttons, node)
+		else
+			table.insert(out, {buttons = {node}, opt = {type = "buttons"}})
+		end
+	end
+	local function AddLast()
+		for i = 1, table.getn(last) do Add(last[i]) end
+		last = {}
+	end
+	for i = 1, table.getn(list) do
+		local node = list[i]
+		if node.opt.type == "header" then AddLast() end
+		if IsButton(node) and node.opt.danger and not keepOrder then
+			table.insert(last, node)
+		else
+			Add(node)
+		end
+	end
+	AddLast()
+	return out
+end
+
+-- The tabs of a page: one per header, on a plugin page or the Timer deviations page with more than 13 rows, and on any
+-- page with more than 16 rows and more than 3 headers.
+-- Returns nil when the page needs no tabs.
+local function MakeTabs(node, list)
+	local n = table.getn(list)
+	local heads = 0
+	for i = 1, n do
+		if list[i].opt.type == "header" then heads = heads + 1 end
+	end
+	local tabs = {}
+	local wanted = heads > 3 and n > 16
+	if table.getn(PackRows(list)) > 13 and (node.pluginPage or node.isSpecial == "timers") then wanted = true end
+	if not wanted or heads == 0 then return nil end
+	local tab, prefix
+	for i = 1, n do
+		local row = list[i]
+		if row.opt.type == "header" and not row.sub then
+			prefix = row.pageTab and row.pagePrefix
+			local name = row.pageTab or NodeName(row)
+			tab = nil
+			for k = 1, table.getn(tabs) do
+				if row.pageTab and tabs[k].name == name then tab = tabs[k] end
+			end
+			if not tab then
+				tab = {name = name, rows = {}}
+				table.insert(tabs, tab)
+			end
+		else
+			if not tab then
+				tab = {name = node.isSpecial == "timers" and "Timer check" or NodeName(node), rows = {}}
+				table.insert(tabs, tab)
+			end
+			if prefix then
+				local name = NodeName(row)
+				if name == "Bars" or name == "Messages" then row.label = prefix .. " " .. string.lower(name) end
+			end
+			table.insert(tab.rows, row)
+		end
+	end
+	return tabs
+end
+
+-- The bosses of a raid node, trash last, without the modules that have nothing to set. nil for any other node.
+local function RaidBosses(node)
+	if not node or node.pluginPage or node.isSpecial then return nil end
+	local kids = Children(node)
+	if table.getn(kids) == 0 then return nil end
+	local trash, last = {}, {}
+	for _, module in BigWigs:IterateModules() do
+		if module.trashMod and module.translatedName then trash[module.translatedName] = true end
+	end
+	local list = {}
+	for i = 1, table.getn(kids) do
+		if kids[i].opt.type ~= "group" then return nil end
+		if table.getn(Children(kids[i])) > 0 then table.insert(trash[kids[i].opt.name] and last or list, kids[i]) end
+	end
+	for i = 1, table.getn(last) do table.insert(list, last[i]) end
+	return list[1] and list
+end
+
+local function PageId(node)
+	return node.pluginPage or node.isSpecial or node.path
+end
+
+-- Builds the rows of a page and its layout (page). Every row is on screen: the rows share the height that the title,
+-- the sample bars and the tabs leave. A tab that is too long for that gets a list of its sections beside the rows, and
+-- any other long list (the deviation log) gets page buttons. The bosses of a raid are in such a list too.
+local function PageRows(node)
+	local list = AllRows(node)
+	page.acts, page.foot, page.head = {}, {}, nil
+	page.stage = node.pluginPage == "barscolors"
+	page.side, page.x = {}, 0
+	local bosses = RaidBosses(node.parent)
+	if bosses and table.getn(bosses) > 1 then
+		for i = 1, table.getn(bosses) do
+			table.insert(page.side, {label = NodeName(bosses[i]), node = bosses[i], on = bosses[i].key == node.key})
+		end
+	end
+	if node.pluginPage == "barscolors" then
+		local keep = {}
+		for i = 1, table.getn(list) do
+			table.insert(list[i].opt.guiStage and list[i].opt.type == "execute" and page.acts or keep, list[i])
+		end
+		list = CleanHeaders(keep)
+	end
+	page.tabs = MakeTabs(node, list) or {}
+	local n = table.getn(page.tabs)
+	if n > 0 then
+		page.tab = openTab[PageId(node)] or 1
+		if page.tab > n then page.tab = 1 end
+		list = page.tabs[page.tab].rows
+	end
+	page.top = TITLE_H
+	if page.stage then page.top = page.top + STAGE_H + 8 end
+	if n > 0 then page.top = page.top + TAB_H + 4 end
+	local free = CONTENT_H - page.top
+	local sections, one = {}, {}
+	for i = 1, table.getn(list) do
+		if list[i].opt.type == "header" then
+			table.insert(sections, {label = NodeName(list[i]), rows = {}})
+		else
+			if table.getn(sections) == 0 then table.insert(sections, {label = "General", rows = {}}) end
+			table.insert(sections[table.getn(sections)].rows, list[i])
+			table.insert(one, list[i])
+		end
+	end
+	if table.getn(sections) == 1 then
+		list = one -- a single header says nothing that the title or the tab doesn't
+	elseif node.pluginPage and table.getn(list) * ROW_MIN > free then
+		page.sideId = PageId(node) .. "#" .. (page.tab or 1)
+		local no = openSide[page.sideId] or 1
+		if no > table.getn(sections) then no = 1 end
+		for i = 1, table.getn(sections) do
+			table.insert(page.side, {label = sections[i].label, no = i, on = i == no})
+		end
+		list = sections[no].rows
+	end
+	if table.getn(page.side) > 0 then page.x = SIDE_W + SIDE_GAP end
+	list = PackRows(list, node.isSpecial == "general")
+	n = table.getn(list)
+	page.count = 1
+	page.perPage = n
+	page.rowH = ROW_MAX
+	if n > 0 and math.floor(free / n) < ROW_MAX then page.rowH = math.floor(free / n) end
+	if page.rowH < ROW_MIN then
+		local keep = {}
+		for i = 1, n do
+			local buttons = list[i].buttons
+			if buttons then
+				for k = 1, table.getn(buttons) do table.insert(page.foot, buttons[k]) end
+			else
+				table.insert(keep, list[i])
+			end
+		end
+		list = keep
+		page.rowH = PAGED_ROW_H
+		page.perPage = math.floor((free - PAGER_H) / PAGED_ROW_H)
+		if keep[1].opt.head then -- the column names stay on top of every page
+			page.head = table.remove(keep, 1)
+			page.perPage = page.perPage - 1
+		end
+		page.count = math.ceil(table.getn(list) / page.perPage)
+	end
+	if page.no > page.count then page.no = page.count end
+	page.newest = node.isSpecial == "timers"
+	return list
 end
 
 -- Rows at the top of the Profiles page: the AceDB-2.0 profile options of the root table.
@@ -1493,11 +1843,9 @@ local function BuildNav()
 	for i = 1, table.getn(secs) do pluginOpt[secs[i].opt] = true end
 	-- Plugins and Extras together: one section of merged pages, above the bosses
 	if table.getn(secs) > 0 then
-		local head = {kind = "section", id = "pluginsection", label = "Plugins"}
-		table.insert(navEntries, head)
+		table.insert(navEntries, {kind = "section", id = "pluginsection", label = "Plugins"})
 		for j = 1, table.getn(PLUGIN_PAGES) do
 			if table.getn(PageMembers(PLUGIN_PAGES[j], secs)) > 0 then
-				if not head.page then head.page = PLUGIN_PAGES[j].id end
 				table.insert(navEntries, {kind = "pluginpage", id = "pluginpage-" .. PLUGIN_PAGES[j].id, page = PLUGIN_PAGES[j].id, label = PLUGIN_PAGES[j].label, depth = 1})
 			end
 		end
@@ -1514,16 +1862,7 @@ local function BuildNav()
 			for j = 1, table.getn(kids) do
 				local kid = kids[j]
 				if kid.opt.type == "group" then
-					local canExpand = HasGroupChildren(kid)
-					table.insert(navEntries, {kind = "node", id = kid.path, label = NodeName(kid), node = kid, depth = 1, canExpand = canExpand})
-					if canExpand and expanded[kid.path] then
-						local sub = Children(kid)
-						for n = 1, table.getn(sub) do
-							if sub[n].opt.type == "group" then
-								table.insert(navEntries, {kind = "node", id = sub[n].path, label = NodeName(sub[n]), node = sub[n], depth = 2})
-							end
-						end
-					end
+					table.insert(navEntries, {kind = "node", id = kid.path, label = NodeName(kid), node = kid, depth = 1})
 				end
 			end
 		end
@@ -1533,14 +1872,6 @@ end
 ----------------------------------------------------------------
 --      Content rows
 ----------------------------------------------------------------
-
-local function VisibleRows()
-	return math.floor((HEIGHT - HEADER_H - FOOTER_H - 70) / ROW_H)
-end
-
-local function VisibleNav()
-	return math.floor((HEIGHT - HEADER_H - FOOTER_H - 16) / NAV_ROW_H)
-end
 
 local function ClosePopup()
 	if popup then popup:Hide() end
@@ -1555,9 +1886,6 @@ local function RowClick(row)
 	if t == "toggle" then
 		NodeSet(node, not NodeGet(node))
 		C:Refresh()
-	elseif t == "group" then
-		if not node.fromPage and current then node.fromPage = current.fromPage end
-		C:ShowNode(node)
 	end
 end
 
@@ -1567,7 +1895,7 @@ local ICON_CELL = CONTROL_W / 8
 local function CreateIconStrip(row)
 	local strip = CreateFrame("Frame", nil, row)
 	strip:SetWidth(CONTROL_W) strip:SetHeight(24)
-	strip:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+	strip:SetPoint("RIGHT", row, "RIGHT", -10, 0)
 	strip.cells = {}
 
 	strip.Paint = function()
@@ -1649,123 +1977,163 @@ local function CreateIconStrip(row)
 	return strip
 end
 
-local function CreateRow(parent, i)
-	local row = CreateFrame("Button", nil, parent)
-	row:SetHeight(ROW_H)
-	row:EnableMouseWheel(true)
-	row.hl = Tex(row, "BACKGROUND", COLOR.hover)
-	row.hl:SetAllPoints(row)
-	row.hl:Hide()
-
-	row.label = Text(row, GameFontHighlight)
-	row.label:SetPoint("LEFT", row, "LEFT", 10, 0)
-	row.label:SetPoint("RIGHT", row, "RIGHT", -(CONTROL_W + 24), 0)
-	row.label:SetHeight(ROW_H)
-
-	row.line = Tex(row, "ARTWORK", COLOR.line, 0.12)
-	row.line:SetHeight(1)
-
-	-- switch
-	local sw = CreateFrame("Button", nil, row)
-	sw:SetWidth(38) sw:SetHeight(18)
-	sw:SetPoint("RIGHT", row, "RIGHT", -12, 0)
-	sw.track = Tex(sw, "BACKGROUND", COLOR.off)
-	sw.track:SetAllPoints(sw)
-	sw.knob = Tex(sw, "ARTWORK", {1, 1, 1})
-	sw.knob:SetWidth(14) sw.knob:SetHeight(14)
-	sw:SetScript("OnClick", function() RowClick(row) end)
-	row.switch = sw
-
-	-- execute button
-	row.button = FlatButton(row, 230, 22, "", "accent")
-	row.button:SetPoint("LEFT", row, "LEFT", 8, 0)
-	row.button:SetScript("OnClick", function()
-		if row.disabled or not row.node then return end
-		NodeExec(row.node)
-		C:Refresh()
-	end)
-
-	-- slider
-	local sl = CreateFrame("Slider", nil, row)
-	sl:SetOrientation("HORIZONTAL")
-	sl:SetWidth(CONTROL_W - 50) sl:SetHeight(16)
-	sl:SetPoint("RIGHT", row, "RIGHT", -60, 0)
-	sl:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
-	sl:EnableMouse(true)
-	sl.track = Tex(sl, "BACKGROUND", COLOR.off)
-	sl.track:SetHeight(4)
-	sl.track:SetPoint("LEFT", sl, "LEFT", 0, 0)
-	sl.track:SetPoint("RIGHT", sl, "RIGHT", 0, 0)
-	sl.fill = Tex(sl, "BORDER", COLOR.accent)
-	sl.fill:SetHeight(4)
-	sl.fill:SetPoint("LEFT", sl, "LEFT", 0, 0)
-	sl.value = Text(row, GameFontHighlightSmall)
-	sl.value:SetPoint("LEFT", sl, "RIGHT", 8, 0)
-	sl.value:SetWidth(48)
-	sl:SetScript("OnValueChanged", function()
-		if row.updating or not row.node then return end
-		local opt = row.node.opt
-		local min, max = opt.min or 0, opt.max or 1
-		local step = opt.step or 0
-		local v = sl:GetValue()
-		if step > 0 then
-			v = math.floor((v - min) / step + 0.5) * step + min
+-- Buttons side by side in a row, or at the left of the page numbers. owner.buttons keeps the made buttons.
+local function ShowButtons(owner, nodes, h)
+	if not owner.buttons then owner.buttons = {} end
+	local x = 10
+	for i = 1, math.max(table.getn(nodes), table.getn(owner.buttons)) do
+		local b, node = owner.buttons[i], nodes[i]
+		if node and not b then
+			b = WindowButton(owner, nil, 24, "")
+			b:SetScript("OnClick", function(a1) local self = a1 or this
+				if self.disabled or not self.node then return end
+				NodeExec(self.node)
+				C:Refresh()
+			end)
+			owner.buttons[i] = b
 		end
+		if node then
+			b.node = node
+			b.tipTitle, b.tipText = NodeName(node), node.opt.desc
+			SetButtonLabel(b, NodeName(node))
+			SetButtonEnabled(b, not IsDisabled(node))
+			PaintButton(b, node.opt.danger and "danger" or "accent")
+			b:SetHeight(h)
+			b:ClearAllPoints()
+			b:SetPoint("LEFT", owner, "LEFT", x, 0)
+			x = x + b:GetWidth() + 8
+			b:Show()
+		else
+			b.node = nil
+			b:Hide()
+		end
+	end
+end
+
+-- Slider: a filled bar with the value in it. It follows the mouse by the cursor position, as the icon strip does, so it
+-- needs no thumb texture and works the same on 1.12.1 and 1.14.2.
+local SLIDER_IN = CONTROL_W - 2
+local function CreateSlider(row)
+	local sl = CreateFrame("Button", nil, row)
+	sl:SetWidth(CONTROL_W) sl:SetHeight(18)
+	sl:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+	Well(sl)
+	sl.track = Tex(sl, "ARTWORK", COLOR.control)
+	Inset(sl.track, sl)
+	local top = CreateFrame("Frame", nil, sl)
+	top:SetAllPoints(sl)
+	sl.fill = Sheen(top, "ARTWORK", COLOR.accent)
+	sl.fill:SetHeight(16)
+	sl.fill:SetPoint("TOPLEFT", sl, "TOPLEFT", 1, -1)
+	sl.mark = Tex(top, "OVERLAY", COLOR.white)
+	sl.mark:SetWidth(3) sl.mark:SetHeight(22)
+	sl.value = Text(top, GameFontHighlightSmall)
+	Size(sl.value, 11)
+	sl.value:SetPoint("RIGHT", sl, "RIGHT", -7, 0)
+
+	local dragged -- path of the option that is being changed
+	local function Stop()
+		dragged = nil
+		sl:SetScript("OnUpdate", nil)
+	end
+	local function Drag()
+		local node = row.node
+		if not node or node.path ~= dragged or row.disabled then Stop() return end
+		local opt = node.opt
+		local min, max = opt.min or 0, opt.max or 1
+		local step = opt.step and opt.step > 0 and opt.step or (max - min) / 100
+		local p = (GetCursorPosition() / sl:GetEffectiveScale() - sl:GetLeft() - 1) / SLIDER_IN
+		local v = math.floor(p * (max - min) / step + 0.5) * step + min
 		if v > max then v = max elseif v < min then v = min end
-		if row.disabled then return end
 		if opt.snap then v = opt.snap(v) end -- only values that can be set now
 		if v ~= row.lastValue then
 			row.lastValue = v
-			NodeSet(row.node, v)
+			NodeSet(node, v)
+			C:UpdateSlider(row, v)
+			C:UpdateStage()
 		end
-		sl.value:SetText(FormatRange(opt, v))
-		C:UpdateSliderFill(row, v)
+	end
+	sl:SetScript("OnMouseDown", function(a1, a2)
+		if (a2 or arg1) ~= "LeftButton" or row.disabled or not row.node then return end
+		ClosePopup()
+		dragged = row.node.path
+		sl:SetScript("OnUpdate", Drag)
+		Drag()
 	end)
+	sl:SetScript("OnMouseUp", function()
+		if not dragged then return end
+		Stop()
+		C:Refresh()
+	end)
+	sl:SetScript("OnHide", Stop)
 	sl:SetScript("OnEnter", function() ShowTip(row, row.tipTitle, row.tipText) end)
 	sl:SetScript("OnLeave", HideTip)
-	-- a snapped value: the thumb moves onto it when the mouse is released
-	sl:SetScript("OnMouseUp", function()
-		if row.node and row.node.opt.snap then C:Refresh() end
-	end)
-	row.slider = sl
+	return sl
+end
 
-	-- color swatch
+local function CreateSwitch(row)
+	local sw = CreateFrame("Button", nil, row)
+	sw:SetWidth(44) sw:SetHeight(16)
+	sw:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+	Well(sw)
+	sw.on = Sheen(sw, "ARTWORK", COLOR.accent)
+	Inset(sw.on, sw)
+	sw.off = Tex(sw, "ARTWORK", COLOR.off)
+	Inset(sw.off, sw)
+	sw.knobOn = Tex(sw, "OVERLAY", COLOR.white)
+	sw.knobOn:SetWidth(10) sw.knobOn:SetHeight(14)
+	sw.knobOn:SetPoint("RIGHT", sw, "RIGHT", -1, 0)
+	sw.knobOff = Tex(sw, "OVERLAY", COLOR.muted)
+	sw.knobOff:SetWidth(10) sw.knobOff:SetHeight(14)
+	sw.knobOff:SetPoint("LEFT", sw, "LEFT", 1, 0)
+	sw:SetScript("OnClick", function() RowClick(row) end)
+	return sw
+end
+
+local function CreateSwatch(row)
 	local cs = CreateFrame("Button", nil, row)
-	cs:SetWidth(38) cs:SetHeight(18)
-	cs:SetPoint("RIGHT", row, "RIGHT", -12, 0)
-	cs.border = Tex(cs, "BACKGROUND", {1, 1, 1}, 0.35)
-	cs.border:SetAllPoints(cs)
-	cs.fill = Tex(cs, "ARTWORK", {1, 1, 1})
-	cs.fill:SetPoint("TOPLEFT", cs, "TOPLEFT", 2, -2)
-	cs.fill:SetPoint("BOTTOMRIGHT", cs, "BOTTOMRIGHT", -2, 2)
+	cs:SetWidth(44) cs:SetHeight(16)
+	cs:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+	Well(cs, 0.35)
+	cs.fill = Tex(cs, "ARTWORK", COLOR.white)
+	Inset(cs.fill, cs)
 	cs:SetScript("OnClick", function()
 		if row.disabled or not row.node then return end
 		OpenColorPicker(row.node)
 	end)
-	row.swatch = cs
+	return cs
+end
 
-	-- choice list button
-	local dd = FlatButton(row, CONTROL_W, 22, "")
-	dd:SetPoint("RIGHT", row, "RIGHT", -12, 0)
-	dd.text:SetJustifyH("LEFT")
-	dd.arrow = Text(dd, GameFontHighlightSmall)
-	dd.arrow:SetPoint("RIGHT", dd, "RIGHT", -8, 0)
-	dd.arrow:SetText("v")
-	SetColor(dd.arrow, COLOR.accent)
-	dd.text:SetPoint("RIGHT", dd, "RIGHT", -22, 0)
+local function CreateChoice(row)
+	local dd = CreateFrame("Button", nil, row)
+	dd:SetWidth(CONTROL_W) dd:SetHeight(20)
+	dd:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+	local bg = Sheen(dd, "BACKGROUND", COLOR.choice)
+	bg:SetAllPoints(dd)
+	Border(dd, COLOR.white, 0.2)
+	dd.arrow = Triangle(dd, "k5down", 9, 6)
+	dd.arrow:SetPoint("RIGHT", dd, "RIGHT", -9, 0)
+	dd.text = Text(dd, GameFontHighlightSmall)
+	Size(dd.text, 12)
+	dd.text:SetHeight(14)
+	dd.text:SetPoint("LEFT", dd, "LEFT", 9, 0)
+	dd.text:SetPoint("RIGHT", dd, "RIGHT", -24, 0)
 	dd:SetScript("OnClick", function()
 		if row.disabled or not row.node then return end
 		OpenChoices(row.node, dd)
 	end)
-	row.choice = dd
+	dd:SetScript("OnEnter", function() ShowTip(row, row.tipTitle, row.tipText) end)
+	dd:SetScript("OnLeave", HideTip)
+	return dd
+end
 
-	-- input box
+local function CreateEdit(row, i)
 	local eb = CreateFrame("EditBox", "BigWigsK5ConfigEdit" .. i, row, "BigWigsK5EditBoxTemplate")
-	eb:SetWidth(CONTROL_W) eb:SetHeight(22)
-	eb:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+	eb:SetWidth(CONTROL_W) eb:SetHeight(20)
+	eb:SetPoint("RIGHT", row, "RIGHT", -10, 0)
 	eb.bg = Tex(eb, "BACKGROUND", COLOR.control)
 	eb.bg:SetAllPoints(eb)
-	Border(eb, COLOR.line, 0.15)
+	Border(eb, COLOR.white, 0.2)
 	eb:SetScript("OnEnterPressed", function()
 		eb:ClearFocus()
 		if row.disabled or not row.node then return end
@@ -1776,18 +2144,43 @@ local function CreateRow(parent, i)
 		eb:ClearFocus()
 		C:Refresh()
 	end)
-	row.edit = eb
-	row.icons = CreateIconStrip(row)
+	return eb
+end
 
-	-- arrow for sub groups
-	row.arrow = Text(row, GameFontNormal)
-	row.arrow:SetPoint("RIGHT", row, "RIGHT", -14, 0)
-	row.arrow:SetText(">")
-	SetColor(row.arrow, COLOR.accent)
+local function CreateRow(parent, i)
+	local row = CreateFrame("Button", nil, parent)
+	row:EnableMouseWheel(true)
+	row.hl = Tex(row, "BACKGROUND", COLOR.hover)
+	row.hl:SetAllPoints(row)
+	row.hl:Hide()
+	row.label = Text(row, GameFontHighlight)
+	row.line = Tex(row, "ARTWORK", COLOR.white, 0.055)
+	row.line:SetHeight(1)
+	row.line:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+	row.line:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+	row.headline = Tex(row, "ARTWORK", COLOR.accent, 0.35)
+	row.headline:SetHeight(1)
+	row.headline:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+	row.headline:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+
+	row.switch = CreateSwitch(row)
+	row.slider = CreateSlider(row)
+	row.swatch = CreateSwatch(row)
+	row.choice = CreateChoice(row)
+	row.edit = CreateEdit(row, i)
+	row.icons = CreateIconStrip(row)
+	-- a small button at the right of a name, for example a list entry with "Remove"
+	row.button = WindowButton(row, 80, 20, "")
+	row.button:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+	row.button:SetScript("OnClick", function()
+		if row.disabled or not row.node then return end
+		NodeExec(row.node)
+		C:Refresh()
+	end)
 
 	row:SetScript("OnClick", function() RowClick(row) end)
 	row:SetScript("OnEnter", function()
-		if row.node and row.node.opt.type ~= "header" and row.node.opt.type ~= "description" then row.hl:Show() end
+		if row.hover then row.hl:Show() end
 		ShowTip(row, row.tipTitle, row.tipText)
 	end)
 	row:SetScript("OnLeave", function() row.hl:Hide() HideTip() end)
@@ -1795,24 +2188,59 @@ local function CreateRow(parent, i)
 	return row
 end
 
-function C:UpdateSliderFill(row, v)
+function C:UpdateSlider(row, v)
 	local opt = row.node.opt
 	local min, max = opt.min or 0, opt.max or 1
 	local p = 0
 	if max > min then p = (v - min) / (max - min) end
 	if p < 0 then p = 0 elseif p > 1 then p = 1 end
-	local w = (CONTROL_W - 50) * p
-	if w < 1 then w = 1 end
-	row.slider.fill:SetWidth(w)
+	local sl = row.slider
+	local w = SLIDER_IN * p
+	sl.fill:SetWidth(w < 1 and 1 or w)
+	sl.mark:SetPoint("CENTER", sl, "LEFT", 1 + w, 0)
+	sl.value:SetText(FormatRange(opt, v))
 end
 
+local NONE = {}
 local function HideControls(row)
-	row.switch:Hide() row.button:Hide() row.slider:Hide() row.slider.value:Hide()
-	row.swatch:Hide() row.choice:Hide() row.edit:Hide() row.arrow:Hide() row.line:Hide() row.icons:Hide()
-	row.label:SetPoint("RIGHT", row, "RIGHT", -(CONTROL_W + 24), 0)
-	row.label:SetFontObject(GameFontHighlight)
-	SetColor(row.label, COLOR.text)
+	row.switch:Hide() row.button:Hide() row.slider:Hide() row.headline:Hide()
+	row.swatch:Hide() row.choice:Hide() row.edit:Hide() row.icons:Hide()
+	if row.buttons then ShowButtons(row, NONE, 24) end
+	if row.cells then
+		for i = 1, table.getn(row.cells) do row.cells[i]:Hide() end
+	end
+	row.line:Show()
 	row:SetAlpha(1)
+end
+
+-- The name of a row: size, color and the room that its control needs at the right.
+local function PlaceLabel(row, size, c, right)
+	Size(row.label, size)
+	SetColor(row.label, c)
+	row.label:ClearAllPoints()
+	row.label:SetPoint("LEFT", row, "LEFT", 10, 0)
+	row.label:SetPoint("RIGHT", row, "RIGHT", -right, 0)
+	row.label:SetHeight(page.rowH)
+end
+
+-- A row of a table (opt.cells, opt.columns). Each text stays on one line; the tooltip has it in full.
+local function ShowCells(row, opt)
+	if not row.cells then row.cells = {} end
+	for i = 1, table.getn(opt.cells) do
+		local fs, col = row.cells[i], opt.columns[i]
+		if not fs then
+			fs = Text(row, GameFontHighlightSmall)
+			Size(fs, 11)
+			fs:SetHeight(13)
+			row.cells[i] = fs
+		end
+		fs:SetWidth(col[2])
+		fs:SetJustifyH(col[3])
+		fs:SetPoint("LEFT", row, "LEFT", col[1], 0)
+		fs:SetText(opt.cells[i])
+		SetColor(fs, opt.head and COLOR.accent or opt.cells[i] == "-" and COLOR.muted or col[4])
+		fs:Show()
+	end
 end
 
 local function RenderRow(row, node)
@@ -1820,107 +2248,89 @@ local function RenderRow(row, node)
 	HideControls(row)
 	if not node then row:Hide() return end
 	row:Show()
+	row.tipTitle, row.tipText, row.hover, row.disabled = nil, nil, nil, nil
+	if node.buttons then
+		row.label:SetText("")
+		local h = page.rowH - 2
+		ShowButtons(row, node.buttons, h > 24 and 24 or h)
+		return
+	end
 	local opt = node.opt
 	local t = opt.type
 	local name = NodeName(node)
-	row.disabled = IsDisabled(node)
-	row.tipTitle = name
-	row.tipText = opt.desc
-	if opt.usage then row.tipText = (opt.desc or "") .. "\n" .. opt.usage end
 	row.label:SetText(name)
 
 	if t == "header" then
-		row.tipTitle, row.tipText = nil, nil
-		row.label:SetFontObject(GameFontNormalSmall)
-		SetColor(row.label, COLOR.accent)
-		row.label:SetPoint("RIGHT", row, "RIGHT", -10, 0)
-		row.line:ClearAllPoints()
-		if name ~= "" and opt.name then
-			row.label:SetText(string.upper(name))
-			row.line:SetPoint("LEFT", row, "LEFT", 10, -10)
-			row.line:SetPoint("RIGHT", row, "RIGHT", -10, -10)
-		else
-			row.label:SetText("")
-			row.line:SetPoint("LEFT", row, "LEFT", 10, 0)
-			row.line:SetPoint("RIGHT", row, "RIGHT", -10, 0)
-		end
-		row.line:Show()
+		PlaceLabel(row, 12, COLOR.accent, 10)
+		row.label:ClearAllPoints()
+		row.label:SetHeight(14)
+		row.label:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 10, 4)
+		row.label:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -10, 4)
+		row.line:Hide()
+		row.headline:Show()
 		return
 	elseif t == "description" then
-		row.tipTitle, row.tipText = nil, nil
-		row.label:SetFontObject(GameFontHighlightSmall)
-		SetColor(row.label, COLOR.muted, 1)
-		row.label:SetPoint("RIGHT", row, "RIGHT", -10, 0)
-		if opt.color then row.label:SetTextColor(opt.color[1], opt.color[2], opt.color[3]) end
+		if opt.cells then
+			row.label:SetText("")
+			ShowCells(row, opt)
+			if opt.head then
+				row.line:Hide()
+				row.headline:Show()
+			elseif opt.desc then
+				row.hover, row.tipTitle, row.tipText = true, name, opt.desc
+			end
+			return
+		end
+		PlaceLabel(row, 12, opt.color or COLOR.muted, 10)
 		return
 	end
 
+	row.disabled = IsDisabled(node)
+	row.hover = true
+	row.tipTitle = name
+	row.tipText = opt.desc
+	if opt.usage then row.tipText = (opt.desc or "") .. "\n" .. opt.usage end
 	if row.disabled then row:SetAlpha(0.4) end
 
 	if t == "toggle" then
-		local on = NodeGet(node) and true or false
-		row.switch:Show()
-		row.switch.knob:ClearAllPoints()
-		if on then
-			Solid(row.switch.track, COLOR.accent[1], COLOR.accent[2], COLOR.accent[3], 1)
-			row.switch.knob:SetPoint("RIGHT", row.switch, "RIGHT", -2, 0)
+		PlaceLabel(row, 13, COLOR.text, 62)
+		local sw = row.switch
+		if NodeGet(node) then
+			sw.on:Show() sw.knobOn:Show() sw.off:Hide() sw.knobOff:Hide()
 		else
-			Solid(row.switch.track, COLOR.off[1], COLOR.off[2], COLOR.off[3], 1)
-			row.switch.knob:SetPoint("LEFT", row.switch, "LEFT", 2, 0)
+			sw.on:Hide() sw.knobOn:Hide() sw.off:Show() sw.knobOff:Show()
 		end
+		sw:Show()
 	elseif t == "execute" then
-		row.button:ClearAllPoints()
-		if opt.button then -- a name with a small button on the right, for example a list entry with "Remove"
-			row.button:SetWidth(80)
-			row.button:SetPoint("RIGHT", row, "RIGHT", -12, 0)
-		else
-			row.label:SetText("")
-			row.button:SetWidth(230)
-			row.button:SetPoint("LEFT", row, "LEFT", 8, 0)
-		end
-		row.button.text:SetText(opt.button or name)
+		PlaceLabel(row, 13, COLOR.text, 98)
+		row.button.text:SetText(opt.button)
 		row.button.tipTitle, row.button.tipText = name, opt.desc
-		if opt.danger then -- resets, deletes or switches off
-			Solid(row.button.bg, COLOR.danger[1], COLOR.danger[2], COLOR.danger[3], 1)
-		else
-			Solid(row.button.bg, COLOR.accent[1] * 0.55, COLOR.accent[2] * 0.55, COLOR.accent[3] * 0.55, 1)
-		end
+		PaintButton(row.button, opt.danger and "danger" or "accent")
 		row.button:Show()
 	elseif t == "range" then
-		local v = NodeGet(node)
-		v = tonumber(v) -- GetCVar returns text (Plugins\Range.lua)
-		local min, max = opt.min or 0, opt.max or 1
-		if not v then v = min end
-		row.updating = true
-		row.slider:SetMinMaxValues(min, max)
-		row.slider:SetValueStep(opt.step and opt.step > 0 and opt.step or (max - min) / 100)
-		row.slider:SetValue(v)
-		row.updating = false
+		PlaceLabel(row, 13, COLOR.text, CONTROL_W + 18)
+		local v = tonumber(NodeGet(node)) or opt.min or 0 -- GetCVar returns text (Plugins\Range.lua)
 		row.lastValue = v
-		row.slider.value:SetText(FormatRange(opt, v))
-		C:UpdateSliderFill(row, v)
+		C:UpdateSlider(row, v)
 		row.slider:Show()
-		row.slider.value:Show()
 	elseif t == "color" then
+		PlaceLabel(row, 13, COLOR.text, 62)
 		local r, g, b = NodeGet(node)
 		Solid(row.swatch.fill, r or 1, g or 1, b or 1, 1)
 		row.swatch:Show()
 	elseif t == "text" then
+		PlaceLabel(row, 13, COLOR.text, CONTROL_W + 18)
 		if opt.icons then
 			row.icons.Paint()
 			row.icons:Show()
 		elseif type(opt.validate) == "table" then
-			row.choice.text:SetText(ChoiceLabel(opt.validate, NodeGet(node)))
+			row.choice.text:SetText(ChoiceLabel(opt, NodeGet(node)))
 			row.choice:Show()
 		else
 			local v = NodeGet(node)
 			row.edit:SetText(v ~= nil and tostring(v) or "")
 			row.edit:Show()
 		end
-	elseif t == "group" then
-		SetColor(row.label, COLOR.text)
-		row.arrow:Show()
-		if opt.desc then row.tipText = opt.desc end
 	end
 end
 
@@ -1962,30 +2372,30 @@ OpenColorPicker = function(node)
 	ShowUIPanel(ColorPickerFrame)
 end
 
-local POPUP_ROWS = 12
-local POPUP_ROW_H = 20
+-- The choice list shows every choice at once: in one column under its button, or above it when there is more room, and
+-- in more columns when one is too long. An option with guiChoices has its own columns: lists of {value, name}, where an
+-- entry without a name is a heading.
+local CHOICE_H = 19
 
-local function RenderPopup()
-	local list = popup.list
-	local n = table.getn(list)
-	if popup.offset > n - POPUP_ROWS then popup.offset = n - POPUP_ROWS end
-	if popup.offset < 0 then popup.offset = 0 end
-	for i = 1, POPUP_ROWS do
-		local b = popup.buttons[i]
-		local item = list[i + popup.offset]
-		if item then
-			b.item = item
-			b.text:SetText(item[2])
-			if item[1] == popup.value then SetColor(b.text, COLOR.accent) else SetColor(b.text, COLOR.text) end
-			b:Show()
-		else
-			b.item = nil
-			b:Hide()
-		end
-	end
-	local shown = n
-	if shown > POPUP_ROWS then shown = POPUP_ROWS end
-	popup:SetHeight(shown * POPUP_ROW_H + 8)
+local function CreateChoiceButton()
+	local b = CreateFrame("Button", nil, popup)
+	b:SetHeight(CHOICE_H)
+	b.hl = Tex(b, "BACKGROUND", COLOR.accent, 0.3)
+	b.hl:SetAllPoints(b)
+	b.text = Text(b, GameFontHighlightSmall)
+	Size(b.text, 11)
+	b.text:SetHeight(CHOICE_H)
+	b.text:SetPoint("LEFT", b, "LEFT", 8, 0)
+	b.text:SetPoint("RIGHT", b, "RIGHT", -4, 0)
+	b:SetScript("OnEnter", function() if not b.head then b.hl:Show() end end)
+	b:SetScript("OnLeave", function() if not b.chosen then b.hl:Hide() end end)
+	b:SetScript("OnClick", function()
+		if b.head or not b.item or not popup.node then return end
+		NodeSet(popup.node, b.item[1])
+		ClosePopup()
+		C:Refresh()
+	end)
+	return b
 end
 
 local function CreatePopup()
@@ -1993,43 +2403,11 @@ local function CreatePopup()
 	popup:SetFrameStrata("DIALOG")
 	popup:EnableMouse(true)
 	popup:EnableMouseWheel(true)
-	popup.bg = Tex(popup, "BACKGROUND", {0.08, 0.085, 0.11}, 0.98)
+	popup:SetScript("OnMouseWheel", function() end)
+	popup.bg = Tex(popup, "BACKGROUND", {0.09, 0.098, 0.133}, 1)
 	popup.bg:SetAllPoints(popup)
-	Border(popup, COLOR.accent, 0.6)
+	Border(popup, COLOR.accent, 1)
 	popup.buttons = {}
-	for i = 1, POPUP_ROWS do
-		local b = CreateFrame("Button", nil, popup)
-		b:SetHeight(POPUP_ROW_H)
-		b:SetPoint("TOPLEFT", popup, "TOPLEFT", 4, -4 - (i - 1) * POPUP_ROW_H)
-		b:SetPoint("TOPRIGHT", popup, "TOPRIGHT", -4, -4 - (i - 1) * POPUP_ROW_H)
-		b.hl = Tex(b, "BACKGROUND", COLOR.accent, 0.25)
-		b.hl:SetAllPoints(b)
-		b.hl:Hide()
-		b.text = Text(b, GameFontHighlightSmall)
-		b.text:SetPoint("LEFT", b, "LEFT", 6, 0)
-		b.text:SetPoint("RIGHT", b, "RIGHT", -6, 0)
-		b:EnableMouseWheel(true)
-		b:SetScript("OnEnter", function() b.hl:Show() end)
-		b:SetScript("OnLeave", function() b.hl:Hide() end)
-		b:SetScript("OnMouseWheel", function(a1, a2)
-			local d = a2 or arg1
-			popup.offset = popup.offset - (d or 0)
-			RenderPopup()
-		end)
-		b:SetScript("OnClick", function()
-			if b.item and popup.node then
-				NodeSet(popup.node, b.item[1])
-			end
-			ClosePopup()
-			C:Refresh()
-		end)
-		popup.buttons[i] = b
-	end
-	popup:SetScript("OnMouseWheel", function(a1, a2)
-		local d = a2 or arg1
-		popup.offset = popup.offset - (d or 0)
-		RenderPopup()
-	end)
 	popup:Hide()
 	table.insert(UISpecialFrames, "BigWigsK5ConfigPopup")
 end
@@ -2042,16 +2420,57 @@ OpenChoices = function(node, anchor)
 	end
 	popup.node = node
 	popup.anchor = anchor
-	popup.list = Choices(node.opt.validate)
-	popup.value = NodeGet(node)
-	popup.offset = 0
-	for i = 1, table.getn(popup.list) do
-		if popup.list[i][1] == popup.value and i > POPUP_ROWS then popup.offset = i - POPUP_ROWS end
+	local value = NodeGet(node)
+	local below = frame:GetTop() - anchor:GetBottom() + 2
+	local above = frame:GetTop() - anchor:GetTop() - 2
+	local columns = node.opt.guiChoices
+	if not columns then
+		local list = Choices(node.opt.validate)
+		local n = table.getn(list)
+		local fit = math.floor((HEIGHT - 8 - below) / CHOICE_H)
+		if n > fit then fit = math.max(fit, math.floor((above - HEADER_H - 2) / CHOICE_H)) end
+		local lines = math.ceil(n / math.ceil(n / fit))
+		columns = {}
+		for i = 1, n do
+			local c = math.floor((i - 1) / lines) + 1
+			if not columns[c] then columns[c] = {} end
+			table.insert(columns[c], list[i])
+		end
 	end
+	local count = table.getn(columns)
+	local cell = count == 1 and CONTROL_W - 2 or math.min(CONTROL_W - 2, (CONTENT_W - 22) / count)
+	local used, lines = 0, 0
+	for c = 1, count do
+		for i = 1, table.getn(columns[c]) do
+			local item = columns[c][i]
+			used = used + 1
+			if i > lines then lines = i end
+			local b = popup.buttons[used]
+			if not b then
+				b = CreateChoiceButton()
+				popup.buttons[used] = b
+			end
+			b.item = item
+			b.head = item[2] == nil
+			b:SetWidth(cell)
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", popup, "TOPLEFT", 1 + (c - 1) * cell, -1 - (i - 1) * CHOICE_H)
+			b.text:SetText(item[2] or item[1])
+			SetColor(b.text, b.head and COLOR.accent or COLOR.text)
+			b.chosen = not b.head and item[1] == value
+			if b.chosen then b.hl:Show() else b.hl:Hide() end
+			b:Show()
+		end
+	end
+	for i = used + 1, table.getn(popup.buttons) do popup.buttons[i]:Hide() end
+	local h = lines * CHOICE_H + 2
+	popup:SetWidth(count * cell + 2)
+	popup:SetHeight(h)
+	local y = below
+	if y + h > HEIGHT - 6 then y = above - h end
+	if y < 4 then y = 4 end
 	popup:ClearAllPoints()
-	popup:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
-	popup:SetWidth(anchor:GetWidth())
-	RenderPopup()
+	popup:SetPoint("TOPRIGHT", frame, "TOPLEFT", anchor:GetRight() - frame:GetLeft(), -y)
 	popup:Show()
 end
 
@@ -2059,12 +2478,13 @@ end
 --      Navigation rows
 ----------------------------------------------------------------
 
-local function CreateNavRow(parent, i)
+local NAV_TOP, NAV_SECTION_H, NAV_ROW_MAX = 7, 21, 24
+
+local function CreateNavRow(parent)
 	local b = CreateFrame("Button", nil, parent)
-	b:SetHeight(NAV_ROW_H)
-	b:EnableMouseWheel(true)
-	b.sel = Tex(b, "BACKGROUND", COLOR.accent, 0.16)
+	b.sel = b:CreateTexture(nil, "BACKGROUND")
 	b.sel:SetAllPoints(b)
+	Gradient(b.sel, "HORIZONTAL", COLOR.accent[1], COLOR.accent[2], COLOR.accent[3], 0.55, COLOR.accent[1], COLOR.accent[2], COLOR.accent[3], 0.06)
 	b.bar = Tex(b, "ARTWORK", COLOR.accent)
 	b.bar:SetWidth(3)
 	b.bar:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
@@ -2072,259 +2492,440 @@ local function CreateNavRow(parent, i)
 	b.hl = Tex(b, "BACKGROUND", COLOR.hover)
 	b.hl:SetAllPoints(b)
 	b.hl:Hide()
-	b.text = Text(b, GameFontHighlightSmall)
-	b.text:SetPoint("RIGHT", b, "RIGHT", -18, 0)
-	b.mark = Text(b, GameFontHighlightSmall)
-	b.mark:SetPoint("RIGHT", b, "RIGHT", -8, 0)
-	b:SetScript("OnEnter", function() b.hl:Show() end)
+	b.text = Text(b, GameFontHighlight)
+	b:SetScript("OnEnter", function() if b.entry and b.entry.kind ~= "section" then b.hl:Show() end end)
 	b:SetScript("OnLeave", function() b.hl:Hide() end)
-	b:SetScript("OnMouseWheel", function(a1, a2) C:ScrollNav(a2 or arg1) end)
 	b:SetScript("OnClick", function()
 		local e = b.entry
 		if not e then return end
 		if e.kind == "page" then
 			C:ShowPage(e.id)
-		elseif e.kind == "pluginpage" or e.page then
+		elseif e.kind == "pluginpage" then
 			C:ShowPluginPage(e.page)
-		elseif e.node then
-			if e.canExpand then
-				if expanded[e.id] and selected == e.id then expanded[e.id] = nil else expanded[e.id] = true end
-			end
+		elseif e.kind == "node" then
 			selected = e.id
-			C:ShowNode(e.node, true)
+			C:ShowNode(e.node)
+		elseif e.kind == "side" then
+			C:SetSide(e)
 		end
 	end)
+	frame.hookDrag(b, true)
 	return b
 end
 
+local function PaintNavRow(b, on)
+	if on then
+		SetColor(b.text, COLOR.white) b.sel:Show() b.bar:Show()
+	else
+		SetColor(b.text, COLOR.nav_text) b.sel:Hide() b.bar:Hide()
+	end
+end
+
+-- Every entry is on screen: the rows share the height of the panel.
 local function RenderNav()
-	local visible = table.getn(navSlots)
 	local n = table.getn(navEntries)
-	if navOffset > n - visible then navOffset = n - visible end
-	if navOffset < 0 then navOffset = 0 end
-	for i = 1, visible do
-		local b = navSlots[i]
-		local e = navEntries[i + navOffset]
+	local heads = 0
+	for i = 1, n do
+		if navEntries[i].kind == "section" then heads = heads + 1 end
+	end
+	local h = (HEIGHT - 2 - HEADER_H - NAV_TOP * 2 - heads * NAV_SECTION_H) / math.max(1, n - heads)
+	if h > NAV_ROW_MAX then h = NAV_ROW_MAX end
+	local y = NAV_TOP
+	for i = 1, math.max(n, table.getn(navSlots)) do
+		local b, e = navSlots[i], navEntries[i]
+		if e and not b then
+			b = CreateNavRow(frame.nav)
+			navSlots[i] = b
+		end
 		b.entry = e
 		if not e then
 			b:Hide()
 		else
-			b:Show()
+			local section = e.kind == "section"
+			local height = section and NAV_SECTION_H or h
+			b:SetHeight(height)
+			b:SetPoint("TOPLEFT", frame.nav, "TOPLEFT", 0, -y)
+			b:SetPoint("TOPRIGHT", frame.nav, "TOPRIGHT", -1, -y)
+			y = y + height
 			b.text:ClearAllPoints()
-			b.text:SetPoint("RIGHT", b, "RIGHT", -18, 0)
-			b.mark:SetText("")
-			if e.kind == "section" then
-				b.text:SetFontObject(GameFontNormalSmall)
-				b.text:SetPoint("LEFT", b, "LEFT", 12, -4)
-				b.text:SetText(string.upper(e.label))
-				SetColor(b.text, COLOR.muted)
-			else
-				b.text:SetFontObject(GameFontHighlight)
-				local indent = 14 + (e.depth or 0) * 12
-				b.text:SetPoint("LEFT", b, "LEFT", indent, 0)
-				b.text:SetText(e.label)
-				SetColor(b.text, COLOR.text)
-				if e.canExpand then
-					b.mark:SetText(expanded[e.id] and "-" or "+")
-					SetColor(b.mark, COLOR.accent)
-				end
-			end
-			if e.id == selected then
-				b.sel:Show() b.bar:Show()
-				if e.kind ~= "section" then SetColor(b.text, {1, 1, 1}) end
-			else
-				b.sel:Hide() b.bar:Hide()
-			end
+			b.text:SetPoint("LEFT", b, "LEFT", section and 12 or 14 + (e.depth or 0) * 12, section and -1 or 0)
+			b.text:SetText(e.label)
+			Size(b.text, section and 11 or 12)
+			PaintNavRow(b, e.id == selected)
+			if section then SetColor(b.text, COLOR.muted) end
+			b:Show()
 		end
 	end
-	-- scroll indicator
-	local track = frame.navTrack
-	if n > visible then
-		local h = track:GetHeight()
-		local th = h * visible / n
-		if th < 16 then th = 16 end
-		local y = (h - th) * navOffset / (n - visible)
-		frame.navThumb:SetHeight(th)
-		frame.navThumb:ClearAllPoints()
-		frame.navThumb:SetPoint("TOP", track, "TOP", 0, -y)
-		frame.navThumb:Show()
-	else
-		frame.navThumb:Hide()
+end
+
+----------------------------------------------------------------
+--      Tabs, sample bars and page buttons
+----------------------------------------------------------------
+
+local function CreateTab(k)
+	local b = CreateFrame("Button", nil, frame.content)
+	b:SetHeight(TAB_H)
+	b.sel = b:CreateTexture(nil, "BACKGROUND")
+	b.sel:SetAllPoints(b)
+	-- VERTICAL: the first color is at the bottom
+	Gradient(b.sel, "VERTICAL", COLOR.accent[1], COLOR.accent[2], COLOR.accent[3], 0.28, COLOR.accent[1], COLOR.accent[2], COLOR.accent[3], 0.05)
+	b.bar = Tex(b, "ARTWORK", COLOR.accent)
+	b.bar:SetHeight(2)
+	b.bar:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+	b.bar:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+	b.text = Text(b, GameFontHighlight)
+	b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+	b:SetScript("OnEnter", function() SetColor(b.text, COLOR.white) end)
+	b:SetScript("OnLeave", function() if k ~= page.tab then SetColor(b.text, COLOR.tab_text) end end)
+	b:SetScript("OnClick", function() C:SetTab(k) end)
+	return b
+end
+
+local function RenderTabs()
+	local n = table.getn(page.tabs)
+	if n == 0 then frame.tabLine:Hide() else frame.tabLine:Show() end
+	local y = TITLE_H + (page.stage and STAGE_H + 8 or 0)
+	frame.tabLine:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -y - TAB_H + 1)
+	frame.tabLine:SetPoint("TOPRIGHT", frame.content, "TOPRIGHT", 0, -y - TAB_H + 1)
+	-- 14 beside each name, less when the tabs would be wider than the page
+	local function Measure(size)
+		local sum = 0
+		for i = 1, n do
+			local b = frame.tabs[i]
+			Size(b.text, size)
+			b.text:SetText(page.tabs[i].name)
+			sum = sum + b.text:GetStringWidth()
+		end
+		return sum
 	end
+	for i = 1, n do
+		if not frame.tabs[i] then frame.tabs[i] = CreateTab(i) end
+	end
+	local gap = 28
+	local sum = Measure(12)
+	if sum + n * gap > CONTENT_W then
+		sum = Measure(11)
+		gap = math.min(16, (CONTENT_W - sum) / n)
+	end
+	local x = 0
+	for i = 1, math.max(n, table.getn(frame.tabs)) do
+		local b = frame.tabs[i]
+		if i <= n then
+			local w = b.text:GetStringWidth() + gap
+			b:SetWidth(w)
+			b:SetPoint("TOPLEFT", frame.content, "TOPLEFT", x, -y)
+			x = x + w
+			if i == page.tab then
+				b.sel:Show() b.bar:Show() SetColor(b.text, COLOR.white)
+			else
+				b.sel:Hide() b.bar:Hide() SetColor(b.text, COLOR.tab_text)
+			end
+			b:Show()
+		else
+			b:Hide()
+		end
+	end
+end
+
+function C:SetTab(k)
+	ClosePopup()
+	openTab[PageId(current)] = k
+	page.no = 1
+	C:Refresh()
+end
+
+-- Sample bars: name, time text, part that is left, time in seconds, and whether the bar is about to end (the last
+-- color of the short bars).
+local SAMPLES = {
+	{"Long bar", "1:24", 0.80, 84},
+	{"Short bar", "32.6", 0.55, 32.6},
+	{"Short bar, almost done", "4.1", 0.14, 4.1, true},
+}
+local SAMPLE_W = 330
+
+local function CreateSample(stage)
+	local b = CreateFrame("Frame", nil, stage)
+	b:SetWidth(SAMPLE_W)
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetTexture(ICON)
+	b.box = CreateFrame("Frame", nil, b)
+	b.edge = Tex(b.box, "BACKGROUND", {0, 0, 0})
+	b.edge:SetPoint("TOPLEFT", b.box, "TOPLEFT", -1, 1)
+	b.edge:SetPoint("BOTTOMRIGHT", b.box, "BOTTOMRIGHT", 1, -1)
+	b.bg = Tex(b.box, "BORDER", COLOR.bg)
+	b.bg:SetAllPoints(b.box)
+	b.fill = b.box:CreateTexture(nil, "ARTWORK")
+	b.fill:SetPoint("TOPLEFT", b.box, "TOPLEFT", 0, 0)
+	b.fill:SetPoint("BOTTOMLEFT", b.box, "BOTTOMLEFT", 0, 0)
+	b.spark = Tex(b.box, "OVERLAY", COLOR.white, 0.8)
+	b.spark:SetWidth(2)
+	b.spark:SetPoint("TOPRIGHT", b.fill, "TOPRIGHT", 0, 0)
+	b.spark:SetPoint("BOTTOMRIGHT", b.fill, "BOTTOMRIGHT", 0, 0)
+	local top = CreateFrame("Frame", nil, b.box) -- the texts, above the fill
+	top:SetAllPoints(b)
+	b.name = Text(top, GameFontHighlight)
+	b.time = Text(top, GameFontHighlight)
+	return b
+end
+
+local function SampleFont(fs, look, size, r, g, b)
+	if look.outline then fs:SetFont(look.font, size, look.outline) else fs:SetFont(look.font, size) end
+	fs:SetShadowOffset(1, -1)
+	fs:SetShadowColor(0, 0, 0, 1)
+	fs:SetTextColor(r, g, b)
+	fs:ClearAllPoints()
+end
+
+-- Draws the three sample bars with the current bar settings. The sizes stop where three bars fill the strip.
+function C:UpdateStage()
+	if not frame or not page.stage or not BigWigsBars then return end
+	local paint = AceLibrary("PaintChips-2.0")
+	local look = BigWigsBars:GetLook()
+	local colors = BigWigsColors.db.profile
+	local h = math.min(30, look.height)
+	local gap = math.min(look.spacing, (STAGE_H - 6 - 3 * h) / 2)
+	local size = math.min(18, look.fontSize)
+	local _, tr, tg, tb = paint:GetRGBPercent(colors.txtc or "white")
+	local _, br, bg, bb = paint:GetRGBPercent(colors.bgc or "")
+	local y = (STAGE_H - 3 * h - 2 * gap) / 2
+	for i = 1, 3 do
+		local b, s = frame.stage.samples[i], SAMPLES[i]
+		b:SetHeight(h)
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", frame.stage, "TOPLEFT", 14, -y)
+		y = y + h + gap
+		local side = look.iconSide
+		local left, right = 1, -1
+		b.icon:ClearAllPoints()
+		b.icon:SetWidth(h) b.icon:SetHeight(h)
+		if side == "Hidden" then
+			b.icon:Hide()
+		else
+			b.icon:Show()
+			if side == "Right" then
+				b.icon:SetPoint("RIGHT", b, "RIGHT", 0, 0)
+				right = -h - 4
+			else
+				b.icon:SetPoint("LEFT", b, "LEFT", 0, 0)
+				left = h + 4
+			end
+		end
+		b.box:ClearAllPoints()
+		b.box:SetPoint("TOPLEFT", b, "TOPLEFT", left, look.slim and look.slim - h or -1)
+		b.box:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", right, 1)
+		if br then
+			Solid(b.bg, br, bg, bb, colors.bga or 1)
+		else
+			Solid(b.bg, look.bg[1], look.bg[2], look.bg[3], look.bg[4])
+		end
+		local part = look.reverse and 1 - s[3] or s[3]
+		b.fill:SetTexture(look.texture)
+		b.fill:SetTexCoord(0, part, 0, 1)
+		b.fill:SetWidth((SAMPLE_W - left + right) * part)
+		local c1, c2, c3, c4 = BigWigsColors:BarColor(s[4])
+		local _, r, g, bl = paint:GetRGBPercent(s[5] and (c4 or c3 or c2) or c1)
+		b.fill:SetVertexColor(r or 1, g or 1, bl or 1, 1)
+		if look.spark then b.spark:Show() else b.spark:Hide() end
+		SampleFont(b.name, look, size, tr or 1, tg or 1, tb or 1)
+		SampleFont(b.time, look, size, tr or 1, tg or 1, tb or 1)
+		b.name:SetText(s[1])
+		b.time:SetText(s[2])
+		local up = look.slim and (look.slim + 1) / 2 or 0 -- Slim: the text stands above the bar
+		b.name:SetPoint("LEFT", b, "LEFT", left + 6, up)
+		if look.iconTime and side ~= "Hidden" then
+			b.time:SetPoint("CENTER", b.icon, "CENTER", 0, 0)
+		else
+			b.time:SetPoint("RIGHT", b, "RIGHT", right - 6, up)
+		end
+	end
+end
+
+-- The buttons beside the sample bars, one under the other.
+local function RenderStage()
+	if not page.stage then frame.stage:Hide() return end
+	frame.stage:Show()
+	ShowButtons(frame.stage, page.acts, 24)
+	local n = table.getn(page.acts)
+	for i = 1, n do
+		local b = frame.stage.buttons[i]
+		b:SetWidth(158)
+		b:ClearAllPoints()
+		b:SetPoint("LEFT", frame.stage, "LEFT", 374, ((n + 1) / 2 - i) * 32)
+	end
+	C:UpdateStage()
+end
+
+-- The list beside the rows (page.side), in the look of the menu.
+local function RenderSide()
+	local n = table.getn(page.side)
+	local slots = frame.side
+	if n == 0 then frame.sideLine:Hide() else frame.sideLine:Show() end
+	frame.sideLine:SetPoint("TOPLEFT", frame.content, "TOPLEFT", SIDE_W, -page.top)
+	local h = n > 0 and math.min(NAV_ROW_MAX, (CONTENT_H - page.top) / n) or 0
+	for i = 1, math.max(n, table.getn(slots)) do
+		local b, e = slots[i], page.side[i]
+		if e and not b then
+			b = CreateNavRow(frame.content)
+			b:SetWidth(SIDE_W)
+			b.text:SetPoint("LEFT", b, "LEFT", 10, 0)
+			b.text:SetWidth(SIDE_W - 14)
+			b.text:SetHeight(14)
+			Size(b.text, 12)
+			slots[i] = b
+		end
+		b.entry = e
+		if e then
+			e.kind = "side"
+			b:SetHeight(h)
+			b:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -page.top - (i - 1) * h)
+			b.text:SetText(e.label)
+			PaintNavRow(b, e.on)
+			b:Show()
+		else
+			b:Hide()
+		end
+	end
+end
+
+function C:SetSide(e)
+	ClosePopup()
+	page.no = 1
+	if e.node then
+		C:ShowNode(e.node)
+	else
+		openSide[page.sideId] = e.no
+		C:Refresh()
+	end
+end
+
+local function RenderPager()
+	local f = frame.pager
+	if page.count < 2 then f:Hide() return end
+	f:Show()
+	f:SetWidth(CONTENT_W - page.x)
+	f:SetPoint("TOPLEFT", frame.content, "TOPLEFT", page.x, -page.top - (page.perPage + (page.head and 1 or 0)) * page.rowH)
+	f.text:SetText("Page " .. page.no .. " of " .. page.count)
+	f.prev.text:SetText(page.newest and "Newer" or "Previous")
+	f.next.text:SetText(page.newest and "Older" or "Next")
+	SetButtonEnabled(f.prev, page.no > 1)
+	SetButtonEnabled(f.next, page.no < page.count)
+	ShowButtons(f, page.foot, 24)
 end
 
 local function RenderRows()
-	local visible = table.getn(rowSlots)
-	local n = table.getn(rows)
-	if rowOffset > n - visible then rowOffset = n - visible end
-	if rowOffset < 0 then rowOffset = 0 end
-	for i = 1, visible do
-		RenderRow(rowSlots[i], rows[i + rowOffset])
+	local first = (page.no - 1) * page.perPage
+	local top = page.head and 1 or 0
+	for i = 1, MAX_ROWS do
+		local row = rowSlots[i]
+		row:SetHeight(page.rowH)
+		row:SetWidth(CONTENT_W - page.x)
+		row:SetPoint("TOPLEFT", frame.content, "TOPLEFT", page.x, -page.top - (i - 1) * page.rowH)
+		if i <= top then
+			RenderRow(row, page.head)
+		else
+			RenderRow(row, i - top <= page.perPage and rows[first + i - top] or nil)
+		end
 	end
-	local track = frame.rowTrack
-	if n > visible then
-		local h = track:GetHeight()
-		local th = h * visible / n
-		if th < 16 then th = 16 end
-		local y = (h - th) * rowOffset / (n - visible)
-		frame.rowThumb:SetHeight(th)
-		frame.rowThumb:ClearAllPoints()
-		frame.rowThumb:SetPoint("TOP", track, "TOP", 0, -y)
-		frame.rowThumb:Show()
-	else
-		frame.rowThumb:Hide()
-	end
+	RenderStage()
+	RenderTabs()
+	RenderSide()
+	RenderPager()
 end
 
+-- Mouse wheel or the page buttons: another page of a long list.
 function C:ScrollRows(delta)
 	if not delta then return end
-	rowOffset = rowOffset - delta * 3
+	local no = page.no - delta
+	if no < 1 or no > page.count or no == page.no then return end
+	page.no = no
 	ClosePopup()
 	RenderRows()
-end
-
-function C:ScrollNav(delta)
-	if not delta then return end
-	navOffset = navOffset - delta * 3
-	RenderNav()
 end
 
 ----------------------------------------------------------------
 --      Pages
 ----------------------------------------------------------------
 
-local function Breadcrumb(node)
-	local parts = {}
-	local n = node
-	while n and n.parent do
-		table.insert(parts, 1, NodeName(n))
-		n = n.parent
-	end
-	-- a sub-page opened from a merged plugin page names that page instead of "Plugins"
-	local page = node.fromPage and FindPluginPage(node.fromPage)
-	if page and parts[1] then parts[1] = page.label end
-	return table.concat(parts, "  >  ")
-end
-
-local function SetPageTitle(title, sub)
-	frame.pageTitle:SetText(title or "")
-	frame.pageSub:SetText(sub or "")
-end
-
-local function ShowList(show)
-	for i = 1, table.getn(rowSlots) do
-		if not show then rowSlots[i]:Hide() end
-	end
-	if show then frame.rowTrack:Show() else frame.rowTrack:Hide() frame.rowThumb:Hide() end
-	if frame.profilePanel then
-		if show then frame.profilePanel:Hide() else frame.profilePanel:Show() end
-	end
-end
-
-function C:ShowNode(node, fromNav, keepOffset)
+-- Shows a page. A raid opens on the boss that was open last, or on its first boss.
+function C:ShowNode(node)
 	ClosePopup()
 	special = nil
-	if current ~= node and not keepOffset then rowOffset = 0 end
+	local bosses = RaidBosses(node)
+	if bosses then
+		local open = bosses[1]
+		for i = 1, table.getn(bosses) do
+			if bosses[i].key == openSide[node.path] then open = bosses[i] end
+		end
+		node = open
+	end
+	if current ~= node then page.no = 1 end
 	current = node
 	BuildNav()
 	rows = PageRows(node)
-	ShowList(true)
-	local sub = node.opt.desc or ""
-	if node.parent and node.parent.parent then sub = Breadcrumb(node) end
-	SetPageTitle(NodeName(node), sub)
-	if node.parent and node.parent.parent and node.path ~= selected then
-		frame.back:Show()
+	frame.profilePanel:Hide()
+	if page.side[1] and page.side[1].node then
+		openSide[node.parent.path] = node.key
+		frame.pageTitle:SetText(NodeName(node.parent))
 	else
-		frame.back:Hide()
+		frame.pageTitle:SetText(NodeName(node))
 	end
 	RenderNav()
 	RenderRows()
 end
 
--- The nav offset that puts nav row i on screen, with "visible" rows on screen from row offset + 1 on. The offset
--- stays as it is when the row is on screen already.
-function C.NavOffsetFor(i, offset, visible)
-	if i <= offset then return i - 1 end
-	if i > offset + visible then return i - visible end
-	return offset
-end
-
--- Shows a merged plugin page (PLUGIN_PAGES) and selects its nav row. The page can be opened from outside the nav
--- (right-click on the threat panel, the Back button), so the nav scrolls until that row is on screen.
+-- Shows a merged plugin page (PLUGIN_PAGES) and selects its nav row. The page can also be opened from outside the nav
+-- (right-click on the threat panel).
 function C:ShowPluginPage(id)
 	local node = PluginPageNode(id)
 	if not node then return end
 	selected = "pluginpage-" .. id
-	C:ShowNode(node, true)
-	for i = 1, table.getn(navEntries) do
-		if navEntries[i].id == selected then
-			local offset = C.NavOffsetFor(i, navOffset, table.getn(navSlots))
-			if offset ~= navOffset then
-				navOffset = offset
-				RenderNav()
-			end
-			break
-		end
-	end
+	C:ShowNode(node)
+end
+
+local function SpecialNode(id)
+	local node = MakeNode(id == "timers" and TimerOptions() or GeneralOptions(), id, nil)
+	node.isSpecial = id
+	return node
+end
+
+local function RenderProfiles()
+	rows = ProfileRows()
+	local n = table.getn(rows)
+	page.tabs, page.acts, page.foot, page.side, page.x, page.stage, page.head = {}, {}, {}, {}, 0, nil, nil
+	page.top, page.rowH, page.perPage, page.no, page.count = TITLE_H, PROFILE_ROW_H, n, 1, 1
+	RenderRows()
+	frame.profilePanel:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -TITLE_H - n * PROFILE_ROW_H)
 end
 
 function C:ShowPage(id)
-	ClosePopup()
 	selected = id
-	rowOffset = 0
+	page.no = 1
 	if id == "profiles" then
+		ClosePopup()
 		special = "profiles"
 		current = nil
 		BuildNav()
-		ShowList(false)
-		frame.back:Hide()
-		SetPageTitle("Profiles", "Choose a settings profile, or share your settings as text.")
-		rows = ProfileRows()
-		RenderRows()
-		frame.profilePanel:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -48 - table.getn(rows) * ROW_H)
+		frame.pageTitle:SetText("Profiles")
+		RenderProfiles()
+		frame.profilePanel:Show()
 		if BigWigsK5Profiles then BigWigsK5Profiles:Attach(frame.profilePanel) end
 		RenderNav()
 		return
 	end
-	local opt
-	if id == "timers" then opt = TimerOptions() else opt = GeneralOptions() end
-	local node = MakeNode(opt, id, nil)
-	node.isSpecial = id
-	C:ShowNode(node, true)
-	frame.back:Hide()
+	C:ShowNode(SpecialNode(id))
 end
 
 function C:Refresh()
 	if not frame or not frame:IsShown() then return end
 	if special == "profiles" then
-		rows = ProfileRows()
-		RenderRows()
-		BuildNav()
-		RenderNav()
-		return
-	end
-	if current and current.isSpecial then
-		local keep = rowOffset
-		local id = current.isSpecial
-		local opt
-		if id == "timers" then opt = TimerOptions() else opt = GeneralOptions() end
-		local node = MakeNode(opt, id, nil)
-		node.isSpecial = id
-		current = node
-		rows = PageRows(node)
-		rowOffset = keep
-		BuildNav()
-		RenderNav()
-		RenderRows()
-		C:UpdateDemoButton()
-		return
-	end
-	if current then
+		RenderProfiles()
+	elseif current then
+		if current.isSpecial then current = SpecialNode(current.isSpecial) end
 		rows = PageRows(current)
-		BuildNav()
-		RenderNav()
 		RenderRows()
 	end
+	BuildNav()
+	RenderNav()
 	C:UpdateDemoButton()
 end
 
@@ -2353,14 +2954,88 @@ function C:UpdateDemoButton()
 	local on = BigWigsK5Demo and BigWigsK5Demo:IsRunning()
 	local b = frame.demo
 	if on then
-		Solid(b.bg, COLOR.accent2[1] * 0.75, COLOR.accent2[2] * 0.75, COLOR.accent2[3] * 0.75, 1)
-		b.text:SetText("CONFIG MODE: ON")
+		PaintButton(b, "on")
+		b.text:SetText("Stop config mode")
 		b.glow:Show()
 	else
-		Solid(b.bg, COLOR.control[1], COLOR.control[2], COLOR.control[3], 1)
-		b.text:SetText("CONFIG MODE: OFF")
+		PaintButton(b, nil)
+		b.text:SetText("Start config mode")
 		b.glow:Hide()
 	end
+end
+
+-- The page at the right of the nav: title, sample bars, tabs, side list, rows, page buttons and the profiles panel.
+local function CreateContent(nav)
+	local content = CreateFrame("Frame", nil, frame)
+	content:SetWidth(CONTENT_W) content:SetHeight(CONTENT_H)
+	content:SetPoint("TOPLEFT", nav, "TOPRIGHT", PAD, 0)
+	content:EnableMouseWheel(true)
+	content:SetScript("OnMouseWheel", function(a1, a2) C:ScrollRows(a2 or arg1) end)
+	frame.hookDrag(content)
+	frame.content = content
+
+	frame.pageTitle = Text(content, GameFontNormalLarge)
+	Size(frame.pageTitle, 22)
+	frame.pageTitle:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -14)
+	SetColor(frame.pageTitle, COLOR.white)
+
+	-- sample bars
+	local stage = CreateFrame("Frame", nil, content)
+	stage:SetHeight(STAGE_H)
+	stage:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -TITLE_H)
+	stage:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -TITLE_H)
+	local bg = stage:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints(stage)
+	Gradient(bg, "HORIZONTAL", 0.063, 0.125, 0.169, 1, 0.110, 0.063, 0.153, 1)
+	local top = Tex(stage, "BORDER", COLOR.white, 0.08)
+	top:SetHeight(1)
+	top:SetPoint("TOPLEFT", stage, "TOPLEFT", 0, 0)
+	top:SetPoint("TOPRIGHT", stage, "TOPRIGHT", 0, 0)
+	local bottom = Tex(stage, "BORDER", COLOR.white, 0.08)
+	bottom:SetHeight(1)
+	bottom:SetPoint("BOTTOMLEFT", stage, "BOTTOMLEFT", 0, 0)
+	bottom:SetPoint("BOTTOMRIGHT", stage, "BOTTOMRIGHT", 0, 0)
+	stage.samples = {}
+	for i = 1, 3 do stage.samples[i] = CreateSample(stage) end
+	frame.stage = stage
+
+	frame.tabs = {}
+	frame.tabLine = Tex(content, "BORDER", COLOR.white, 0.14)
+	frame.tabLine:SetHeight(1)
+	frame.side = {}
+	frame.sideLine = Tex(content, "BORDER", COLOR.white, 0.08)
+	frame.sideLine:SetWidth(1)
+	frame.sideLine:SetPoint("BOTTOM", content, "BOTTOM", 0, 0)
+
+	for i = 1, MAX_ROWS do
+		local row = CreateRow(content, i)
+		row:SetWidth(CONTENT_W)
+		frame.hookDrag(row, true)
+		rowSlots[i] = row
+	end
+
+	-- page buttons under a list that is longer than the page
+	local pager = CreateFrame("Frame", nil, content)
+	pager:SetWidth(CONTENT_W) pager:SetHeight(PAGER_H)
+	pager.next = WindowButton(pager, 70, 24, "")
+	pager.next:SetPoint("RIGHT", pager, "RIGHT", 0, 0)
+	pager.next:SetScript("OnClick", function() C:ScrollRows(-1) end)
+	pager.prev = WindowButton(pager, 70, 24, "")
+	pager.prev:SetPoint("RIGHT", pager.next, "LEFT", -8, 0)
+	pager.prev:SetScript("OnClick", function() C:ScrollRows(1) end)
+	pager.text = Text(pager, GameFontHighlightSmall)
+	Size(pager.text, 11)
+	pager.text:SetPoint("RIGHT", pager.prev, "LEFT", -10, 0)
+	SetColor(pager.text, COLOR.muted)
+	frame.pager = pager
+
+	-- profiles panel (filled by Gui\Profiles.lua)
+	local pp = CreateFrame("Frame", nil, content)
+	pp:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -TITLE_H)
+	pp:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 0)
+	pp:Hide()
+	frame.hookDrag(pp)
+	frame.profilePanel = pp
 end
 
 local function CreateWindow()
@@ -2393,7 +3068,7 @@ local function CreateWindow()
 	-- no StartMoving, no clamping to the screen edges). Only a strip of the header is kept on
 	-- screen so the window can always be grabbed again. 1.12 passes the button in arg1,
 	-- 1.14.2 as the second handler argument.
-	-- The drag starts from any empty part of the window (header, body, nav, content, footer).
+	-- The drag starts from any empty part of the window (header, body, nav, content).
 	-- Clickable rows (option rows, nav rows) start it only after the cursor moves DRAG_SLOP
 	-- pixels, and a row that was dragged does not fire its click. Buttons, switches, sliders
 	-- and edit boxes inside the rows keep their own mouse handling and never drag.
@@ -2418,6 +3093,7 @@ local function CreateWindow()
 		frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
 	end
 	local function DragStart(slop)
+		ClosePopup()
 		local s = frame:GetEffectiveScale()
 		local cx, cy = GetCursorPosition()
 		dragX, dragY = frame:GetLeft() - cx / s, frame:GetTop() - cy / s
@@ -2463,32 +3139,30 @@ local function CreateWindow()
 
 	local icon = header:CreateTexture(nil, "ARTWORK")
 	icon:SetTexture(ICON)
-	icon:SetWidth(34) icon:SetHeight(34)
-	icon:SetPoint("LEFT", header, "LEFT", 14, 0)
+	icon:SetWidth(40) icon:SetHeight(40)
+	icon:SetPoint("LEFT", header, "LEFT", 12, 1)
 
 	local title = Text(header, GameFontNormalLarge)
-	title:SetPoint("LEFT", icon, "RIGHT", 10, 7)
+	Size(title, 19)
+	title:SetPoint("LEFT", icon, "RIGHT", 12, 0)
 	title:SetText("BIG WIGS |cff4daeffK5|r")
-	SetColor(title, {1, 1, 1})
-	local sub = Text(header, GameFontHighlightSmall)
-	sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
-	sub:SetText("Options for 1.12.1 and 1.14.2")
-	SetColor(sub, COLOR.muted)
+	SetColor(title, COLOR.white)
 	-- version number from the .toc file, and whether it is outdated (C:UpdateVersion)
 	frame.version = Text(header, GameFontHighlightSmall)
-	frame.version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
+	Size(frame.version, 11)
+	frame.version:SetPoint("LEFT", title, "RIGHT", 12, -2)
 	SetColor(frame.version, COLOR.muted)
 
-	local close = FlatButton(header, 28, 28, "X")
-	close:SetPoint("RIGHT", header, "RIGHT", -12, 0)
+	local close = WindowButton(header, 28, 28, "X")
+	close:SetPoint("RIGHT", header, "RIGHT", -12, 1)
 	close.tipTitle = "Close"
 	close:SetScript("OnClick", function() frame:Hide() end)
 
-	local demo = FlatButton(header, 150, 28, "CONFIG MODE: OFF")
+	local demo = WindowButton(header, 140, 28, "Start config mode")
 	demo:SetPoint("RIGHT", close, "LEFT", -10, 0)
 	demo.tipTitle = "Config mode"
 	demo.tipText = "Shows every anchor and keeps every test bar on screen, with test messages, the warning sign, the proximity frame and sounds in a loop. Drag the anchors to move them and scroll the mouse wheel over an anchor to scale that section (Shift for 1 percent steps, Ctrl for its opacity); positions, scales and opacities are saved. Nothing is sent to the raid."
-	demo.glow = demo:CreateTexture(nil, "BORDER")
+	demo.glow = demo:CreateTexture(nil, "BACKGROUND")
 	demo.glow:SetPoint("TOPLEFT", demo, "TOPLEFT", -3, 3)
 	demo.glow:SetPoint("BOTTOMRIGHT", demo, "BOTTOMRIGHT", 3, -3)
 	Solid(demo.glow, COLOR.accent2[1], COLOR.accent2[2], COLOR.accent2[3], 0.35)
@@ -2507,12 +3181,11 @@ local function CreateWindow()
 	frame.demo = demo
 
 	-- navigation panel
+	frame.hookDrag = function(f, clickable) HookDrag(f, clickable and DRAG_SLOP or nil) end
 	local nav = CreateFrame("Frame", nil, frame)
 	nav:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, 0)
-	nav:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, FOOTER_H)
+	nav:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, 1)
 	nav:SetWidth(NAV_W)
-	nav:EnableMouseWheel(true)
-	nav:SetScript("OnMouseWheel", function(a1, a2) C:ScrollNav(a2 or arg1) end)
 	HookDrag(nav)
 	local navbg = Tex(nav, "BACKGROUND", COLOR.nav)
 	navbg:SetAllPoints(nav)
@@ -2520,83 +3193,9 @@ local function CreateWindow()
 	navline:SetWidth(1)
 	navline:SetPoint("TOPRIGHT", nav, "TOPRIGHT", 0, 0)
 	navline:SetPoint("BOTTOMRIGHT", nav, "BOTTOMRIGHT", 0, 0)
-	for i = 1, VisibleNav() do
-		local b = CreateNavRow(nav, i)
-		b:SetPoint("TOPLEFT", nav, "TOPLEFT", 0, -8 - (i - 1) * NAV_ROW_H)
-		b:SetPoint("TOPRIGHT", nav, "TOPRIGHT", -6, -8 - (i - 1) * NAV_ROW_H)
-		HookDrag(b, DRAG_SLOP)
-		navSlots[i] = b
-	end
-	frame.navTrack = Tex(nav, "BORDER", COLOR.line, 0.04)
-	frame.navTrack:SetWidth(3)
-	frame.navTrack:SetPoint("TOPRIGHT", nav, "TOPRIGHT", -2, -8)
-	frame.navTrack:SetPoint("BOTTOMRIGHT", nav, "BOTTOMRIGHT", -2, 8)
-	frame.navThumb = Tex(nav, "ARTWORK", COLOR.accent, 0.7)
-	frame.navThumb:SetWidth(3)
+	frame.nav = nav
 
-	-- content
-	local content = CreateFrame("Frame", nil, frame)
-	content:SetPoint("TOPLEFT", nav, "TOPRIGHT", PAD, -10)
-	content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, FOOTER_H)
-	content:EnableMouseWheel(true)
-	content:SetScript("OnMouseWheel", function(a1, a2) C:ScrollRows(a2 or arg1) end)
-	HookDrag(content)
-	frame.content = content
-
-	frame.pageTitle = Text(content, GameFontNormalLarge)
-	frame.pageTitle:SetPoint("TOPLEFT", content, "TOPLEFT", 4, -4)
-	SetColor(frame.pageTitle, {1, 1, 1})
-	frame.pageSub = Text(content, GameFontHighlightSmall)
-	frame.pageSub:SetPoint("TOPLEFT", frame.pageTitle, "BOTTOMLEFT", 0, -4)
-	frame.pageSub:SetPoint("RIGHT", content, "RIGHT", -90, 0)
-	frame.pageSub:SetHeight(14)
-	SetColor(frame.pageSub, COLOR.muted)
-
-	local back = FlatButton(content, 70, 22, "< Back")
-	back:SetPoint("TOPRIGHT", content, "TOPRIGHT", -4, -4)
-	back:SetScript("OnClick", function()
-		if current and current.fromPage and current.parent and not current.parent.fromPage then
-			C:ShowPluginPage(current.fromPage)
-		elseif current and current.parent and current.parent.parent then
-			C:ShowNode(current.parent)
-		end
-	end)
-	back:Hide()
-	frame.back = back
-
-	local list = CreateFrame("Frame", nil, content)
-	list:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -48)
-	list:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", -8, 4)
-	list:EnableMouseWheel(true)
-	list:SetScript("OnMouseWheel", function(a1, a2) C:ScrollRows(a2 or arg1) end)
-	HookDrag(list)
-	for i = 1, VisibleRows() do
-		local row = CreateRow(list, i)
-		row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -(i - 1) * ROW_H)
-		row:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, -(i - 1) * ROW_H)
-		HookDrag(row, DRAG_SLOP)
-		rowSlots[i] = row
-	end
-	frame.rowTrack = Tex(content, "BORDER", COLOR.line, 0.04)
-	frame.rowTrack:SetWidth(3)
-	frame.rowTrack:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -48)
-	frame.rowTrack:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 4)
-	frame.rowThumb = Tex(content, "ARTWORK", COLOR.accent, 0.7)
-	frame.rowThumb:SetWidth(3)
-
-	-- profiles panel (filled by Gui\Profiles.lua)
-	local pp = CreateFrame("Frame", nil, content)
-	pp:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -48)
-	pp:SetPoint("BOTTOMRIGHT", content, "BOTTOMRIGHT", 0, 4)
-	pp:Hide()
-	HookDrag(pp)
-	frame.profilePanel = pp
-
-	-- footer
-	local foot = Text(frame, GameFontHighlightSmall)
-	foot:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 8)
-	foot:SetText("/bw opens this window.   /bw <command> still works in chat.   Drag anywhere to move.")
-	SetColor(foot, COLOR.muted)
+	CreateContent(nav)
 
 	frame:SetScript("OnHide", function()
 		ClosePopup()

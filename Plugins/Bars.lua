@@ -255,6 +255,7 @@ BigWigsBars.consoleOptions = {
 		anchor = {
 			type = "execute",
 			name = L["Show anchor"],
+			guiStage = true, -- options window: beside the sample bars
 			desc = L["Show the bar anchor frame."],
 			order = 1,
 			func = function() BigWigsBars:BigWigs_ShowAnchors() end,
@@ -262,6 +263,7 @@ BigWigsBars.consoleOptions = {
 		reset = {
 			type = "execute",
 			name = L["Reset position"],
+			guiStage = true,
 			danger = true,
 			desc = L["Reset the anchor position, moving it to the center of your screen."],
 			order = 2,
@@ -299,6 +301,7 @@ BigWigsBars.consoleOptions = {
 		reverse = {
 			type = "toggle",
 			name = L["Reverse"],
+			guiName = "Bars fill up",
 			desc = L["Toggles if bars are reversed (fill up instead of emptying)."],
 			order = 14,
 			get = function() return BigWigsBars.db.profile.reverse end,
@@ -923,6 +926,30 @@ local function RowHeight(db)
 	local H = db.barHeight or 22
 	if db.style == "Icon timer" then H = math.floor(H * 1.4) end
 	return H
+end
+
+-- What the sample bars in the options window need to know (Gui\ConfigWindow.lua C:UpdateStage). slim: the height of
+-- the thin bar in the Slim style. The Classic style and the Oldskool skin have CandyBar's own size, font and icon.
+function BigWigsBars:GetLook()
+	local db = self.db.profile
+	local style = BarStyle()
+	local look = {texture = surface:Fetch(BarTexture()), reverse = db.reverse}
+	if IsSkinned(style) then
+		look.height, look.spacing = RowHeight(db), db.barSpacing or 0
+		look.font, look.fontSize = FONTS[db.font] or FONTS["Friz Quadrata"], db.fontSize or 14
+		look.outline = OUTLINE_FLAGS[db.outline]
+		look.iconSide, look.spark = db.iconSide or "Left", db.spark
+		look.bg = SKIN_BG
+		look.slim = style == "Slim" and SLIM_BAR or nil
+		look.iconTime = style == "Icon timer"
+	else
+		local def = candybar.var.defaults
+		look.height, look.spacing = db.height or def.height, 0
+		look.font, look.fontSize = GameFontHighlight:GetFont(), def.fontsize
+		look.iconSide, look.spark = "Left", true
+		look.bg = def.bgcolor
+	end
+	return look
 end
 
 -- One OnUpdate frame for all skinned bars: follows the CandyBar fade-out, copies the

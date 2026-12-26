@@ -200,10 +200,12 @@ end
 --      Profiles page
 ----------------------------------------------------------------
 
-local panel, status
+local panel, info, status
 
+-- A message takes the place of the explanation above the buttons.
 local function SetStatus(text, good)
 	status:SetText(text or "")
+	if text and text ~= "" then info:Hide() else info:Show() end
 	if good then
 		status:SetTextColor(0.45, 0.9, 0.55)
 	else
@@ -211,28 +213,14 @@ local function SetStatus(text, good)
 	end
 end
 
-local function Button(parent, w, label, accent)
-	local b = CreateFrame("Button", nil, parent)
-	b:SetWidth(w)
-	b:SetHeight(26)
-	local bg = b:CreateTexture(nil, "BACKGROUND")
-	bg:SetAllPoints(b)
-	if bg.SetColorTexture then
-		if accent then bg:SetColorTexture(0.17, 0.37, 0.55, 1) else bg:SetColorTexture(0.11, 0.12, 0.15, 1) end
-	else
-		if accent then bg:SetTexture(0.17, 0.37, 0.55, 1) else bg:SetTexture(0.11, 0.12, 0.15, 1) end
-	end
-	local hl = b:CreateTexture(nil, "ARTWORK")
-	hl:SetAllPoints(b)
-	if hl.SetColorTexture then hl:SetColorTexture(1, 1, 1, 0.08) else hl:SetTexture(1, 1, 1, 0.08) end
-	hl:Hide()
-	local t = b:CreateFontString(nil, "OVERLAY")
-	t:SetFontObject(GameFontHighlightSmall)
-	t:SetAllPoints(b)
-	t:SetText(label)
-	b:SetScript("OnEnter", function() hl:Show() end)
-	b:SetScript("OnLeave", function() hl:Hide() end)
-	return b
+local function PanelText()
+	local fs = panel:CreateFontString(nil, "OVERLAY")
+	fs:SetFontObject(GameFontHighlightSmall)
+	fs:SetFont(GameFontNormal:GetFont(), 11)
+	fs:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, -8)
+	fs:SetPoint("RIGHT", panel, "RIGHT", -10, 0)
+	fs:SetJustifyH("LEFT")
+	return fs
 end
 
 function P:Attach(parent)
@@ -241,30 +229,22 @@ function P:Attach(parent)
 	local scroll = BigWigsK5ProfileScroll
 	local edit = BigWigsK5ProfileEditBox
 
-	local info = panel:CreateFontString(nil, "OVERLAY")
-	info:SetFontObject(GameFontHighlightSmall)
-	info:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -2)
-	info:SetPoint("RIGHT", panel, "RIGHT", -4, 0)
-	info:SetJustifyH("LEFT")
+	info = PanelText()
 	info:SetText("Export: press Export, then Ctrl+C to copy the selected text.\nImport: click the box, paste with Ctrl+V, then press Import and reload.")
-	info:SetTextColor(0.62, 0.65, 0.72)
+	info:SetTextColor(0.55, 0.58, 0.66)
+	status = PanelText()
 
-	local export = Button(panel, 120, "Export", true)
-	export:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -40)
-	local import = Button(panel, 150, "Import and reload", true)
-	import:SetPoint("LEFT", export, "RIGHT", 10, 0)
-	local clear = Button(panel, 80, "Clear")
-	clear:SetPoint("LEFT", import, "RIGHT", 10, 0)
-
-	status = panel:CreateFontString(nil, "OVERLAY")
-	status:SetFontObject(GameFontHighlightSmall)
-	status:SetPoint("TOPLEFT", export, "BOTTOMLEFT", 0, -8)
-	status:SetPoint("RIGHT", panel, "RIGHT", -4, 0)
-	status:SetJustifyH("LEFT")
+	local export = BigWigsK5Config.WindowButton(panel, nil, 24, "Export", "accent")
+	export:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, -48)
+	local import = BigWigsK5Config.WindowButton(panel, nil, 24, "Import and reload", "accent")
+	import:SetPoint("LEFT", export, "RIGHT", 8, 0)
+	local clear = BigWigsK5Config.WindowButton(panel, nil, 24, "Clear")
+	clear:SetPoint("LEFT", import, "RIGHT", 8, 0)
 
 	local box = CreateFrame("Frame", nil, panel)
-	box:SetPoint("TOPLEFT", panel, "TOPLEFT", 4, -100)
-	box:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -4, 4)
+	box:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -82)
+	box:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", 0, 0)
+	BigWigsK5Config.Border(box, BigWigsK5Config.COLOR.white, 0.12)
 	local bbg = box:CreateTexture(nil, "BACKGROUND")
 	bbg:SetAllPoints(box)
 	if bbg.SetColorTexture then bbg:SetColorTexture(0.03, 0.035, 0.05, 1) else bbg:SetTexture(0.03, 0.035, 0.05, 1) end
@@ -275,7 +255,7 @@ function P:Attach(parent)
 	scroll:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -28, 8)
 	scroll:Show()
 	BigWigsK5Config.FlatScrollBar("BigWigsK5ProfileScroll")
-	-- Fixed width: the content area is 800 - 220 - 2 * 16 wide (Gui\ConfigWindow.lua WIDTH, NAV_W, PAD).
+	-- Fixed width: the content area is 546 wide (Gui\ConfigWindow.lua CONTENT_W).
 	edit:SetWidth(500)
 	edit:SetScript("OnEscapePressed", function() edit:ClearFocus() end)
 	edit:SetScript("OnTextChanged", function()

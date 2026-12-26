@@ -158,9 +158,8 @@ T.consoleOptions = {
 			set = function(v) T.db.profile.salvation = v end,
 		},
 		warnHeader = {type = "header", order = 4.5, name = "Warnings"},
-		logHeader = {type = "header", order = 9, name = "Log"},
 		log = {
-			type = "toggle", order = 9.1,
+			type = "toggle", order = 4.4,
 			name = "Record threat log",
 			desc = "Records every raid boss fight: who had aggro, who took it and when, every target switch, threat resets and big jumps, with the top 5 and your own threat. Whole raids are kept; when it is full, the oldest raid goes first. Saved on reload or logout.",
 			get = function() return T.db.profile.log end,

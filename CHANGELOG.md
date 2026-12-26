@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased
+## 3.0.9
 - Automarker (Raid marks): choose the order of the raid icons, which of the 8 are used and how many mobs are marked at most. This also counts for "Mark enemies under the mouse". Boss adds can be switched off per boss, and trash mobs you put on a list (your target, or a typed name) are marked too. If you change nothing, it works as before.
 - Raid target bar: enemies under the mouse can be marked only while you hold Ctrl, Alt or Shift.
 - New, 1.14.2 only: optional exact targeting. With the proxy patch (folder `proxy-patch`, a separate download) a click on the raid target bar targets the exact mob, and boss adds nobody targets get marked too. Raid marks in the options window shows whether it is active. 1.12.1 players don't need it.
+- Options window: new look. Nothing scrolls any more: long pages have tabs, a choice list shows every choice at once, and the menu fits as a whole. A raid opens on a boss, with its other bosses in a list beside the options. The deviation log is a table. The victory sounds have readable names. The "Running now" switch is gone from the boss pages: a boss module starts by itself. Bars & colors shows sample bars that follow your bar settings. Oldskool skin and Global scale are there too.
 - Options window: "Raid tools" is split into Raid marks, Panels, Raid timers and Group checks. World buffs and Bombard Slime moved to Raid timers. The Plugins pages now stand above the bosses, and the menu text is larger.
-- Options window: all timer bar colors are on one page, the threat options are grouped into Panel, Warnings and Log, and choosing a profile is on the Profiles page with export and import.
+- Options window: all timer bar colors are on one page, the threat options are grouped into Panel and Warnings, and choosing a profile is on the Profiles page with export and import.
 - Options window: the General page no longer shows the same switch twice, and Config mode is only the button at the top. Debugging and About are still there in chat: `/bw debug` and `/bw about`.
 - Options window: buttons that reset, delete or switch off are dark red, buttons that can't do anything are greyed out, and empty title rows are gone.
 - Options window: clearer names. "Disabled" on the warning sign and the proximity panel is now a "Show" switch, and "Transparency" is "Opacity". Your settings stay as they are.

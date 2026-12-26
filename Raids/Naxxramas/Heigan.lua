@@ -18,7 +18,7 @@ L:RegisterTranslations("enUS", function() return {
 	disease_desc = "Warn for Decrepit Fever",
 
 	erruption_cmd = "erruption",
-	erruption_name = "Erruption Alert",
+	erruption_name = "Eruption Alert",
 	erruption_desc = "Warn for Erruption",
 	
 	manaburn_cmd = "manaburn",
