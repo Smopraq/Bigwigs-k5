@@ -173,6 +173,7 @@ M.consoleOptions = {
 		bosses = {
 			type = "group", order = 2, cmdHidden = true,
 			name = "Bosses",
+			guiName = "Boss adds",
 			desc = "Choose the bosses whose adds are marked.",
 			disabled = function() return not M.db.profile.enabled end,
 			args = {},
@@ -181,6 +182,7 @@ M.consoleOptions = {
 		trash = {
 			type = "group", order = 3, cmdHidden = true,
 			name = "Trash",
+			guiName = "Trash list",
 			desc = "Your own list of trash mobs to mark.",
 			disabled = function() return not M.db.profile.enabled end,
 			args = {},

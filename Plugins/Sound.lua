@@ -53,17 +53,36 @@ local sounds = {
 local VICTORY_DIR = "Interface\\AddOns\\Bigwigs-k5\\Sounds\\"
 local VICTORY_DEFAULT = "lekkerwinnen.mp3"
 local VICTORY_NONE = "None"
-local victorySounds = {
-	"lekkerwinnen.mp3",
-	"1.ogg", "2.ogg", "3.ogg", "4.ogg", "5.ogg", "6.ogg", "7.ogg", "8.ogg", "9.ogg", "10.ogg",
-	"21.mp3", "22.mp3", "23.mp3",
-	"Alarm.mp3", "Alert.mp3", "bandage.wav", "beep.mp3", "Beware.wav", "divine.wav",
-	"dontlootgetaway.mp3", "eat.mp3", "fire.mp3", "goforbuff.wav", "gogogo.mp3",
-	"healthstone.wav", "hide.mp3", "iceblock.wav", "incoming.mp3", "Info.ogg",
-	"laststand.mp3", "Long.mp3", "meleeout.mp3", "potion.wav", "potionandbandage.wav",
-	"RunAway.wav", "shieldwall.mp3", "stacks.mp3", "stopcasting.mp3", "Victory.mp3",
-	"None",
+-- The columns of the choice list in the options window: {file, name}, an entry without a name is a heading.
+local victoryChoices = {
+	{
+		{"Victory"}, {"lekkerwinnen.mp3", "Lekker winnen"}, {"Victory.mp3", "Victory"}, {VICTORY_NONE, "No sound"},
+		{"Signals"}, {"Alarm.mp3", "Alarm"}, {"Alert.mp3", "Alert"}, {"beep.mp3", "Beep"}, {"Info.ogg", "Info"}, {"Long.mp3", "Long"},
+	},
+	{
+		{"Warnings"}, {"Beware.wav", "Beware"}, {"dontlootgetaway.mp3", "Don't loot, get away"}, {"fire.mp3", "Fire"},
+		{"gogogo.mp3", "Go go go"}, {"hide.mp3", "Hide"}, {"incoming.mp3", "Incoming"}, {"meleeout.mp3", "Melee out"},
+		{"RunAway.wav", "Run away"}, {"stacks.mp3", "Stacks"}, {"stopcasting.mp3", "Stop casting"},
+	},
+	{
+		{"Items and abilities"}, {"bandage.wav", "Bandage"}, {"divine.wav", "Divine"}, {"eat.mp3", "Eat"},
+		{"goforbuff.wav", "Go for buff"}, {"healthstone.wav", "Healthstone"}, {"iceblock.wav", "Ice Block"},
+		{"laststand.mp3", "Last Stand"}, {"potion.wav", "Potion"}, {"potionandbandage.wav", "Potion and bandage"},
+		{"shieldwall.mp3", "Shield Wall"},
+	},
+	{
+		{"Numbers"}, {"1.ogg", "One"}, {"2.ogg", "Two"}, {"3.ogg", "Three"}, {"4.ogg", "Four"}, {"5.ogg", "Five"},
+		{"6.ogg", "Six"}, {"7.ogg", "Seven"}, {"8.ogg", "Eight"}, {"9.ogg", "Nine"}, {"10.ogg", "Ten"},
+		{"21.mp3", "Twenty-one"}, {"22.mp3", "Twenty-two"}, {"23.mp3", "Twenty-three"},
+	},
 }
+local victorySounds = {}
+for c = 1, table.getn(victoryChoices) do
+	for i = 1, table.getn(victoryChoices[c]) do
+		local item = victoryChoices[c][i]
+		if item[2] then table.insert(victorySounds, item[1]) end
+	end
+end
 local victoryValid = {}
 for i = 1, table.getn(victorySounds) do victoryValid[victorySounds[i]] = true end
 
@@ -144,6 +163,7 @@ BigWigsSound.consoleOptions = {
 			name = L["Victory sound"],
 			desc = L["The sound played when a boss dies."],
 			validate = victorySounds,
+			guiChoices = victoryChoices,
 			get = function() return BigWigsSound.db.profile.victory end,
 			set = function(v) BigWigsSound.db.profile.victory = v end,
 			disabled = function() return not BigWigsSound.db.profile.sound or BigWigsSound.db.profile.defaultonly end,

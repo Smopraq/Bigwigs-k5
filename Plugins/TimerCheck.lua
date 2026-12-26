@@ -280,23 +280,23 @@ function TC:BigWigs_StartIntervalBar(module, text, intervalMin, intervalMax)
 	Track(module, text, intervalMin, intervalMax)
 end
 
--- Lines for the options window, newest first.
+-- The deviation log for the options window, newest first: the saved entries and the same as one sentence.
 function TC:GetLogLines(maxLines)
 	local log = DB().barSummary
 	local out = {}
 	local i = table.getn(log)
 	while i >= 1 and table.getn(out) < maxLines do
 		local e = log[i]
-		local line = string.format("%s  %s  |cffffffff%s|r  expected %s: %d of %d on time", e.date, e.boss, e.bar, e.expected, e.casts - e.early - e.late, e.casts)
+		local line = string.format("%s, %s. Expected %s seconds: %d of %d on time", e.date, e.boss, e.expected, e.casts - e.early - e.late, e.casts)
 		if e.early > 0 then line = line .. string.format(", %d early (worst %.1fs)", e.early, -e.worstEarly) end
 		if e.late > 0 then line = line .. string.format(", %d late (worst %.1fs)", e.late, e.worstLate) end
-		table.insert(out, line)
+		table.insert(out, {entry = e, text = line .. "."})
 		i = i - 1
 	end
 	return out
 end
 
--- One line per boss with the number of attempts in the timer logger (Plugins\TimerLog.lua).
+-- Boss, attempts and kills of every boss in the timer logger (Plugins\TimerLog.lua).
 function TC:GetAttemptLines()
 	local out = {}
 	local db = BigWigsK5TimerLogDB
@@ -318,7 +318,7 @@ function TC:GetAttemptLines()
 	table.sort(order)
 	for i = 1, table.getn(order) do
 		local b = order[i]
-		table.insert(out, string.format("%s: %d attempts logged, %d kills", b, counts[b], kills[b]))
+		table.insert(out, {b, counts[b], kills[b]})
 	end
 	return out
 end

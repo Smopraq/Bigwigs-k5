@@ -1099,7 +1099,7 @@ function BigWigs:RegisterModule(name, module)
 					[L["toggle"]] = {
 						type = "toggle",
 						name = L["Active"],
-						guiName = "Running now",
+						guiHidden = true, -- options window: a boss module starts by itself, no switch needed
 						order = 1,
 						desc = "On while this boss module runs. It starts by itself when you meet the boss. Switch it here to start or stop it by hand.",
 						get = function() return m.core:IsModuleActive(m) end,
