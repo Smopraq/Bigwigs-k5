@@ -70,6 +70,28 @@ This is a port of [BigWigs-Kronos](https://github.com/madScripting/BigWigs-Krono
 
 Settings are saved under their own names (`BigWigsK5DB` and others), separate from the original BigWigs.
 
+## Optional: exact targeting (1.14.2)
+
+Big Wigs K5 works without this. The [proxy patch](proxy-patch) is a small Windows installer that puts a patched version of jimsproxy 5.2.5-beta.1 in your game folder. It is made for Enemy Frames, and Big Wigs K5 uses the same patch. You don't need Enemy Frames for it.
+
+| | With the patch | Without it |
+|---|---|---|
+| **Raid target bar** | A left-click targets the exact mob that has the icon, also in combat and among mobs with the same name. | Out of combat a click targets the exact mob if a group member has it targeted. Otherwise, and in combat, it targets the nearest mob with that name. |
+| **Mark boss adds automatically** (the enemy selector) | Also marks adds that nobody targets, if they have a nameplate or show up in the combat log. | Marks adds that you or a raid member target, or that are under your mouse. |
+
+The Raid marks page of the options window shows whether the patch is active.
+
+It is only for jimsproxy 5.2.5-beta.1. A jimsproxy update removes the patch; don't install this version again over a newer jimsproxy.
+
+**Install**
+1. Download [EnemyFrames-ProxyPatch-5.2.5-beta.1.zip](../../raw/main/proxy-patch/EnemyFrames-ProxyPatch-5.2.5-beta.1.zip) and unzip it. It is not part of `Bigwigs-k5.zip`.
+2. Close the game, the launcher and the proxy.
+3. Run `Enemy Frames Proxy Patch.exe` and click OK.
+
+**Remove:** close all three, run it again and click OK. Your original proxy is put back.
+
+jimsproxy is made by Jimothy and based on HermesProxy; this is an unofficial patched version. The license (GPL v3) and the source changes are in the [proxy-patch](proxy-patch) folder.
+
 ## Threat panel
 
 Plugins > Threat shows every group member's threat on your target and warns before you pull aggro.

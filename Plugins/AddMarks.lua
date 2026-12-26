@@ -54,11 +54,6 @@ M.defaultDB = {
 	enabled = false,
 }
 
-local SELECTOR_112 = "Selector: not on 1.12.1. It needs 1.14.2 and the proxy mod."
-local SELECTOR_OFF = "Selector: off."
-local SELECTOR_WAIT = "Selector: the proxy does not answer. It needs the proxy mod."
-local SELECTOR_ON = "Selector: on. The proxy answered."
-
 M.consoleOptions = {
 	type = "group",
 	name = "Boss adds",
@@ -67,14 +62,14 @@ M.consoleOptions = {
 		enabled = {
 			type = "toggle", order = 1,
 			name = "Mark boss adds automatically",
-			desc = "Puts a raid icon on every add of a boss, skull first, for the bosses with adds from Molten Core to Naxxramas. You must be raid leader or assistant. When several players have this on, one of them marks. On 1.14.2 with the proxy mod the selector also marks adds that nobody targets.",
+			desc = "Puts a raid icon on every add of a boss, skull first, for the bosses with adds from Molten Core to Naxxramas. You must be raid leader or assistant. When several players have this on, one of them marks. On 1.14.2 with the optional proxy patch the selector also marks adds that nobody targets.",
 			get = function() return M.db.profile.enabled end,
 			set = function(v) M.db.profile.enabled = v M:Toggled() end,
 		},
-		-- a line of text in the options window; the command line does not list it
-		selector = {
+		-- a line of text in the options window; the command line does not list it. 1.14.2: is the proxy patch active
+		selector = Compat:ExactTargetingLine(2) or {
 			type = "description", order = 2, cmdHidden = true,
-			name = vanilla and SELECTOR_112 or SELECTOR_OFF,
+			name = "Selector: not on 1.12.1. It needs 1.14.2 and the optional proxy patch.",
 		},
 	},
 }
@@ -376,26 +371,14 @@ local function HideBossFrames()
 	end
 end
 
-local function SelectorText(text)
-	local opt = M.consoleOptions.args.selector
-	if opt.name == text then return end
-	opt.name = text
-	if BigWigsK5Config and BigWigsK5Config.Refresh then BigWigsK5Config:Refresh() end
-end
-
--- Reads whether the proxy answered, and shows it in the options window.
+-- Reads whether the proxy answered.
 function M:Selector()
-	if vanilla then return end
-	if not S.started then
-		SelectorText(SELECTOR_OFF)
-		return
-	end
+	if vanilla or not S.started then return end
 	if not S.selector and S.lib and S.lib.IsReady() then
 		S.selector = true
 		if self:IsEventRegistered("CHAT_MSG_ADDON") then self:UnregisterEvent("CHAT_MSG_ADDON") end
 	end
 	if S.selector then HideBossFrames() end
-	SelectorText(S.selector and SELECTOR_ON or SELECTOR_WAIT)
 end
 
 -- The proxy's answer has prefix "JP". The library reads it in the same moment, so look one frame later.
@@ -695,7 +678,6 @@ function M:Stop()
 	self:CancelScheduledEvent("BigWigsAddMarksSelector")
 	S.started, S.selector, S.owner, S.claimed, S.asked = false, false, nil, 0, nil
 	S.names, S.deathText = {}, {}
-	self:Selector()
 end
 
 -- the option changed
