@@ -242,6 +242,9 @@ end
 local function notSkinned()
 	return not IsSkinned(BarStyle())
 end
+local function shouldDisableFlashOption()
+	return not BigWigsBars.db.profile.emphasizeFlash or notSkinned() or shouldDisableEmphasizeOption()
+end
 local function setStyleOption(key, value)
 	BigWigsBars.db.profile[key] = value
 	BigWigsBars:RestyleBars()
@@ -258,14 +261,6 @@ BigWigsBars.consoleOptions = {
 			desc = L["Show the bar anchor frame."],
 			order = 1,
 			func = function() BigWigsBars:BigWigs_ShowAnchors() end,
-		},
-		reset = {
-			type = "execute",
-			name = L["Reset position"],
-			danger = true,
-			desc = L["Reset the anchor position, moving it to the center of your screen."],
-			order = 2,
-			func = function() BigWigsBars:ResetAnchor() end,
 		},
 		spacer = {
 			type = "header",
@@ -411,15 +406,6 @@ BigWigsBars.consoleOptions = {
 					set = function(v) setStyleOption("spark", v) end,
 					disabled = notSkinned,
 				},
-				glowColor = {
-					type = "color",
-					name = "Glow color",
-					desc = "Color of the pulsing halo on emphasized bars (flash style Glow).",
-					order = 9,
-					get = function() local c = BigWigsBars.db.profile.glowColor return c[1], c[2], c[3] end,
-					set = function(r, g, b) setStyleOption("glowColor", {r, g, b}) end,
-					disabled = notSkinned,
-				},
 			},
 		},
 		spacer2 = {
@@ -495,12 +481,26 @@ BigWigsBars.consoleOptions = {
 					validate = FLASH_LIST,
 					get = function() return BigWigsBars.db.profile.flashStyle end,
 					set = function(v) setStyleOption("flashStyle", v) end,
-					disabled = function()
-						if not BigWigsBars.db.profile.emphasizeFlash or not IsSkinned(BarStyle()) then return true end
-						return shouldDisableEmphasizeOption()
-					end,
+					disabled = shouldDisableFlashOption,
+				},
+				glowColor = {
+					type = "color",
+					name = "Glow color",
+					desc = "Color of the pulsing halo on emphasized bars (flash style Glow).",
+					order = 7,
+					get = function() local c = BigWigsBars.db.profile.glowColor return c[1], c[2], c[3] end,
+					set = function(r, g, b) setStyleOption("glowColor", {r, g, b}) end,
+					disabled = shouldDisableFlashOption,
 				},
 			},
+		},
+		reset = {
+			type = "execute",
+			name = L["Reset position"],
+			danger = true,
+			desc = L["Reset the anchor position, moving it to the center of your screen."],
+			order = 22,
+			func = function() BigWigsBars:ResetAnchor() end,
 		},
 	},
 }

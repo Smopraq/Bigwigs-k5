@@ -1151,14 +1151,6 @@ local function GeneralOptions()
 					C:FixMinimapButton()
 				end,
 			},
-			globalscale = {
-				type = "range", order = 4,
-				name = "Global scale",
-				desc = "Scales every Big Wigs frame at once: bars, emphasized bars, messages, warning sign and the proximity panel. Each anchor's own scale is multiplied by this.",
-				min = C.SCALE_MIN, max = C.SCALE_MAX, step = C.SCALE_STEP, isPercent = true,
-				get = function() return C.GlobalScale() end,
-				set = function(v) C.SetGlobalScale(v) end,
-			},
 			header1 ={type = "header", order = 10, name = "Running boss modules"},
 			running = {
 				type = "description", order = 11,
@@ -1256,9 +1248,9 @@ end
 -- themselves. A plugin in the Plugins section that is in no list here goes to the "Other" page.
 -- top: options of this window itself, shown under their own header above the plugins of the page.
 local PLUGIN_PAGES = {
-	{id = "barscolors", label = "Bars & colors", desc = "The skin, the timer bars and the colors of bars and messages.", top = {
+	{id = "barscolors", label = "Bars & colors", desc = "The skin, the global scale, the timer bars and the colors of bars and messages.", top = {
 		type = "group",
-		name = "Skin",
+		name = "Skin & scale",
 		args = {
 			oldskool = {
 				type = "toggle", order = 1,
@@ -1266,6 +1258,14 @@ local PLUGIN_PAGES = {
 				desc = "Shows the timer bars, the anchors, the warning sign and the proximity panel in the look of the original Big Wigs. Your own look settings are kept and come back when you switch this off.",
 				get = function() return C.Oldskool() end,
 				set = function(v) C.SetOldskool(v) end,
+			},
+			globalscale = {
+				type = "range", order = 2,
+				name = "Global scale",
+				desc = "Scales every Big Wigs frame at once: bars, emphasized bars, messages, warning sign and the proximity panel. Each anchor's own scale is multiplied by this.",
+				min = C.SCALE_MIN, max = C.SCALE_MAX, step = C.SCALE_STEP, isPercent = true,
+				get = function() return C.GlobalScale() end,
+				set = function(v) C.SetGlobalScale(v) end,
 			},
 		},
 	}, members = {
@@ -1417,7 +1417,8 @@ end
 local ROOT_SKIP = {standby = true, hide = true, debug = true, about = true}
 
 -- Rows of a page. The General page also gets the options that sit directly in the root table
--- (the minimap icon and tooltip options FuBarPlugin-2.0 adds, Options.lua:97-104).
+-- (the minimap icon and tooltip options FuBarPlugin-2.0 adds, Options.lua:97-104), above its first header, so they
+-- stand under the "Minimap icon" switch.
 -- A sub group with guiInline is shown on the page itself, under a header with its name.
 local function PageRows(node)
 	if node.pluginPage then
@@ -1463,16 +1464,14 @@ local function PageRows(node)
 	end
 	if node.isSpecial == "general" then
 		local extra = Children(RootNode())
-		local header = false
+		local at = 1
+		while list[at] and list[at].opt.type ~= "header" do at = at + 1 end
 		for i = 1, table.getn(extra) do
 			local skip = ROOT_SKIP[extra[i].key]
 			if extra[i].key == "hide" and IsAddOnLoaded("FuBar") then skip = false end -- there is no "Minimap icon" switch then
 			if extra[i].opt.type ~= "group" and not skip then
-				if not header then
-					table.insert(list, MakeNode({type = "header", name = "Icon and tooltip", order = 900}, "iconheader", node))
-					header = true
-				end
-				table.insert(list, extra[i])
+				table.insert(list, at, extra[i])
+				at = at + 1
 			end
 		end
 	end
