@@ -5,7 +5,7 @@ module.revision = 20045
 local eyeofcthun = AceLibrary("Babble-Boss-2.2")["Eye of C'Thun"]
 local cthun = AceLibrary("Babble-Boss-2.2")["C'Thun"]
 module.enabletrigger = {eyeofcthun, cthun}
-module.toggleoptions = {"gnpp", -1, "tentacle", "glare", "group", -1, "giant", "acid", "weakened", "sound", -1, "bosskill"}
+module.toggleoptions = {"gnpp", -1, "tentacle", "glare", -1, "giant", "acid", "weakened", "sound", -1, "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Cthun",
@@ -36,9 +36,6 @@ L:RegisterTranslations("enUS", function() return {
 	barGlareEnds = "Dark Glare ends",
 	barGlareCasting = "Casting Dark Glare",
 
-	group_cmd = "group",
-	group_name = "Dark Glare Group Warning",
-	group_desc = "Warn for Dark Glare on Group X",
 
 	phase2starting	= "The Eye is dead! Body incoming!",
 

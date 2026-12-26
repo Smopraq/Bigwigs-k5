@@ -1099,8 +1099,9 @@ function BigWigs:RegisterModule(name, module)
 					[L["toggle"]] = {
 						type = "toggle",
 						name = L["Active"],
+						guiName = "Running now",
 						order = 1,
-						desc = L["Activate or deactivate this module."],
+						desc = "On while this boss module runs. It starts by itself when you meet the boss. Switch it here to start or stop it by hand.",
 						get = function() return m.core:IsModuleActive(m) end,
 						set = function() m.core:ToggleModuleActive(m) end,
 					},
@@ -1138,7 +1139,8 @@ function BigWigs:RegisterModule(name, module)
 				if x == 11 and v ~= "bosskill" then
 					cons.args["headerblankspotthingy"] = {
 						type = "header",
-						order = 4,
+						name = "Alerts",
+						order = 5,
 					}
 				end
 				if v == -1 then

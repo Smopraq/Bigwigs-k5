@@ -185,7 +185,7 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 		rest = tonumber(rest)
 		if rest <= 4 and self.cobra < rest then
 			self.cobra = rest
-			self:Message(string.format(L["addmsg"], self.cobra), "Positive")
+			if self.db.profile.adds then self:Message(string.format(L["addmsg"], self.cobra), "Positive") end
 		end
 	end
 end

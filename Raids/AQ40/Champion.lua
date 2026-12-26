@@ -48,6 +48,7 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
+	if not self.db.profile.fear then return end
 	if BigWigs:Reads(msg, L["fear_trigger"]) or BigWigs:Reads(msg, L["fear_trigger2"]) or BigWigs:Reads(msg, L["fear_trigger3"]) then
 		self:Bar(string.format(L["fear_bar"]), timer.fear, icon.fear, true, "blue")
 	end

@@ -29,7 +29,7 @@ L:RegisterTranslations("enUS", function() return {
 	icon_desc = "Place a raid icon on the player afflicted by Conflagration\n\n(Requires assistant or higher)",
 	
 	bigicon_cmd = "bigicon",
-	bigicon_name = "BigIcon warnings",
+	bigicon_name = "Big icon warnings",
 	bigicon_desc = "Big icon warning if taking Conflag friendly fire or standing in Flamestrike",
 	
 	conflagSelf_cmd = "conflagSelf",
@@ -143,10 +143,10 @@ function module:Event(msg)
 		self:Sync(syncName.drakAddDead)
 	end
 	
-	if BigWigs:Reads(msg, L["conflagProxyTrigger"]) and self.db.profile.conflagSelf then
+	if BigWigs:Reads(msg, L["conflagProxyTrigger"]) and self.db.profile.conflagSelf and self.db.profile.bigicon then
 		self:WarningSign(icon.conflagIcon, 0.5)
 	end
-	if BigWigs:Reads(msg, L["flamestrikeTrigger"]) and self.db.profile.flamestrike then
+	if BigWigs:Reads(msg, L["flamestrikeTrigger"]) and self.db.profile.flamestrike and self.db.profile.bigicon then
 		self:WarningSign(icon.flamestrikeIcon, 6)
 	end
 	if BigWigs:Reads(msg, L["flamestrikeEndTrigger"]) and self.db.profile.flamestrike then

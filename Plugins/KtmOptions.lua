@@ -37,7 +37,8 @@ BigWigsKtm.consoleOptions = {
 		enable = {
 			type = "toggle",
 			name = L["Enable resetting (requires (A) or (L))"],
-			desc = L["Reset KTM for the raid when asked by bossmods."],
+			guiName = "Reset threat for the raid",
+			desc = "Reset KTM for the raid when a boss module asks for it. Raid leader or assistant only.",
 			order = 1,
 			get = function() return BigWigsKtm.db.profile.enable end,
 			set = function(v) BigWigsKtm.db.profile.enable = v end,

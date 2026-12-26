@@ -303,14 +303,14 @@ BigWigsProximity.consoleOptions = {
 			get = function() return BigWigsProximity.db.profile.sound end,
 			set = function(v) BigWigsProximity.db.profile.sound = v end,
 		},
-		disabled = {
+		enabled = {
 			type = "toggle",
-			name = L["Disabled"],
-			desc = L["Disable the proximity display for all modules that use it."],
-			order = 101,
-			get = function() return BigWigsProximity.db.profile.disabled end,
+			name = "Show the proximity panel",
+			desc = "Show the proximity panel, for all boss modules that use it.",
+			order = 0.5,
+			get = function() return not BigWigsProximity.db.profile.disabled end,
 			set = function(v)
-				BigWigsProximity.db.profile.disabled = v
+				BigWigsProximity.db.profile.disabled = not v
 				if BigWigsProximity.db.profile.disabled then
 					BigWigsProximity:CloseAndDisableProximity()
 				end
@@ -320,6 +320,7 @@ BigWigsProximity.consoleOptions = {
 			type = "execute",
 			name = L["Reset position"],
 			desc = L["Reset the anchor position, moving it to the center of your screen."],
+			danger = true,
 			order = 102,
 			func = function() BigWigsProximity:ResetAnchor() end,
 		},

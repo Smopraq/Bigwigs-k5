@@ -87,6 +87,8 @@ end
 function BigWigsSewageSlime:BigWigs_SewageSlime()
 	if self.db.profile.bars then
 		self:Bar(L["sewageSlime_bar"], timer.sewageSlime, icon.sewageSlime, true, "white")
+	end
+	if self.db.profile.messages then
 		self:DelayedMessage(230, L["sewageSlime_warn"])
 		self:DelayedMessage(210, L["sewageSlime30_warn"])
 		self:DelayedMessage(180, L["sewageSlime60_warn"])

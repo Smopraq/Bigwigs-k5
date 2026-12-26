@@ -173,13 +173,15 @@ BigWigsRaidWarn.consoleOptions = {
 		[L["broadcast"]] = {
 			type = "toggle",
 			name = L["Broadcast"],
-			desc = L["Toggle broadcasting over Raidwarning."],
+			guiName = "Send to the raid",
+			desc = "Send boss messages to the raid as raid warnings.",
 			get = function() return BigWigsRaidWarn.db.profile.broadcast end,
 			set = function(v) BigWigsRaidWarn.db.profile.broadcast = v end,
 		},
 		[L["whisper"]] = {
 			type = "toggle",
 			name = L["Whisper"],
+			guiName = "Whisper players",
 			desc = L["Toggle whispering warnings to players."],
 			get = function() return BigWigsRaidWarn.db.profile.whisper end,
 			set = function(v) BigWigsRaidWarn.db.profile.whisper = v end,
@@ -194,6 +196,7 @@ BigWigsRaidWarn.consoleOptions = {
 		[L["useraidchannel"]] = {
 			type = "toggle",
 			name = L["Use Raidchannel"],
+			guiName = "Use the raid channel",
 			desc = L["Toggle using the raid channel instead of the raid warning channel for boss messages."],
 			get = function() return BigWigsRaidWarn.db.profile.useraidchannel end,
 			set = function(v) BigWigsRaidWarn.db.profile.useraidchannel = v end,

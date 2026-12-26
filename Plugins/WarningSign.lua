@@ -138,7 +138,8 @@ BigWigsWarningSign.consoleOptions = {
 		alpha = {
 			type = "range",
 			name = L["Transparency"],
-			desc = L["Set the warning sign alpha value (0.1 to 1.0: transparent to opaque)."],
+			guiName = "Opacity",
+			desc = "How solid the warning sign is: 0.1 is almost see-through, 1.0 is solid.",
 			order = 102,
 			min = 0.1,
 			max = 1.0,
@@ -152,7 +153,9 @@ BigWigsWarningSign.consoleOptions = {
 		reset = {
 			type = "execute",
 			name = L["Reset"],
-			desc = L["Reset the frame."],
+			guiName = "Reset warning sign",
+			danger = true,
+			desc = "Put the position, size, style and opacity of the warning sign back to their defaults.",
 			order = 103,
 			func = function()
 				BigWigsWarningSign:ResetPosition()
@@ -162,15 +165,15 @@ BigWigsWarningSign.consoleOptions = {
 				BigWigsWarningSign:ApplyStyle()
 			end,
 		},
-		disabled = {
+		enabled = {
 			type = "toggle",
-			name = L["Disabled"],
-			desc = L["Disable the warning signs for all modules that use it."],
-			order = 104,
-			get = function() return BigWigsWarningSign.db.profile.disabled end,
+			name = "Show the warning sign",
+			desc = "Show warning signs, for all boss modules that use them.",
+			order = 99,
+			get = function() return not BigWigsWarningSign.db.profile.disabled end,
 			set = function(v)
-				BigWigsWarningSign.db.profile.disabled = v
-				if v then
+				BigWigsWarningSign.db.profile.disabled = not v
+				if not v then
 					BigWigsWarningSign:BigWigs_HideWarningSign("", true)
 					BigWigsWarningSign:HideAnchor()
 				end

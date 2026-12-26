@@ -120,6 +120,7 @@ BigWigsRange.consoleOptions = {
 		[L["reset"]] = {
 			type = "execute",
 			name = L["Reset to defaults"],
+			danger = true,
 			order = -1,
 			desc = L["Resets all ranges to defaults."],
 			func = function()

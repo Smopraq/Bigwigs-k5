@@ -123,7 +123,7 @@ function module:CHAT_MSG_MONSTER_YELL(msg)
 end
 
 function module:Event(msg)
-	if BigWigs:Reads(msg, L["volley_trigger"]) then
+	if self.db.profile.volley and BigWigs:Reads(msg, L["volley_trigger"]) then
 		self:Volley()
 	end
 	if BigWigs:Reads(msg, L["drainlife_trigger"]) then

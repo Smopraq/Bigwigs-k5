@@ -61,7 +61,8 @@ BigWigsPulltimer.consoleOptions = {
 		enable = {
 			type = "toggle",
 			name = L["Enable"],
-			desc = L["Enable pulltimer."],
+			guiName = "Show the pull timer",
+			desc = "Show the bar, the countdown messages and the sounds when a pull timer starts.",
 			order = 1,
 			get = function() return BigWigsPulltimer.db.profile.enable end,
 			set = function(v) BigWigsPulltimer.db.profile.enable = v end,
@@ -165,6 +166,7 @@ end
 function BigWigsPulltimer:BigWigs_Pulltimer(duration)
 	--cancel events from an ongoing pull timer in case a new one is initiated
 	self:BigWigs_StopPulltimer()
+	if not self.db.profile.enable then return end
 	
 	if tonumber(duration) then
 		timer.pulltimer = tonumber(duration)

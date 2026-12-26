@@ -57,6 +57,7 @@ BigWigsBossRecords.consoleOptions = {
 		enable = {
 			type = "toggle",
 			name = L["Enable"],
+			guiName = "Show kill times in chat",
 			desc = L["Display a message in chat window when a boss is engaged and disengaged, and how long it took to kill the boss."],
 			order = 1,
 			get = function() return BigWigsBossRecords.db.profile.enable end,
