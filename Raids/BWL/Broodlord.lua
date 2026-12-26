@@ -35,7 +35,7 @@ L:RegisterTranslations("enUS", function() return {
 
 	bw_cmd = "bw",
 	bw_name = "Blast Wave",
-	bw_desc = "Shows a bar with the possible Blast Wave cooldown.\n\n(Disclaimer: this varies anywhere from 8 to 15 seconds. Chosen shortest interval for safety.)",
+	bw_desc = "Shows a bar with the earliest and the latest moment of the next Blast Wave (13 to 27 seconds after the last one).",
 	
 	sounds_cmd = "sounds",
 	sounds_name = "Blastwave over sound alert",
@@ -51,25 +51,27 @@ L:RegisterTranslations("enUS", function() return {
 	msnext_bar = "Mortal Strike CD",
 	
 	bw_trigger = "^(.+) (.+) afflicted by Blast Wave",
+	bw_cast_trigger = "^Broodlord Lashlayer casts Blast Wave",
 	bw_warn = "Blast Wave soon!",
 	bw_bar = "Blast Wave CD",
 
 	knock_bar = "Knock Away (tank)",
+	knock_cast_trigger = "^Broodlord Lashlayer casts Knock Away",
 	knock_trigger = "Lashlayer's Knock Away",
 
 	are = "are",
 } end )
 
 local timer = {
-	firstBlastWave = 14,
-	earliestBlastWave = 11,
-	latestBlastWave = 20,
+	-- {earliest, latest}: 4 Kronos V fights of December 2026
+	firstBlastWave = {17, 27},
+	blastWave = {13, 27},
 	mortalStrike = 5,
 	firstMortal = 8,
 	earliestMortalStrike = 7,
 	latestMortalStrike = 18,
-	firstKnockAway = 15,
-	knockAwayInterval = 18,
+	firstKnockAway = {14, 22},
+	knockAway = {10, 30},
 	firstCleave = 8,
 	knockWarnTime = 4,
 	whelpThrottle = 10,
@@ -104,6 +106,7 @@ function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_PARTY_DAMAGE", "Event")
 	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE", "Event")
 	self:RegisterEvent("PLAYER_TARGET_CHANGED")
+	self.nextCastBars = {[L["bw_bar"]] = true, [L["knock_bar"]] = true, [L["msnext_bar"]] = true, [L["cleave_bar"]] = true}
 end
 
 function module:OnSetup()
@@ -121,13 +124,13 @@ function module:OnEngage()
 		self:ScheduleRepeatingEvent("brood_whelpscan", self.WhelpScan, timer.whelpScan, self)
 	end
 	if self.db.profile.bw then
-		self:Bar(L["bw_bar"], timer.firstBlastWave, icon.blastWave, true, "Red")
+		self:IntervalBar(L["bw_bar"], timer.firstBlastWave[1], timer.firstBlastWave[2], icon.blastWave, true, "Red")
 	end
 	if self.db.profile.ms then
 		self:Bar("First Mortal Strike", timer.firstMortal, icon.mortalStrike, true, "Black")
 	end
 	if self.db.profile.knock then
-		self:Bar(L["knock_bar"], timer.firstKnockAway, icon.knockAway)
+		self:IntervalBar(L["knock_bar"], timer.firstKnockAway[1], timer.firstKnockAway[2], icon.knockAway)
 	end
 	if self.db.profile.cleave then
 		self:Bar(L["cleave_bar"], timer.firstCleave, icon.cleave, true, "Orange")
@@ -184,9 +187,9 @@ function module:Event(msg)
 			self:Message(string.format(L["ms_warn_other"], name), "Core", true, "Alarm")
 			self:Bar(string.format(L["ms_bar"], name), timer.mortalStrike, icon.mortalStrike, true, "Black")
 		end
-	elseif BigWigs:Reads(msg, L["bw_trigger"]) and self.db.profile.bw then
+	elseif (BigWigs:Reads(msg, L["bw_cast_trigger"]) or BigWigs:Reads(msg, L["bw_trigger"])) and self.db.profile.bw then
 		if GetTime() - lastBlastWave > 5 then
-			self:IntervalBar(L["bw_bar"], timer.earliestBlastWave, timer.latestBlastWave, icon.blastWave, true, "Red")
+			self:IntervalBar(L["bw_bar"], timer.blastWave[1], timer.blastWave[2], icon.blastWave, true, "Red")
 			if playerClass == "WARRIOR" or playerClass == "ROGUE" then
 				if self.db.profile.sounds then
 					self:Sound("gogogo")
@@ -201,9 +204,9 @@ function module:Event(msg)
 		end
 		lastCleave = GetTime()
 	end
-	if BigWigs:Reads(msg, L["knock_trigger"]) and self.db.profile.knock then
+	if (BigWigs:Reads(msg, L["knock_cast_trigger"]) or BigWigs:Reads(msg, L["knock_trigger"])) and self.db.profile.knock then
 		if GetTime() - lastKnock > 5 then
-			self:Bar(L["knock_bar"], timer.knockAwayInterval, icon.knockAway, true, "White")
+			self:IntervalBar(L["knock_bar"], timer.knockAway[1], timer.knockAway[2], icon.knockAway, true, "White")
 			if self.db.profile.knockwarn then
 				self:Message(L["knockwarn_msg"], "Attention", true, "Alarm")
 				self:Bar(L["knockwarn_msg"], timer.knockWarnTime, icon.knockAway, true, "Red")

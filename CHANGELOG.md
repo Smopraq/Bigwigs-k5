@@ -1,6 +1,17 @@
 # Changelog
 
 ## Unreleased
+- Synced boss bars: the real cast governs the bar. When your own client sees the cast, the bar restarts from it and no earlier sync can block that. When it does not, the syncs of two or more raid members that arrive together move the bar. One stray sync, or syncs that come sooner than the shortest real gap in the logs, never move it.
+- Ragnaros: the first knockback bar starts from his first melee hit, whoever has him targeted. After he comes back up, the bar goes on from the time that was left when he submerged.
+- Baron Geddon: Ignite Mana, Inferno and Living Bomb bars restart on the cast and run from the earliest to the latest moment seen in the logs. The first and the next Ignite Mana times are no longer swapped.
+- Shazzrah: the Counterspell bar restarts on every cast on 1.14.2, not only when he interrupts somebody; Counterspell and Curse have a from-to window.
+- Lucifron and Gehennas: the Curse bars restart on the cast and have a from-to window; Lucifron's first Curse and Doom come at the right time.
+- Vaelastrasz and Broodlord: Cleave, Tail Sweep, Blast Wave and Knock Away bars restart on the cast; Cleave, Blast Wave and Knock Away have a from-to window.
+- Flamegor: the first and the next Frenzy come at the right time; the Fire Nova bar runs the 2 seconds from a Frenzy to its Fire Nova and stops when the Frenzy is removed.
+- Razorgore: in phase 2 the Fireball Volley, Conflagration and War Stomp bars start again after every cast.
+- Chromaggus: the vulnerability bar has a from-to window of 17 to 25 seconds.
+- Onyxia: the Knock Away bar starts only from a real Knock Away and no longer repeats by itself.
+- Timer deviations: only bars that count down to a boss's next cast are judged, and the log keeps one summary line per bar per raid instead of every flag.
 - Bars stop when the thing they track is gone: boss, debuff, battleground, resurrection, crowd control, Tranq and portal bars stop when you leave their zone. World buffs, the queue pop, pull and custom timers and the Fear Ward cooldown keep running.
 - Boss modules only run in their own zone, so a fight you left no longer restarts its bars or its log from outside. Ignite, crowd control, Tranq, tank cooldown and portal bars only start for raid members in your zone.
 - Bars with a time range ("Fear" between 20 and 30 seconds) now stop with the other boss bars on a wipe or a kill.

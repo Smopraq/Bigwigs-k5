@@ -65,20 +65,22 @@ L:RegisterTranslations("enUS", function() return {
 	
 	curse_trigger = "afflicted by Shazzrah",
 	curse_trigger2 = "Shazzrah's Curse was resisted",
+	curse_cast_trigger = "^Shazzrah casts Shazzrah's Curse",
 	curse_warn = "Shazzrah's Curse! Decurse NOW!",
 	curse_bar = "Shazzrah's Curse",
 	
 	cs_trigger = "Shazzrah interrupts",
-	cs_trigger2 = "Shazzrah interrupts",
+	cs_trigger2 = "^Shazzrah casts Counterspell",
 	cs_soon_warn = "~16 seconds until next Counterspell!",
 	cs_bar = "Counterspell CD",
 } end)
 
 local timer = {
-	cs = 15,
-	firstCS = 15,
-	curse =  20,
-	firstCurse = 27,
+	-- {earliest, latest}: 17 Kronos V kills, July to December 2026. The first ones count from the pull.
+	cs = {15, 20},
+	firstCS = {13.5, 20},
+	curse = {20, 28},
+	firstCurse = {19, 30},
 	-- Kronos V combat logs, 18 kills with 14 Blinks: the first 39.7-48.7 s after the pull, then one every 44.0-50.0 s.
 	blinkMin = 44,
 	blinkMax = 50,
@@ -157,6 +159,11 @@ function module:OnEnable()
 	self:ThrottleSync(5, syncName.deaden)
 	self:ThrottleSync(5, syncName.deadenOver)
 	self:ThrottleSync(0.5, syncName.cs)
+	self:CastSync(38.5, syncName.blink)
+	self:CastSync(19.5, syncName.curse)
+	self:CastSync(6.5, syncName.deaden)
+	self:CastSync(14.5, syncName.cs)
+	self.nextCastBars = {[L["cs_bar"]] = true, [L["blink_bar"]] = true, [L["curse_bar"]] = true, [L["deaden_bar"]] = true}
 end
 
 
@@ -182,16 +189,16 @@ end
 
 function module:OnEngage()
 	if self.db.profile.counterspell then
-		self:Bar(L["cs_bar"], timer.firstCS, icon.cs, true, "red")
+		self:IntervalBar(L["cs_bar"], timer.firstCS[1], timer.firstCS[2], icon.cs, true, "red")
 		if self.db.profile.sounds then
-			self:DelayedSound(timer.firstCS - 2, "stopcasting")
+			self:DelayedSound(timer.firstCS[1] - 2, "stopcasting")
 		end
 	end
 	if self.db.profile.blink then
 		self:IntervalBar(L["blink_bar"], timer.firstBlinkMin, timer.firstBlinkMax, icon.blink, true, "black")
 	end
 	if self.db.profile.curse then
-		self:Bar(L["curse_bar"], timer.firstCurse, icon.curse, true, "blue")
+		self:IntervalBar(L["curse_bar"], timer.firstCurse[1], timer.firstCurse[2], icon.curse, true, "blue")
 	end
 	if self.db.profile.deaden then
 		self:Bar(L["deaden_bar"], timer.firstDeaden, icon.deaden, true, "white")
@@ -313,7 +320,7 @@ function module:Event(msg)
 		self:Sync(syncName.deadenOver)
 	elseif (BigWigs:Reads(msg, L["cs_trigger2"]) or BigWigs:Reads(msg, L["cs_trigger"])) then
 		self:Sync(syncName.cs)
-	elseif (BigWigs:Reads(msg, L["curse_trigger"]) or BigWigs:Reads(msg, L["curse_trigger2"])) then
+	elseif (BigWigs:Reads(msg, L["curse_cast_trigger"]) or BigWigs:Reads(msg, L["curse_trigger"]) or BigWigs:Reads(msg, L["curse_trigger2"])) then
 		self:Sync(syncName.curse)
 	end
 end
@@ -336,11 +343,11 @@ end
 
 function module:Counterspell()
 	if self.db.profile.counterspell then
-		self:Bar(L["cs_bar"], timer.cs, icon.cs, true, "red")
+		self:IntervalBar(L["cs_bar"], timer.cs[1], timer.cs[2], icon.cs, true, "red")
 		self:Message("Go!")
 		if self.db.profile.sounds then
 			self:Sound("gogogo")
-			self:DelayedSound(timer.cs - 2, "stopcasting")
+			self:DelayedSound(timer.cs[1] - 2, "stopcasting")
 		end
 	end
 end
@@ -348,7 +355,7 @@ end
 function module:Curse()
 	if self.db.profile.curse then
 		self:Message(L["curse_warn"], "Attention", "Alarm")
-		self:Bar(L["curse_bar"], timer.curse, icon.curse, true, "blue")
+		self:IntervalBar(L["curse_bar"], timer.curse[1], timer.curse[2], icon.curse, true, "blue")
 	end
 end
 

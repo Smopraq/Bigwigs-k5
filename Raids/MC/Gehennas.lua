@@ -33,6 +33,7 @@ L:RegisterTranslations("enUS", function() return {
 	flamewaker_name = "Flamewaker",
 
 	curse_trigger = "afflicted by Gehennas",
+	curse_cast_trigger = "^Gehennas casts Gehennas' Curse",
 	curse_trigger2 = "Gehennas' Curse was resisted",
 	curse_warn_soon = "5 seconds until Gehennas' Curse!",
 	curse_warn_now = "Gehennas' Curse - Decurse NOW!",
@@ -45,8 +46,8 @@ local timer = {
 	rainTick = 2,
 	rainDuration = 6,
 	nextRain = 19,
-	earliestCurse = 26.5,
-	latestCurse = 26.5,
+	earliestCurse = 26, -- 17 Kronos V kills, July to December 2026: 26.0 to 30.0 s between two casts
+	latestCurse = 30,
 }
 
 local icon = {
@@ -73,6 +74,8 @@ function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_SELF_DAMAGE", "Event")
 
 	self:ThrottleSync(10, syncName.curse)
+	self:CastSync(25.5, syncName.curse)
+	self.nextCastBars = {[L["curse_bar"]] = true}
 end
 
 function module:OnSetup()
@@ -100,7 +103,7 @@ function module:Event(msg)
 			self:WarningSign(icon.rain, timer.rainTick)
 		end
 	end
-	if ((BigWigs:Reads(msg, L["curse_trigger"])) or (BigWigs:Reads(msg, L["curse_trigger2"]))) then
+	if (BigWigs:Reads(msg, L["curse_cast_trigger"]) or (BigWigs:Reads(msg, L["curse_trigger"])) or (BigWigs:Reads(msg, L["curse_trigger2"]))) then
 		self:Sync(syncName.curse)
 	end
 	if BigWigs:Reads(msg, L["rain_trigger"]) then

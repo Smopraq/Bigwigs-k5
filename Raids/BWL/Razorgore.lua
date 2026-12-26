@@ -86,11 +86,16 @@ L:RegisterTranslations("enUS", function() return {
 	volley_trigger = "Razorgore the Untamed begins to cast Fireball Volley\.",
 	volley_message = "Hide!",
 	volley_bar = "Fireball Volley",
+	volley_Nextbar = "Next Fireball Volley",
 
 	conflagration_trigger = "afflicted by Conflagration",
 	conflagration_bar = "Conflagration",
+	conflagration_Nextbar = "Next Conflagration",
+	conflagration_cast_trigger = "^Razorgore the Untamed casts Conflagration",
 	
 	warstomp_bar = "War Stomp",
+	warstomp_cast_trigger = "^Razorgore the Untamed casts War Stomp",
+	warstomp_trigger = "Razorgore the Untamed's War Stomp",
 	
 	destroyegg_yell1 = "pay for forcing me",
 	destroyegg_yell2 = "fools * eggs * precious",
@@ -106,6 +111,11 @@ local timer = {
 	firstVolley = 20,
 	firstWarStomp = 30,
 	volley = 2,
+	-- {earliest, latest} from cast to cast in phase 2: 3 Kronos V fights of December 2026
+	nextVolley = {20, 29},
+	nextConflagrate = {16, 27},
+	nextWarStomp = {23, 38},
+	sameCast = 5, -- a cast and its hits
 	egg = 3,
 	orb = 90,
 }
@@ -161,6 +171,8 @@ function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_HOSTILEPLAYER_DAMAGE", "Events")
 	self:RegisterEvent("CHAT_MSG_SPELL_FRIENDLYPLAYER_BUFF", "Events")
 	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_SELF_DAMAGE", "CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_PARTY_DAMAGE", "CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE")
 	self:RegisterEvent("CHAT_MSG_SPELL_FRIENDLYPLAYER_DAMAGE")
 	
 	self:ThrottleSync(5, syncName.egg)
@@ -171,6 +183,8 @@ function module:OnEnable()
 	self:ThrottleSync(5, syncName.orbOver .. "(.+)")
 	self:ThrottleSync(3, syncName.volley)
 	self:ThrottleSync(10, syncName.phase2)
+	self:CastSync(19.5, syncName.volley)
+	self.nextCastBars = {[L["volley_Nextbar"]] = true, [L["conflagration_Nextbar"]] = true, [L["warstomp_bar"]] = true}
 end
 
 function module:OnSetup()
@@ -180,6 +194,8 @@ function module:OnSetup()
 	self.previousorb    = nil
 	self.eggs           = 0
 	self.calm           = nil
+	self.lastStomp      = nil
+	self.lastConflag    = nil
 	doCheckForWipe = false
 end
 
@@ -349,6 +365,7 @@ function module:Events(msg)
 	end
 	if self.db.profile.conflagration and BigWigs:Reads(msg, L["conflagration_trigger"]) then
 		self:Bar(L["conflagration_bar"], timer.conflagrate, "Spell_Fire_Incinerate", true, "red")
+		self:ConflagrationCast()
 	end
 	if BigWigs:Reads(msg, L["egg_trigger"]) then
 		self:Sync(syncName.eggStart)
@@ -364,7 +381,28 @@ end
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE(msg)
 	if BigWigs:Reads(msg, L["volley_trigger"]) then
 		self:Sync(syncName.volley)
+	elseif BigWigs:Reads(msg, L["conflagration_cast_trigger"]) then
+		self:ConflagrationCast()
+	elseif BigWigs:Reads(msg, L["warstomp_cast_trigger"]) or BigWigs:Reads(msg, L["warstomp_trigger"]) then
+		self:WarStompCast()
 	end
+end
+
+-- Phase 2: each real cast starts the bar for the next one. 1.14.2 sees the cast, 1.12.1 its hits.
+function module:ConflagrationCast()
+	if self.phase ~= 2 or not self.db.profile.conflagration then return end
+	local now = GetTime()
+	if self.lastConflag and now - self.lastConflag < timer.sameCast then return end
+	self.lastConflag = now
+	self:IntervalBar(L["conflagration_Nextbar"], timer.nextConflagrate[1], timer.nextConflagrate[2], "Spell_Fire_Incinerate", true, "red")
+end
+
+function module:WarStompCast()
+	if self.phase ~= 2 then return end
+	local now = GetTime()
+	if self.lastStomp and now - self.lastStomp < timer.sameCast then return end
+	self.lastStomp = now
+	self:IntervalBar(L["warstomp_bar"], timer.nextWarStomp[1], timer.nextWarStomp[2], "Ability_BullRush")
 end
 
 function module:BigWigs_RecvSync(sync, rest, nick)
@@ -404,6 +442,10 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 		self:Bar(L["volley_bar"], timer.volley, icon.volley, true, "red")
 		self:Message(L["volley_message"], "Urgent")
 		self:WarningSign(icon.volley, 2)
+		if self.phase == 2 then
+			self:RemoveBar(L["volley_Nextbar"])
+			self:DelayedIntervalBar(timer.volley, L["volley_Nextbar"], timer.nextVolley[1] - timer.volley, timer.nextVolley[2] - timer.volley, icon.volley, true, "blue")
+		end
 	elseif sync == syncName.phase2 and self.phase < 2 then
 		self.phase = 2
 		eggState.count = 0
@@ -419,8 +461,8 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 			self:Message(L["phase2_message"], "Attention")
 		end
 		self:TriggerEvent("BigWigs_StopCounterBar", self, "Eggs destroyed")
-		self:Bar(L["conflagration_bar"], timer.firstConflagrate, "Spell_Fire_Incinerate", true, "red")
-		self:Bar(L["volley_bar"], timer.firstVolley, icon.volley, true, "blue")
+		self:Bar(L["conflagration_Nextbar"], timer.firstConflagrate, "Spell_Fire_Incinerate", true, "red")
+		self:Bar(L["volley_Nextbar"], timer.firstVolley, icon.volley, true, "blue")
 		self:Bar(L["warstomp_bar"], timer.firstWarStomp, "Ability_BullRush")
 		self:KTM_Reset()
 	end

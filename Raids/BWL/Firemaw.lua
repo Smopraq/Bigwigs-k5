@@ -94,6 +94,10 @@ function module:OnEnable()
 
 	self:ThrottleSync(10, syncName.wingbuffet)
 	self:ThrottleSync(10, syncName.shadowflame)
+	-- 12 Kronos V fights: 29.0 s and 10.0 s are the shortest gaps
+	self:CastSync(28.5, syncName.wingbuffet)
+	self:CastSync(9.5, syncName.shadowflame)
+	self.nextCastBars = {[L["wingbuffet_bar"]] = true, [L["wingbuffet1_bar"]] = L["wingbuffet_bar"], [L["shadowflame_Nextbar"]] = true, [L["flamebuffet_bar"]] = true}
 end
 
 function module:OnSetup()

@@ -136,6 +136,11 @@ function module:OnEnable()
 	-- Short, so a late copy of one Teleport (another client's coal hit) cannot hide the next one 5.0 s later;
 	-- Teleport() drops such copies itself.
 	self:ThrottleSync(1.5, syncName.teleport)
+	-- 20 Kronos V fights: a shield every 30 s (the same one every 30 or 60 s), Teleports 5.0 s apart or more
+	self:CastSync(29.5, syncName.magic)
+	self:CastSync(29.5, syncName.dmg)
+	self:CastSync(4.5, syncName.teleport)
+	self.nextCastBars = {[L["shield_bar"]] = true, [L["teleport_bar"]] = true}
 end
 
 function module:OnSetup()

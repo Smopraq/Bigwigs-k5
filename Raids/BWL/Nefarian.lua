@@ -186,6 +186,7 @@ local syncName = {
 	volley = "NefarianVolley"..module.revision,
 	mc = "NefarianMC"..module.revision.."_",
 	mcEnd = "NefarianMCEnd"..module.revision.."_",
+	victorCommand = "NefarianVictorCommand"..module.revision,
 }
 
 local _, playerClass = UnitClass("player")
@@ -233,6 +234,16 @@ function module:OnEnable()
 	self:ThrottleSync(5, syncName.curse)
 	self:ThrottleSync(timer.victorGap, syncName.victorFear)
 	self:ThrottleSync(timer.victorGap, syncName.volley)
+	self:ThrottleSync(timer.victorGap, syncName.victorCommand)
+	-- Kronos V logs of December 2026: 13.4 s, 15.5 s and 16.2 s are the shortest gaps
+	self:CastSync(13, syncName.victorFear, true)
+	self:CastSync(15, syncName.volley, true)
+	self:CastSync(16, syncName.victorCommand)
+	self.nextCastBars = {
+		[L["victorfear_bar"]] = true, [L["volley_bar"]] = true, [L["mccd_bar"]] = true,
+		[L["fear_bar"]] = true, [L["fearsoon_bar"]] = L["fear_bar"], [L["shadowflame_bar"]] = true,
+		[L["curse_bar"]] = true, [L["tail_bar"]] = true,
+	}
 end
 
 function module:OnSetup()
@@ -241,7 +252,6 @@ function module:OnSetup()
 	nefCounter = 0
 	victorSeen.victorFear = nil
 	victorSeen.volley = nil
-	victorSeen.mc = nil
 	self:RegisterEvent("CHAT_MSG_COMBAT_HOSTILE_DEATH")
 end
 
@@ -319,6 +329,9 @@ function module:Event(msg)
 		self:Sync(syncName.curse)
 	elseif shadowcurseother then
 		self:Sync(syncName.curse)
+	end
+	if not self.phase2 and (mindcontrolother or BigWigs:Reads(msg, L["mindcontrolyou_trigger"])) then
+		self:Sync(syncName.victorCommand)
 	end
 	if BigWigs:Reads(msg, L["mindcontrolyou_trigger"]) then
 		self:Sync(syncName.mc .. UnitName("player"))
@@ -406,14 +419,13 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 			victorSeen[key] = now - late
 			self:VictorAlert(key, late)
 		end
+	elseif sync == syncName.victorCommand then
+		if self.db.profile.mc and not self.phase2 then
+			self:IntervalBar(L["mccd_bar"], timer.mccd[1], timer.mccd[2], icon.mc, true, "purple")
+		end
 	elseif string.find(sync, syncName.mc) then
 		if self.db.profile.mc then
 			chosenone = string.sub(sync,17)
-			-- every raid member sends this sync, and a refresh of the same Shadow Command applies it again: one bar per cast
-			if not self.phase2 and (not victorSeen.mc or GetTime() - victorSeen.mc >= timer.victorGap) then
-				victorSeen.mc = GetTime()
-				self:IntervalBar(L["mccd_bar"], timer.mccd[1], timer.mccd[2], icon.mc, true, "purple")
-			end
 			if chosenone == UnitName("player") then
 				self:Message(L["mindcontrol_message_you"], "Attention")
 				self:Bar(string.format(L["mindcontrol_bar"], UnitName("player")), timer.mc, icon.mc)
@@ -506,11 +518,13 @@ function module:VictorAlert(key, late)
 	if key == "victorFear" then
 		if self.db.profile.fear then
 			self:Message(L["victorfear_warn"], "Important", nil, "Info") -- nil: raid warning for leader/officers with Broadcast on
+			self:BarCast(L["victorfear_bar"], GetTime() - late)
 			self:IntervalBar(L["victorfear_bar"], timer.victorFear[1] - late, timer.victorFear[2] - late, icon.fear, true, "blue")
 		end
 	elseif key == "volley" then
 		if self.db.profile.volley then
 			self:Message(L["volley_warn"], "Urgent", nil, "Alert") -- nil: raid warning for leader/officers with Broadcast on
+			self:BarCast(L["volley_bar"], GetTime() - late)
 			self:IntervalBar(L["volley_bar"], timer.volley[1] - late, timer.volley[2] - late, icon.volley, true, "black")
 		end
 	end

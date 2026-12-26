@@ -77,6 +77,11 @@ function module:OnEnable()
 	self:ThrottleSync(15, syncName.panic)
 	self:ThrottleSync(5, syncName.frenzy)
 	self:ThrottleSync(5, syncName.frenzyOver)
+	-- 18 Kronos V kills: 30.5 s, 15.0 s and 8.7 s are the shortest gaps
+	self:CastSync(30, syncName.panic)
+	self:CastSync(14.5, syncName.frenzy)
+	self:CastSync(8, syncName.frenzyOver)
+	self.nextCastBars = {[L["fearbar"]] = true, [L["frenzynext_bar"]] = true}
 end
 
 function module:OnSetup()
@@ -153,6 +158,7 @@ function module:FrenzyOver()
 	self:RemoveBar(L["frenzy_bar"])
 	self:RemoveWarningSign(icon.tranquil, true)
 	if lastFrenzy ~=0 then
+		self:BarCast(L["frenzynext_bar"], lastFrenzy)
 		self:Bar(L["frenzynext_bar"], lastFrenzy + timer.nextFrenzy - GetTime(), icon.frenzy, true, "White")
 	end
 end

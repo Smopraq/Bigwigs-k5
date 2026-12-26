@@ -304,6 +304,7 @@ function BigWigs.modulePrototype:Engage(elapsed)
 	end
 
 	if self.bossSync and not self.engaged then
+		if BigWigsComm then BigWigsComm:ResetCasts() end
 		BigWigsPulltimer:BigWigs_StopPulltimer()
 		self.engaged = true
 		self.engageTime = GetTime() - elapsed
@@ -769,6 +770,12 @@ end
 function BigWigs.modulePrototype:ThrottleSync(throttle, sync)
 	self:TriggerEvent("BigWigs_ThrottleSync", sync, throttle)
 end
+-- This sync stands for a real boss cast that restarts a bar: the cast governs the bar, not a stray sync (Plugins/Comm.lua).
+-- gap: the shortest real time between two casts, a little under the shortest one in the combat logs.
+-- spread: the module restarts the bar from your own line itself and sends the sync a moment later.
+function BigWigs.modulePrototype:CastSync(gap, sync, spread)
+	self:TriggerEvent("BigWigs_CastSync", sync, gap, spread)
+end
 
 function BigWigs.modulePrototype:Message(text, priority, noRaidSay, sound, broadcastOnly)
 	self:TriggerEvent("BigWigs_Message", text, priority, noRaidSay, sound, broadcastOnly)
@@ -807,7 +814,14 @@ function BigWigs.modulePrototype:IntervalBar(text, intervalMin, intervalMax, ico
 	end
 	self:TriggerEvent("BigWigs_StartIntervalBar", self, text, intervalMin, intervalMax, "Interface\\Icons\\" .. icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
 end
+-- For the timer check (Plugins/TimerCheck.lua), when a bar does not start at the cast itself:
+-- castTime = when that cast was; false = this start is no cast, so the bar before it is not judged.
+function BigWigs.modulePrototype:BarCast(text, castTime)
+	if not self.barCast then self.barCast = {} end
+	self.barCast[text] = castTime
+end
 function BigWigs.modulePrototype:DelayedIntervalBar(delay, text, intervalMin, intervalMax, icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
+	self:BarCast(text, GetTime())
 	local off = self.engageOffset
 	if off and off > 0 and type(delay) == "number" then
 		if delay >= off then delay = delay - off
@@ -823,6 +837,7 @@ function BigWigs.modulePrototype:DelayedIntervalBar(delay, text, intervalMin, in
 end
 
 function BigWigs.modulePrototype:DelayedBar(delay, text, time, icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
+	self:BarCast(text, GetTime())
 	local off = self.engageOffset
 	if off and off > 0 and type(delay) == "number" and type(time) == "number" then
 		if delay >= off then delay = delay - off
@@ -835,6 +850,7 @@ function BigWigs.modulePrototype:DelayedBar(delay, text, time, icon, otherColor,
 	return self:ScheduleEvent(delayPrefix .. "Bar" .. self:ToString() .. text, "BigWigs_StartBar", delay, self, text, time, "Interface\\Icons\\" .. icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
 end
 function BigWigs.modulePrototype:CancelDelayedBar(text)
+	self:BarCast(text, nil)
 	self:CancelScheduledEvent(delayPrefix .. "Bar" .. self:ToString() .. text)
 end
 function BigWigs.modulePrototype:BarStatus(text)

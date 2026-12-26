@@ -82,6 +82,11 @@ function module:OnEnable()
 	self:ThrottleSync(10, syncName.wingbuffet)
 	self:ThrottleSync(5, syncName.shadowflame)
 	self:ThrottleSync(5, syncName.curse)
+	-- Kronos V logs: 30.5 s, 10.5 s and 7.0 s are the shortest gaps
+	self:CastSync(30, syncName.wingbuffet)
+	self:CastSync(10, syncName.shadowflame)
+	self:CastSync(6.5, syncName.curse)
+	self.nextCastBars = {[L["wingbuffet_bar"]] = true, [L["wingbuffet1_bar"]] = L["wingbuffet_bar"], [L["shadowflame_Nextbar"]] = true}
 end
 
 

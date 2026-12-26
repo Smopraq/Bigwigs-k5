@@ -43,6 +43,8 @@ L:RegisterTranslations("enUS", function() return {
 	firenova_name = "Fire Nova",
 	firenova_desc = "Shows a bar with the Fire Nova cooldown (log data, about 4 s).",
 	cleave_trigger = "Vaelastrasz the Corrupt's Cleave",
+	cleave_cast_trigger = "^Vaelastrasz the Corrupt casts Cleave",
+	tailsweep_cast_trigger = "^Vaelastrasz the Corrupt casts Tail Sweep",
 	tailsweep_trigger = "Vaelastrasz the Corrupt's Tail Sweep",
 	firenova_trigger = "Vaelastrasz the Corrupt's Fire Nova",
 	cleave_bar = "Cleave CD",
@@ -88,8 +90,9 @@ local timer = {
 	start1 = 36,
 	start2 = 27,
 	start3 = 15,
-	firstCleave = 8,
-	cleave = 14,
+	-- {earliest, latest}: 7 Kronos V fights of December 2026 (one gap of 24.3 s left out)
+	firstCleave = {7, 13.5},
+	cleave = {7, 18},
 	firstTailSweep = 20,
 	tailSweep = 21,
 	firstFireNova = 5,
@@ -134,6 +137,9 @@ function module:OnEnable()
 	self:ThrottleSync(3, syncName.flamebreath)
 	self:ThrottleSync(5, syncName.tankburn)
 	self:ThrottleSync(0, syncName.whisper)
+	self:CastSync(4.5, syncName.flamebreath) -- 5.0 s and 45.0 s are the shortest gaps
+	self:CastSync(44, syncName.tankburn)
+	self.nextCastBars = {[L["cleave_bar"]] = true, [L["tailsweep_bar"]] = true, [L["firenova_bar"]] = true, [L["tankburn_bar"]] = true}
 end
 
 function module:OnSetup()
@@ -145,7 +151,7 @@ end
 function module:OnEngage()
 	lastCleave, lastTail, lastNova = 0, 0, 0
 	self:Tankburn()
-	if self.db.profile.cleave then self:Bar(L["cleave_bar"], timer.firstCleave, icon.cleave, true, "Orange") end
+	if self.db.profile.cleave then self:IntervalBar(L["cleave_bar"], timer.firstCleave[1], timer.firstCleave[2], icon.cleave, true, "Orange") end
 	if self.db.profile.tailsweep then self:Bar(L["tailsweep_bar"], timer.firstTailSweep, icon.tailsweep, true, "Yellow") end
 	if self.db.profile.firenova then self:Bar(L["firenova_bar"], timer.firstFireNova, icon.firenova, true, "Red") end
 end
@@ -181,10 +187,10 @@ end
 
 function module:Abilities(msg)
 	local now = GetTime()
-	if self.db.profile.cleave and BigWigs:Reads(msg, L["cleave_trigger"]) then
-		if now - lastCleave > 3 then self:Bar(L["cleave_bar"], timer.cleave, icon.cleave, true, "Orange") end
+	if self.db.profile.cleave and (BigWigs:Reads(msg, L["cleave_cast_trigger"]) or BigWigs:Reads(msg, L["cleave_trigger"])) then
+		if now - lastCleave > 3 then self:IntervalBar(L["cleave_bar"], timer.cleave[1], timer.cleave[2], icon.cleave, true, "Orange") end
 		lastCleave = now
-	elseif self.db.profile.tailsweep and BigWigs:Reads(msg, L["tailsweep_trigger"]) then
+	elseif self.db.profile.tailsweep and (BigWigs:Reads(msg, L["tailsweep_cast_trigger"]) or BigWigs:Reads(msg, L["tailsweep_trigger"])) then
 		if now - lastTail > 3 then self:Bar(L["tailsweep_bar"], timer.tailSweep, icon.tailsweep, true, "Yellow") end
 		lastTail = now
 	elseif self.db.profile.firenova and BigWigs:Reads(msg, L["firenova_trigger"]) then

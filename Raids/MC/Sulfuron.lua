@@ -79,6 +79,10 @@ function module:OnEnable()
 	self:ThrottleSync(1, syncName.heal)
 	self:ThrottleSync(5, syncName.knockback)
 	self:ThrottleSync(5, syncName.flame_spear)
+	-- 17 Kronos V kills: 10.8 s and 12.0 s are the shortest gaps
+	self:CastSync(10.5, syncName.knockback)
+	self:CastSync(11.5, syncName.flame_spear)
+	self.nextCastBars = {[L["knockbacktimer"]] = true, [L["flame_spear_bar"]] = true}
 end
 
 function module:OnSetup()
