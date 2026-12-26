@@ -3,7 +3,9 @@
 --
 -- The raid leader and the assistants (in a party: the leader) can show all 8 icons to set marks; everybody else
 -- sees only the icons that are on a mob. Only they may set an icon (vmangos GroupHandler.cpp
--- HandleRaidTargetUpdateOpcode). A second option marks the enemy under the mouse with the next free icon.
+-- HandleRaidTargetUpdateOpcode). A second option marks the enemy under the mouse with the next free icon, always or
+-- only while a key is held. The order of the icons, which are used and how many mobs get one are the settings of the
+-- automarker (Plugins\AddMarks.lua Icons).
 --
 -- How the bar knows who has an icon: the game has no function for it, only GetRaidTargetIndex(unit). So it reads
 -- the own target, the unit under the mouse and the target of every group member; on 1.14.2 also the nameplates and
@@ -42,6 +44,7 @@ M.defaultDB = {
 	enabled = false,
 	showall = true,
 	mouseover = false,
+	mousekey = "None", -- "Ctrl", "Alt", "Shift": mark under the mouse only while this key is held
 	scale = 1.0, -- section scale (mouse wheel in config mode), times the global scale
 	posx = nil,
 	posy = nil,
@@ -70,13 +73,22 @@ M.consoleOptions = {
 		mouseover = {
 			type = "toggle", order = 3,
 			name = "Mark enemies under the mouse",
-			desc = "As raid leader or assistant: moving the mouse over an enemy without a raid icon gives it the next free one, skull first. A mob that has an icon keeps it, and an icon in use is not taken away. Needs the raid target bar.",
+			desc = "As raid leader or assistant: moving the mouse over an enemy without a raid icon gives it the next free one, in the icon order of the automarker below. A mob that has an icon keeps it, and an icon in use is not taken away. Needs the raid target bar.",
 			get = function() return M.db.profile.mouseover end,
 			set = function(v) M.db.profile.mouseover = v end,
 			disabled = function() return not M.db.profile.enabled end,
 		},
+		mousekey = {
+			type = "text", order = 4,
+			name = "Mark under the mouse only while held",
+			desc = "Enemies under the mouse are marked only while you hold this key. None: always.",
+			get = function() return M.db.profile.mousekey end,
+			set = function(v) M.db.profile.mousekey = v end,
+			validate = {"None", "Ctrl", "Alt", "Shift"},
+			disabled = function() return not M.db.profile.enabled or not M.db.profile.mouseover end,
+		},
 		-- 1.14.2: is the optional proxy patch active (Libs\BossSlot\BossSlot.lua)
-		exact = Compat:ExactTargetingLine(4),
+		exact = Compat:ExactTargetingLine(5),
 	},
 }
 
@@ -410,25 +422,41 @@ function M:Mark(k)
 	SetRaidTarget("target", icon)
 end
 
+-- The key of the option "Mark under the mouse only while held" is held, or there is none.
+local function KeyHeld()
+	local key = M.db.profile.mousekey
+	if key == "Ctrl" then return IsControlKeyDown() end
+	if key == "Alt" then return IsAltKeyDown() end
+	if key == "Shift" then return IsShiftKeyDown() end
+	return true
+end
+
 -- The enemy under the mouse gets the next free icon. One mark at a time: the next one goes when the server's answer
 -- came, so the same mob never gets two.
 function M:MouseOver()
-	if not started or not self.db.profile.mouseover or pending or not InGroup() or not CanMark() then return end
+	if not started or not self.db.profile.mouseover or pending or not KeyHeld() or not InGroup() or not CanMark() then return end
 	if not UnitExists("mouseover") or UnitIsPlayer("mouseover") or UnitPlayerControlled("mouseover") then return end
 	if UnitIsDead("mouseover") or not UnitIsEnemy("player", "mouseover") or not UnitCanAttack("player", "mouseover") then return end
 	local icon = GetRaidTargetIndex("mouseover")
 	if icon and icon > 0 then return end
 	local name = UnitName("mouseover")
 	if not name then return end
-	-- an add that "Mark boss adds automatically" takes care of
+	-- a mob that the automarker takes care of
 	if BigWigsAddMarks and BigWigsAddMarks.Wants and BigWigsAddMarks:Wants(name) then return end
 	local now = GetTime()
 	Scan(now)
+	local list, max = BigWigsAddMarks:Icons()
+	local marked = 0
 	local i
-	for i = 8, 1, -1 do
-		if not held[i] then
-			pending = {icon = i, id = not vanilla and UnitGUID("mouseover") or false, name = name, at = now}
-			SetRaidTarget("mouseover", i)
+	for i = 1, 8 do
+		if Mob(i) then marked = marked + 1 end
+	end
+	if marked >= max then return end
+	for i = 1, table.getn(list) do
+		local free = list[i]
+		if not held[free] then
+			pending = {icon = free, id = not vanilla and UnitGUID("mouseover") or false, name = name, at = now}
+			SetRaidTarget("mouseover", free)
 			return
 		end
 	end
@@ -796,6 +824,12 @@ end
 --      On and off          --
 ------------------------------
 
+-- With a key set, the mouse can be on the enemy already when the key goes down, and 1.12.1 has no event for a key.
+function M:Tick()
+	self:Refresh()
+	if self.db.profile.mousekey ~= "None" then self:MouseOver() end
+end
+
 -- Config mode (Gui\Demo.lua): all icons with sample numbers in a panel that can be moved and scaled
 function M:SetDemo(on)
 	demo = on and true or false
@@ -833,7 +867,7 @@ function M:Start()
 	if not vanilla then lib = Compat:BossSlot() end
 	local i
 	for i = 1, table.getn(EVENTS) do self:RegisterEvent(EVENTS[i], HANDLERS[i]) end
-	self:ScheduleRepeatingEvent("BigWigsRaidTargetsScan", self.Refresh, SCAN, self)
+	self:ScheduleRepeatingEvent("BigWigsRaidTargetsScan", self.Tick, SCAN, self)
 	self:Refresh()
 end
 
@@ -859,7 +893,7 @@ function M:Toggled()
 	self:Refresh()
 end
 
--- "Mark boss adds automatically" leaves the boss slots alone while the mouse is on the bar
+-- The automarker leaves the boss slots alone while the mouse is on the bar
 function M:UsesSlot() return exact and hover ~= nil end
 
 function M:OnEnable()

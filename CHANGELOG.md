@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Automarker (Raid marks): choose the order of the raid icons, which of the 8 are used and how many mobs are marked at most. This also counts for "Mark enemies under the mouse". Boss adds can be switched off per boss, and trash mobs you put on a list (your target, or a typed name) are marked too. If you change nothing, it works as before.
+- Raid target bar: enemies under the mouse can be marked only while you hold Ctrl, Alt or Shift.
 - New, 1.14.2 only: optional exact targeting. With the proxy patch (folder `proxy-patch`, a separate download) a click on the raid target bar targets the exact mob, and boss adds nobody targets get marked too. Raid marks in the options window shows whether it is active. 1.12.1 players don't need it.
 - Options window: "Raid tools" is split into Raid marks, Panels, Raid timers and Group checks. World buffs and Bombard Slime moved to Raid timers. The Plugins pages now stand above the bosses, and the menu text is larger.
 - Options window: all timer bar colors are on one page, the threat options are grouped into Panel, Warnings and Log, and choosing a profile is on the Profiles page with export and import.

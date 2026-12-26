@@ -1,10 +1,15 @@
 -- Bigwigs-k5: the adds of a boss get their raid icons automatically, with the selector of EnemyFramesKronos.
 --
--- Option "Mark boss adds automatically", off by default. While it is off this file registers, sends and sets
--- nothing. While it is on and a boss module with an add list runs (module.markmobs, Core.lua), every add of that
--- boss gets its own raid icon: skull first, then cross, square, moon, triangle, diamond, circle, star (8 down to
--- 1, the order of the game's own menu, 1.14.2 unitpopup.lua:231). An add that has an icon keeps it, and an icon
+-- Option "Mark boss adds and trash automatically", off by default. While it is off this file registers, sends and
+-- sets nothing. While it is on and a boss module with an add list runs (module.markmobs, Core.lua), every add of
+-- that boss gets its own raid icon: skull first, then cross, square, moon, triangle, diamond, circle, star (8 down
+-- to 1, the order of the game's own menu, 1.14.2 unitpopup.lua:231). An add that has an icon keeps it, and an icon
 -- that is on a living mob or on a player is never taken away.
+--
+-- Settings: the order of the icons and which of them are used (profile.icons, M.ReadIcons), how many mobs have an
+-- icon at most (profile.max: while that many mobs have one, whoever set it, no other mob is marked), bosses whose
+-- adds are not marked (profile.bossoff) and a list of trash mobs to mark in every zone (profile.trash). The icons
+-- and the maximum also count for "Mark enemies under the mouse" (Plugins\RaidTargets.lua).
 --
 -- The server's rules (vmangos GroupHandler.cpp:435-457 and Group.cpp:1252-1269, cmangos GroupHandler.cpp:444-471
 -- and Group.cpp:576-594): only the raid leader and the assistants may set an icon, a mob has one icon and an icon
@@ -29,8 +34,10 @@
 -- An icon comes free when its mob dies: on 1.14.2 by the mob's GUID (UNIT_DIED in the combat log). On 1.12.1 when
 -- the dead mob is seen with the icon, and else by the death line of a mob of that name: when all eight icons are
 -- in use, such a line frees the icon of a mob of that name that was not seen alive since, the one seen last
--- first. Everything is forgotten when the boss module restarts after a wipe, and when this player becomes or stops
--- being leader or assistant.
+-- first. The icon of a trash mob comes free with its death line at once, so every pack starts with the first icon,
+-- and an icon on a mob that is no boss add is forgotten when nothing was seen of that mob for FORGET seconds.
+-- Everything is forgotten when the boss module restarts after a wipe, when this player becomes or stops being
+-- leader or assistant, and with a trash list also when the zone changes.
 --
 -- One client marks. Every raid leader or assistant with the option on could mark, so the clients agree on one:
 -- a client that sees an add to mark sends a claim (addon message BWK5AddMarks) and the sender of the last claim
@@ -52,22 +59,152 @@ M.consoleCmd = "addmarks"
 
 M.defaultDB = {
 	enabled = false,
+	icons = "87654321", -- the icons, first to last; "-" before an icon: not used
+	max = 8,
+	-- bossoff: {[module.bossSync] = true}, trash: {mob name, ...}; both are made when something is put in
 }
+
+-- Reads profile.icons: a list of {icon, on}, always all eight.
+function M.ReadIcons(text)
+	local list, known, on = {}, {}, true
+	local i
+	for i = 1, string.len(text or "") do
+		local c = string.sub(text, i, i)
+		local icon = tonumber(c)
+		if c == "-" then
+			on = false
+		else
+			if icon and icon >= 1 and icon <= 8 and not known[icon] then
+				known[icon] = true
+				table.insert(list, {icon, on})
+			end
+			on = true
+		end
+	end
+	for i = 8, 1, -1 do
+		if not known[i] then table.insert(list, {i, true}) end
+	end
+	return list
+end
+
+-- The rows of the page with the bosses: a switch for each boss with adds, under the name of its raid.
+local function BossRows()
+	local rows = {}
+	local name, module
+	for name, module in BigWigs:IterateModules() do
+		if module.markmobs and module:IsBossModule() then
+			local key = module.bossSync
+			local mobs = module.markmobs
+			if type(mobs) == "string" then mobs = {mobs} end
+			local rank = BigWigsK5Config.BossRank(key) or 100000
+			local raid = math.floor(rank / 100) * 100
+			rows[key] = {
+				type = "toggle", order = rank,
+				name = module.translatedName or key,
+				desc = "Marks: " .. table.concat(mobs, ", ") .. ".",
+				get = function() return not (M.db.profile.bossoff and M.db.profile.bossoff[key]) end,
+				set = function(v)
+					if not M.db.profile.bossoff then M.db.profile.bossoff = {} end
+					M.db.profile.bossoff[key] = not v and true or nil
+					M:Modules()
+				end,
+			}
+			if type(module.zonename) == "string" then
+				rows["raid" .. raid] = {type = "header", order = raid, name = module.zonename}
+			end
+		end
+	end
+	return rows
+end
+
+-- The rows of the page with the trash list.
+local function TrashRows()
+	local rows = {
+		target = {
+			type = "execute", order = 1,
+			name = "Add your target",
+			desc = "Puts the mob you have targeted on the list.",
+			func = function()
+				if not UnitExists("target") or UnitIsPlayer("target") or UnitPlayerControlled("target") then
+					BigWigs:Print("Target a mob first.")
+					return
+				end
+				M:AddTrash(UnitName("target"))
+			end,
+		},
+		typed = {
+			type = "text", order = 2,
+			name = "Add a name",
+			desc = "Type the full name of the mob and press Enter, for example Molten Giant. Capital letters don't matter.",
+			get = function() return "" end,
+			set = function(v) M:AddTrash(v) end,
+		},
+		list = {type = "header", order = 3, name = "Marked trash"},
+	}
+	local trash = M.db.profile.trash or {}
+	local i
+	for i = 1, table.getn(trash) do
+		local name = trash[i]
+		rows["mob" .. i] = {
+			type = "execute", order = 3 + i, button = "Remove", danger = true,
+			name = name,
+			desc = "Takes this mob off the list.",
+			func = function() M:RemoveTrash(name) end,
+		}
+	end
+	if table.getn(trash) == 0 then
+		rows.none = {type = "description", order = 4, name = "No mobs on the list yet."}
+	end
+	return rows
+end
 
 M.consoleOptions = {
 	type = "group",
-	name = "Boss adds",
-	desc = "Raid icons on the adds of a boss, set automatically.",
+	name = "Automarker",
+	desc = "Raid icons on boss adds and trash, set automatically.",
 	args = {
 		enabled = {
 			type = "toggle", order = 1,
-			name = "Mark boss adds automatically",
-			desc = "Puts a raid icon on every add of a boss, skull first, for the bosses with adds from Molten Core to Naxxramas. You must be raid leader or assistant. When several players have this on, one of them marks. On 1.14.2 with the optional proxy patch the selector also marks adds that nobody targets.",
+			name = "Mark boss adds and trash automatically",
+			desc = "Puts a raid icon on every add of a boss, for the bosses with adds from Molten Core to Naxxramas, and on the trash mobs on your list. You must be raid leader or assistant. When several players have this on, one of them marks. On 1.14.2 with the optional proxy patch the selector also marks adds that nobody targets.",
 			get = function() return M.db.profile.enabled end,
 			set = function(v) M.db.profile.enabled = v M:Toggled() end,
 		},
+		bosses = {
+			type = "group", order = 2, cmdHidden = true,
+			name = "Bosses",
+			desc = "Choose the bosses whose adds are marked.",
+			disabled = function() return not M.db.profile.enabled end,
+			args = {},
+			guiArgs = BossRows, -- options window: the rows, made when the page is shown
+		},
+		trash = {
+			type = "group", order = 3, cmdHidden = true,
+			name = "Trash",
+			desc = "Your own list of trash mobs to mark.",
+			disabled = function() return not M.db.profile.enabled end,
+			args = {},
+			guiArgs = TrashRows,
+		},
+		icons = {
+			type = "text", order = 4, cmdHidden = true,
+			name = "Icons: drag to sort, click to turn off",
+			desc = "The first free icon from the left is used. Drag an icon to another place to change the order. Click one to stop using it, and again to use it. Counts for boss adds, trash and enemies under the mouse.",
+			usage = "",
+			icons = M.ReadIcons, -- options window: a row with the eight icons
+			get = function() return M.db.profile.icons end,
+			set = function(v) M.db.profile.icons = v end,
+		},
+		max = {
+			type = "range", order = 5,
+			name = "Marked mobs at most",
+			desc = "While this many mobs have a raid icon, no other mob is marked. Icons you set by hand count too. Counts for boss adds, trash and enemies under the mouse.",
+			min = 1, max = 8, step = 1,
+			get = function() return M.db.profile.max end,
+			set = function(v) M.db.profile.max = v end,
+		},
 		-- a line of text in the options window; the command line does not list it. 1.14.2 only: is the proxy patch active
-		selector = Compat:ExactTargetingLine(2),
+		selector = Compat:ExactTargetingLine(6),
 	},
 }
 
@@ -79,6 +216,8 @@ local SETTLE = 1     -- seconds between the last claim and the first mark of its
 local TAKEOVER = 3
 local RETRY = 5     -- seconds until the selector tries a mob again that it did not reach
 local SLOT = 2       -- the boss slot of this addon (EnemyFramesKronos uses 1)
+local FORGET = 300   -- seconds until an icon on a mob that is no boss add is forgotten when nothing was seen of it
+local KILLED = 3     -- 1.12.1: a death line belongs to a marked trash mob seen this many seconds ago at most
 local SYNC_CLAIM = "BWK5AddMarks"
 local SYNC_OFF = "BWK5AddMarksOff"
 
@@ -100,7 +239,10 @@ local S = {
 	started = false,  -- the option is on
 	watching = false, -- a boss module with an add list runs in this zone
 	act = false,      -- and this player is in a raid as leader or assistant
-	names = {},       -- [mob name] = true: the adds to mark
+	names = {},       -- [mob name] = true: the adds to mark, and the trash mobs of the list that were seen
+	trash = nil,      -- [mob name in small letters] = true: the trash list, nil when it is empty
+	fromTrash = {},   -- [mob name] = true: this name in names is from the trash list
+	zone = nil,       -- the zone of the last look at the boss modules
 	deathText = {},   -- 1.12.1: [death line of the combat log] = mob name
 	held = {},        -- [icon] = {id, name, at, seen}: who has the icon. id: the GUID on 1.14.2; on 1.12.1 the
 	                  -- name for a player and false for a mob. at: when it was given or first seen, seen: when
@@ -126,6 +268,39 @@ local function Bare(name)
 	local dash = string.find(name, "-", 1, true)
 	if dash then return string.sub(name, 1, dash - 1) end
 	return name
+end
+
+------------------------------
+--      Who gets an icon    --
+------------------------------
+
+local function AddName(name)
+	S.names[name] = true
+	if vanilla then
+		S.deathText[string.format(UNITDIESOTHER, name)] = name
+		S.deathText[string.format(SELFKILLOTHER, name)] = name
+		S.deathText[string.format(UNITDESTROYEDOTHER, name)] = name
+	end
+end
+
+-- Is this a mob to mark? A trash mob of the list goes in S.names with its real name when it is seen first.
+local function Wanted(name)
+	if S.names[name] then return true end
+	if not S.trash or not S.trash[string.lower(name)] then return false end
+	AddName(name)
+	S.fromTrash[name] = true
+	return true
+end
+
+-- The icons in use, first to last, and how many mobs may have one. Plugins\RaidTargets.lua uses it too.
+function M:Icons()
+	local all = self.ReadIcons(self.db.profile.icons)
+	local list = {}
+	local i
+	for i = 1, table.getn(all) do
+		if all[i][2] then table.insert(list, all[i][1]) end
+	end
+	return list, self.db.profile.max or 8
 end
 
 ------------------------------
@@ -211,25 +386,43 @@ local function Shown(icon, id, name, isDead, now)
 	if id and S.known[id] then Unknow(id) end
 end
 
--- The highest icon that is on nobody, or nil. 1.12.1 only: a mob has no id there, so when all eight are on
--- record an icon comes back with a death line: the icon of a mob of the dead mob's name that is not in sight
--- alive now and was not seen alive since that line. A mob that is being killed is in sight until it dies, so of
--- several the one seen last is taken. take: that death line is used up.
-local function FreeIcon(now, take)
+local function OnMob(h)
+	if vanilla then return not h.id end
+	return not (h.id and string.find(h.id, "^Player%-"))
+end
+
+-- The first icon in use that is on nobody, or nil; also nil while the most mobs that may have an icon have one.
+-- 1.12.1 only: a mob has no id there, so when there is none an icon comes back with a death line: the icon of a
+-- mob of the dead mob's name that is not in sight alive now and was not seen alive since that line. A mob that is
+-- being killed is in sight until it dies, so of several the one seen last is taken. That death line is used up.
+local function FreeIcon(now)
+	local list, max = M:Icons()
+	local use = {}
 	local i
-	for i = 8, 1, -1 do
-		if not S.held[i] then return i end
-	end
-	if not vanilla then return nil end
-	local best
-	for i = 8, 1, -1 do
-		local h = S.held[i]
-		if not h.id and h.seen ~= now and DeathSince(h.name, h.seen) and (not best or h.seen > S.held[best].seen) then
-			best = i
+	for i = 1, table.getn(list) do use[list[i]] = true end
+	while true do
+		local free
+		for i = 1, table.getn(list) do
+			if not free and not S.held[list[i]] then free = list[i] end
 		end
+		local marked = 0
+		for i = 1, 8 do
+			if S.held[i] and OnMob(S.held[i]) then marked = marked + 1 end
+		end
+		if free and marked < max then return free end
+		if not vanilla then return nil end
+		local best
+		for i = 8, 1, -1 do
+			local h = S.held[i]
+			if h and not h.id and h.seen ~= now and (use[i] or marked >= max) and DeathSince(h.name, h.seen)
+				and (not best or h.seen > S.held[best].seen) then
+				best = i
+			end
+		end
+		if not best then return nil end
+		DeathSince(S.held[best].name, S.held[best].seen, true)
+		S.held[best] = nil
 	end
-	if best and take then DeathSince(S.held[best].name, S.held[best].seen, true) end
-	return best
 end
 
 ------------------------------
@@ -286,7 +479,7 @@ local function Look(unit, now)
 	else
 		Drop(id)
 	end
-	if icon or isDead or player or not S.names[name] or UnitPlayerControlled(unit) then return nil end
+	if icon or isDead or player or not Wanted(name) or UnitPlayerControlled(unit) then return nil end
 	return name, id
 end
 
@@ -315,7 +508,7 @@ local function Waiting(now)
 			if unit and UnitExists(unit) then
 				-- the mob is a unit now: read it, and mark it when it is an add that still needs an icon
 				local name, id = Look(unit, now)
-				local icon = name and id == p.id and FreeIcon(now, false)
+				local icon = name and id == p.id and FreeIcon(now)
 				if not icon then
 					-- alive and without icon, but not to mark now (a player controls it): later again
 					if not name and not GetRaidTargetIndex(unit) and not UnitIsDead(unit) then S.failed[p.id] = now end
@@ -395,12 +588,34 @@ end
 
 -- True: this add gets its icon from here.
 function M:Wants(name)
-	return S.act and S.names[name] or false
+	return S.act and Wanted(name) or false
 end
 
 ------------------------------
 --      Looking and marking --
 ------------------------------
+
+-- Looks at every unit: the icons in use, and the first add without one (its unit, name and id).
+local function LookAll(now)
+	local unit, name, id
+	local a, b = Look("target", now)
+	if a then unit, name, id = "target", a, b end
+	a, b = Look("mouseover", now)
+	if a and not unit then unit, name, id = "mouseover", a, b end
+	local i
+	for i = 1, Compat:GetRaidCount() do
+		a, b = Look(RAIDTARGET[i], now)
+		if a and not unit then unit, name, id = RAIDTARGET[i], a, b end
+		Look(RAID[i], now)
+	end
+	if not vanilla then
+		for i = 1, 40 do
+			a, b = Look(PLATE[i], now)
+			if a and b and S.selector then Know(b, a, now) end
+		end
+	end
+	return unit, name, id
+end
 
 function M:Scan()
 	if not S.started then return end
@@ -416,22 +631,13 @@ function M:Scan()
 	if not act then return end
 	if S.lib and not S.selector and S.lib.IsReady() then self:Selector() end
 
-	-- every unit: the icons in use, and the first add without one
-	local unit, name, id
-	local a, b = Look("target", now)
-	if a then unit, name, id = "target", a, b end
-	a, b = Look("mouseover", now)
-	if a and not unit then unit, name, id = "mouseover", a, b end
-	local i
-	for i = 1, n do
-		a, b = Look(RAIDTARGET[i], now)
-		if a and not unit then unit, name, id = RAIDTARGET[i], a, b end
-		Look(RAID[i], now)
-	end
-	if not vanilla then
-		for i = 1, 40 do
-			a, b = Look(PLATE[i], now)
-			if a and b and S.selector then Know(b, a, now) end
+	local unit, name, id = LookAll(now)
+	if S.trash then
+		-- the trash list works all night: an icon on a mob that went away must not stay in use
+		local i
+		for i = 1, 8 do
+			local h = S.held[i]
+			if h and now - h.seen > FORGET and (S.fromTrash[h.name] or not S.names[h.name]) then S.held[i] = nil end
 		end
 	end
 
@@ -442,7 +648,8 @@ function M:Scan()
 		id = S.queue[1]
 		name = id and S.known[id]
 	end
-	if not name or not FreeIcon(now, false) then
+	local icon = name and FreeIcon(now)
+	if not icon then
 		S.want, S.quiet = false, nil
 		return
 	end
@@ -458,7 +665,6 @@ function M:Scan()
 	if now - S.claimed < SETTLE then return end
 
 	if unit then
-		local icon = FreeIcon(now, true)
 		Send(unit, id, name, icon, now)
 		S.pending = {unit = unit, id = id, name = name, icon = icon, sent = true, at = now}
 		if id then Unknow(id) end
@@ -500,7 +706,7 @@ local function Logged(id, name, flags, now)
 	local p = S.pending
 	if p and p.id == id then return false end -- its icon is on the way
 	Drop(id)
-	return S.selector and S.names[name] and string.find(id, "^Creature%-") and Know(id, name, now) or false
+	return S.selector and Wanted(name) and string.find(id, "^Creature%-") and Know(id, name, now) or false
 end
 
 function M:COMBAT_LOG_EVENT_UNFILTERED()
@@ -526,8 +732,25 @@ function M:DeathLine(msg)
 		list = {}
 		S.deaths[name] = list
 	end
-	table.insert(list, GetTime())
+	local now = GetTime()
+	table.insert(list, now)
 	if table.getn(list) > 40 then table.remove(list, 1) end
+	if not S.fromTrash[name] then return end
+	-- trash: the icon comes free at once. When the dead mob is still in sight, the look frees it and uses up the line.
+	LookAll(now)
+	if not DeathSince(name, now) then return end
+	local best, i
+	for i = 1, 8 do
+		local h = S.held[i]
+		if h and not h.id and h.name == name and h.seen ~= now and now - h.seen <= KILLED
+			and (not best or h.seen > S.held[best].seen) then
+			best = i
+		end
+	end
+	if best then
+		DeathSince(name, now, true)
+		S.held[best] = nil
+	end
 end
 
 ------------------------------
@@ -616,29 +839,58 @@ function M:Watch(on)
 	end
 end
 
--- The adds to mark: the add lists of the running boss modules of this zone.
+-- The mobs to mark: the add lists of the running boss modules of this zone, and the trash list.
 function M:Modules()
 	if not S.started then return end
 	local zone = GetRealZoneText()
-	local names, texts, any = {}, {}, false
+	if S.trash and zone ~= S.zone then Forget() end
+	S.zone = zone
+	S.names, S.deathText, S.fromTrash, S.trash = {}, {}, {}, nil
+	local off = self.db.profile.bossoff or {}
+	local any = false
 	local name, module
 	for name, module in BigWigs:IterateModules() do
 		local mobs = module.markmobs
-		if mobs and module:IsBossModule() and BigWigs:IsModuleActive(module) and BigWigs:ZoneIsTrigger(module, zone) then
+		if mobs and module:IsBossModule() and not off[module.bossSync] and BigWigs:IsModuleActive(module)
+			and BigWigs:ZoneIsTrigger(module, zone) then
 			if type(mobs) == "string" then mobs = {mobs} end
 			for _, mob in pairs(mobs) do
-				names[mob] = true
+				AddName(mob)
 				any = true
-				if vanilla then
-					texts[string.format(UNITDIESOTHER, mob)] = mob
-					texts[string.format(SELFKILLOTHER, mob)] = mob
-					texts[string.format(UNITDESTROYEDOTHER, mob)] = mob
-				end
 			end
 		end
 	end
-	S.names, S.deathText = names, texts
+	local trash = self.db.profile.trash or {}
+	local i
+	for i = 1, table.getn(trash) do
+		if not S.trash then S.trash = {} end
+		S.trash[string.lower(trash[i])] = true
+		any = true
+	end
 	self:Watch(any)
+end
+
+-- The trash list. Capital letters make no difference, and a name is on it once.
+function M:AddTrash(name)
+	name = string.gsub(name or "", "^%s*(.-)%s*$", "%1")
+	if name == "" then return end
+	if not self.db.profile.trash then self.db.profile.trash = {} end
+	local trash = self.db.profile.trash
+	local i
+	for i = 1, table.getn(trash) do
+		if string.lower(trash[i]) == string.lower(name) then return end
+	end
+	table.insert(trash, name)
+	self:Modules()
+end
+
+function M:RemoveTrash(name)
+	local trash = self.db.profile.trash or {}
+	local i
+	for i = table.getn(trash), 1, -1 do
+		if trash[i] == name then table.remove(trash, i) end
+	end
+	self:Modules()
 end
 
 -- The boss module restarted (a wipe): nothing that was known about icons and adds holds any more.
@@ -674,7 +926,7 @@ function M:Stop()
 	self:CancelScheduledEvent("BigWigsAddMarksClaim")
 	self:CancelScheduledEvent("BigWigsAddMarksSelector")
 	S.started, S.selector, S.owner, S.claimed, S.asked = false, false, nil, 0, nil
-	S.names, S.deathText = {}, {}
+	S.names, S.deathText, S.fromTrash, S.trash, S.zone = {}, {}, {}, nil, nil
 end
 
 -- the option changed
