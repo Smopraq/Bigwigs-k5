@@ -10,6 +10,7 @@
 - Options window: Global scale and the Oldskool skin are at the top of Bars & colors, Glow color is on the Emphasize page, and the tooltip switches are under Minimap icon.
 - Options window: the help line at the bottom and the client line under the title are gone, so the menu and the pages show one more row.
 - Options window: the switches on the boss pages are written the same way everywhere, without typing errors and shorthand such as "BigIcon" and "MC".
+- Options window: "Running now" stands under the alerts of a boss, not above them, and the version number has no text behind it until it was compared with another player.
 - Options window: buttons that reset, delete or switch off are dark red, buttons that can't do anything are greyed out, and empty title rows are gone.
 - Options window: clearer names. "Disabled" on the warning sign and the proximity panel is now a "Show" switch, and "Transparency" is "Opacity". Your settings stay as they are.
 - Switches that did nothing now work: Ayamiss (Sacrifice), Qiraji Champion (Intimidating Shout), Anubisath Sentinel (Abilities), Captain Kromcrush (Retaliation, Adds, Fear), Baron Geddon (big icon), Patchwerk (Hateful Strike), Razuvious (Unbalancing Strike), Drakkisath (big icon), Mar'li (Poison Bolt Volley), Thekal (Force Punch, Tigers), Venoxis (Dead adds), Pull timer, Bombard Slime messages and World buff bars. If you had one of these off, it is really off now.

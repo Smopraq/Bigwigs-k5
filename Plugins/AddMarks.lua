@@ -203,8 +203,6 @@ M.consoleOptions = {
 			get = function() return M.db.profile.max end,
 			set = function(v) M.db.profile.max = v end,
 		},
-		-- a line of text in the options window; the command line does not list it. 1.14.2 only: is the proxy patch active
-		selector = Compat:ExactTargetingLine(6),
 	},
 }
 

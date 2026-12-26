@@ -2628,8 +2628,6 @@ function C:UpdateVersion()
 		text = "|cffff2020" .. text .. "   Outdated, " .. newer .. " is out. Update now!|r"
 	elseif newer == false then
 		text = text .. "   |cff40d060Up to date|r"
-	elseif version then
-		text = text .. "   Not compared yet"
 	end
 	frame.version:SetText(text)
 end

@@ -1094,12 +1094,19 @@ function BigWigs:RegisterModule(name, module)
 				type = "group",
 				name = name,
 				desc = string.format(L["Options for %s."], name),
+				-- The switches of the module itself stand under the alerts: negative orders come last, and "Boss death"
+				-- (-10) closes the alerts.
 				args = {
+					["moduleheader"] = {
+						type = "header",
+						name = "Boss module",
+						order = -5,
+					},
 					[L["toggle"]] = {
 						type = "toggle",
 						name = L["Active"],
 						guiName = "Running now",
-						order = 1,
+						order = -4,
 						desc = "On while this boss module runs. It starts by itself when you meet the boss. Switch it here to start or stop it by hand.",
 						get = function() return m.core:IsModuleActive(m) end,
 						set = function() m.core:ToggleModuleActive(m) end,
@@ -1107,7 +1114,7 @@ function BigWigs:RegisterModule(name, module)
 					[L["reboot"]] = {
 						type = "execute",
 						name = L["Reboot"],
-						order = 2,
+						order = -3,
 						desc = L["Reboot this module."],
 						func = function() m.core:TriggerEvent("BigWigs_RebootModule", m:ToString()) end,
 						hidden = function() return not m.core:IsModuleActive(m) end,
@@ -1116,7 +1123,7 @@ function BigWigs:RegisterModule(name, module)
 						type = "execute",
 						name = L["Reboot All"],
 						desc = L["Forces the module to reset for everyone in the raid.\n\n(Requires assistant or higher)"],
-						order = 3,
+						order = -2,
 						func = function() if BigWigsK5Compat:IsRaidLeaderOrOfficer() then m.core:TriggerEvent("BigWigs_SendSync", "RebootModule "..tostring(module)) end end,
 						hidden = function() return not m.core:IsModuleActive(m) end,
 					},
@@ -1124,7 +1131,7 @@ function BigWigs:RegisterModule(name, module)
 						type = "toggle",
 						name = L["Debugging"],
 						desc = L["Show debug messages."],
-						order = 4,
+						order = -1,
 						get = function() return m:IsDebugging() end,
 						set = function(v) m:SetDebugging(v) end,
 						hidden = function() return not m:IsDebugging() and not BigWigs:IsDebugging() end,
@@ -1152,7 +1159,7 @@ function BigWigs:RegisterModule(name, module)
 					if l:HasTranslation(v.."_validate") then
 						cons.args[l[v.."_cmd"]] = {
 							type = "text",
-							order = v == "bosskill" and -1 or x,
+							order = v == "bosskill" and -10 or x,
 							name = l[v.."_name"],
 							desc = l[v.."_desc"],
 							get = function() return m.db.profile[val] end,
@@ -1162,7 +1169,7 @@ function BigWigs:RegisterModule(name, module)
 					else
 						cons.args[l[v.."_cmd"]] = {
 							type = "toggle",
-							order = v == "bosskill" and -1 or x,
+							order = v == "bosskill" and -10 or x,
 							name = l[v.."_name"],
 							desc = l[v.."_desc"],
 							get = function() return m.db.profile[val] end,
