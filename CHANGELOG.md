@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- New raid target bar (Raid tools, off by default): the raid icons that are on mobs, with the number of raid or party members targeting each. Left-click targets that mob, right-click puts that icon on your target. Raid leader and assistants can show all 8 icons to set marks; everybody else sees only the icons in use.
+- Raid target bar: "Mark enemies under the mouse" (off by default) gives an unmarked enemy under your mouse the next free icon. Raid leader and assistants only.
 - Boss timer log: saves one summary per fight instead of every cast: boss, date, attempt, length, kill or wipe, and for every boss spell the number of casts, the time of the first cast, the average, shortest and longest gap and the outliers with their time in the fight. Fights already saved are turned into summaries once. Whole raids are kept; when it is full, the oldest raid goes first.
 - Threat log (Plugins > Threat > Record threat log, off by default): records every raid boss fight, with boss, date and attempt. A line is written when the boss switches target, someone takes aggro, threat is reset or a number jumps, with the top 5 and your own threat. Each fight ends with a summary. Whole raids are kept; when it is full, the oldest raid goes first. No trash, no dungeons.
 - Threat log on Ragnaros: his target is read on every frame after his "By fire be purged" yell, and saved next to the players his knockback hit.

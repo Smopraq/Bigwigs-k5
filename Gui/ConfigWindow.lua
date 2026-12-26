@@ -214,7 +214,7 @@ end
 -- timer bars, the anchor boxes, the warning sign, the Proximity panel with its Frost Blast rows and the Loatheb
 -- consumable icons are drawn as the original BigWigs-Kronos drew them. The saved look settings (bar style and
 -- texture, sign style and size) are not changed, so the K5 look comes back as it was when the skin is switched off.
--- Bars, WarningSign, Proximity and FrostBlast each have an ApplySkin method that puts their frames in the
+-- Bars, WarningSign, Proximity, FrostBlast and RaidTargets each have an ApplySkin method that puts their frames in the
 -- current look.
 
 function C.Oldskool()
@@ -334,8 +334,8 @@ do
 	-- Puts every frame in the current look: the anchor boxes here, the rest in their plugins.
 	function C.ApplyAllSkins()
 		for i = 1, table.getn(boxes) do Skin(boxes[i]) end
-		local list = {BigWigsBars, BigWigsWarningSign, BigWigsProximity, BigWigsFrostBlast}
-		for i = 1, 4 do
+		local list = {BigWigsBars, BigWigsWarningSign, BigWigsProximity, BigWigsFrostBlast, BigWigsRaidTargets}
+		for i = 1, 5 do
 			local p = list[i]
 			if p and p.db and p.ApplySkin then p:ApplySkin() end
 		end
@@ -371,8 +371,8 @@ end
 
 function C.ApplyAllScales()
 	-- The Frost Blast list is a section of the Proximity panel and scales with it.
-	local list = {BigWigsBars, BigWigsMessages, BigWigsWarningSign, BigWigsProximity, BigWigsThreat, BigWigsRes}
-	for i = 1, 6 do
+	local list = {BigWigsBars, BigWigsMessages, BigWigsWarningSign, BigWigsProximity, BigWigsThreat, BigWigsRes, BigWigsRaidTargets}
+	for i = 1, 7 do
 		local p = list[i]
 		if p and p.db and p.ApplyScale then p:ApplyScale() end
 	end
@@ -1269,8 +1269,9 @@ local PLUGIN_PAGES = {
 		{"BigWigsWarningSign", "Warning sign"},
 		{"BigWigsBossBlock", "Chat filter"},
 	}},
-	{id = "raidtools", label = "Raid tools", desc = "Raid icons, boss adds, pull timer, the proximity panel with its Frost Blast list, the res panel, the heal sender and raid checks.", members = {
+	{id = "raidtools", label = "Raid tools", desc = "Raid icons, the raid target bar, boss adds, pull timer, the proximity panel with its Frost Blast list, the res panel, the heal sender and raid checks.", members = {
 		{"BigWigsRaidIcon", "Raid icons"},
+		{"BigWigsRaidTargets", "Raid target bar"},
 		{"BigWigsAddMarks", "Boss adds"},
 		{"BigWigsPulltimer", "Pull timer"},
 		{"BigWigsProximity", "Proximity and Frost Blast"},

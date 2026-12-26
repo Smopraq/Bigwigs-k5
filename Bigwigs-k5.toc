@@ -80,6 +80,7 @@ Plugins\HealSender.lua
 Plugins\Pulltimer.lua
 Plugins\RaidIcon.lua
 Plugins\AddMarks.lua
+Plugins\RaidTargets.lua
 Plugins\RaidWarn.lua
 Plugins\Range.lua
 Plugins\SewageSlime.lua

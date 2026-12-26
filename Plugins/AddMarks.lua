@@ -405,6 +405,19 @@ function M:CHAT_MSG_ADDON(prefix)
 	end
 end
 
+-- For the raid target bar (Plugins\RaidTargets.lua). Its click needs its mob to be the only one in a boss slot, so
+-- the selector gives up its slot when the mouse comes on the bar and leaves it alone until the mouse is gone.
+M.HideBossFrames = HideBossFrames
+
+function M:FreeSlot()
+	if S.pending and S.pending.slot then EndJob() end
+end
+
+-- True: this add gets its icon from here.
+function M:Wants(name)
+	return S.act and S.names[name] or false
+end
+
 ------------------------------
 --      Looking and marking --
 ------------------------------
@@ -469,7 +482,7 @@ function M:Scan()
 		Send(unit, id, name, icon, now)
 		S.pending = {unit = unit, id = id, name = name, icon = icon, sent = true, at = now}
 		if id then Unknow(id) end
-	elseif S.lib.Set(SLOT, id) ~= false then
+	elseif not (BigWigsRaidTargets and BigWigsRaidTargets:UsesSlot()) and S.lib.Set(SLOT, id) ~= false then
 		S.pending = {slot = true, id = id, name = name, sent = false, at = now}
 	end
 end
