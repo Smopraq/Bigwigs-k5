@@ -957,6 +957,9 @@ for r = 1, table.getn(BOSS_ORDER) do
 	end
 end
 
+-- Raid number * 100 + place in the raid, nil for a boss that is in no list. name: module.bossSync
+function C.BossRank(name) return bossRankByEnglish[name] end
+
 -- Rank of each boss option group, keyed by its display name (the module name, which is the
 -- translated boss name: Core.lua ModuleDeclaration and RegisterModule).
 local function BossRanksByName()
@@ -1011,9 +1014,10 @@ local function SortKeys(a, b)
 	return tostring(a) < tostring(b)
 end
 
+-- guiArgs: a function that makes the rows of this window, for a page whose rows change (Plugins\AddMarks.lua).
 local function Children(node)
 	local list = {}
-	local args = node.opt.args
+	local args = node.opt.guiArgs and node.opt.guiArgs() or node.opt.args
 	if type(args) ~= "table" then return list end
 	local keys = {}
 	for k, v in pairs(args) do
@@ -1270,10 +1274,10 @@ local PLUGIN_PAGES = {
 		{"BigWigsWarningSign", "Warning sign"},
 		{"BigWigsBossBlock", "Chat filter"},
 	}},
-	{id = "raidmarks", label = "Raid marks", desc = "Raid icons on players, the raid target bar and the marks on boss adds.", members = {
+	{id = "raidmarks", label = "Raid marks", desc = "Raid icons on players, the raid target bar and the automarker for boss adds and trash.", members = {
 		{"BigWigsRaidIcon", "Raid icons"},
 		{"BigWigsRaidTargets", "Raid target bar"},
-		{"BigWigsAddMarks", "Boss adds"},
+		{"BigWigsAddMarks", "Automarker"},
 	}},
 	{id = "panels", label = "Panels", desc = "The proximity panel with its Frost Blast list, and the res panel.", members = {
 		{"BigWigsProximity", "Proximity"},
@@ -1557,6 +1561,94 @@ local function RowClick(row)
 	end
 end
 
+-- The raid icons in a row, first to last (a "text" option with icons = the function that reads its value). A click
+-- turns an icon off (faded) or on. Dragging one moves it: it changes places as soon as the mouse is over another.
+local ICON_CELL = CONTROL_W / 8
+local function CreateIconStrip(row)
+	local strip = CreateFrame("Frame", nil, row)
+	strip:SetWidth(CONTROL_W) strip:SetHeight(24)
+	strip:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+	strip.cells = {}
+
+	strip.Paint = function()
+		strip.list = row.node.opt.icons(NodeGet(row.node))
+		for k = 1, 8 do
+			local c = strip.cells[k]
+			local icon = strip.list[k][1]
+			local col = math.floor((icon - 1) / 4)
+			local x = icon - 1 - col * 4
+			c.icon:SetTexCoord(x / 4, (x + 1) / 4, col / 4, (col + 1) / 4)
+			c.icon:SetAlpha(strip.list[k][2] and 1 or 0.2)
+			if strip.from == k then c.hl:Show() elseif strip.from then c.hl:Hide() end
+		end
+	end
+
+	local function Save()
+		local text = ""
+		for k = 1, 8 do
+			text = text .. (strip.list[k][2] and "" or "-") .. strip.list[k][1]
+		end
+		NodeSet(row.node, text)
+		strip.Paint()
+	end
+
+	local function Drag()
+		local x = GetCursorPosition() / strip:GetEffectiveScale() - strip:GetLeft()
+		local to = math.floor(x / ICON_CELL) + 1
+		if to < 1 then to = 1 elseif to > 8 then to = 8 end
+		if to == strip.from then return end
+		local item = table.remove(strip.list, strip.from)
+		table.insert(strip.list, to, item)
+		strip.from = to
+		strip.moved = true
+		Save()
+	end
+
+	local function Stop()
+		if not strip.from then return end
+		strip.from = nil
+		strip:SetScript("OnUpdate", nil)
+		for k = 1, 8 do strip.cells[k].hl:Hide() end
+	end
+	strip:SetScript("OnHide", Stop)
+
+	for n = 1, 8 do
+		local k = n
+		local c = CreateFrame("Button", nil, strip)
+		strip.cells[k] = c
+		c:SetWidth(ICON_CELL) c:SetHeight(24)
+		c:SetPoint("LEFT", strip, "LEFT", (k - 1) * ICON_CELL, 0)
+		c.hl = Tex(c, "BACKGROUND", COLOR.accent, 0.25)
+		c.hl:SetAllPoints(c)
+		c.hl:Hide()
+		c.icon = c:CreateTexture(nil, "ARTWORK")
+		c.icon:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+		c.icon:SetWidth(18) c.icon:SetHeight(18)
+		c.icon:SetPoint("CENTER", c, "CENTER", 0, 0)
+		c:SetScript("OnMouseDown", function(a1, a2)
+			if (a2 or arg1) ~= "LeftButton" or row.disabled then return end
+			strip.from = k
+			strip.moved = nil
+			strip:SetScript("OnUpdate", Drag)
+		end)
+		c:SetScript("OnMouseUp", Stop)
+		c:SetScript("OnClick", function()
+			if strip.moved or row.disabled then return end
+			strip.list[k][2] = not strip.list[k][2]
+			Save()
+		end)
+		c:SetScript("OnEnter", function()
+			if not strip.from then c.hl:Show() end
+			ShowTip(row, row.tipTitle, row.tipText)
+		end)
+		c:SetScript("OnLeave", function()
+			if not strip.from then c.hl:Hide() end
+			HideTip()
+		end)
+	end
+	return strip
+end
+
 local function CreateRow(parent, i)
 	local row = CreateFrame("Button", nil, parent)
 	row:SetHeight(ROW_H)
@@ -1685,6 +1777,7 @@ local function CreateRow(parent, i)
 		C:Refresh()
 	end)
 	row.edit = eb
+	row.icons = CreateIconStrip(row)
 
 	-- arrow for sub groups
 	row.arrow = Text(row, GameFontNormal)
@@ -1715,7 +1808,7 @@ end
 
 local function HideControls(row)
 	row.switch:Hide() row.button:Hide() row.slider:Hide() row.slider.value:Hide()
-	row.swatch:Hide() row.choice:Hide() row.edit:Hide() row.arrow:Hide() row.line:Hide()
+	row.swatch:Hide() row.choice:Hide() row.edit:Hide() row.arrow:Hide() row.line:Hide() row.icons:Hide()
 	row.label:SetPoint("RIGHT", row, "RIGHT", -(CONTROL_W + 24), 0)
 	row.label:SetFontObject(GameFontHighlight)
 	SetColor(row.label, COLOR.text)
@@ -1776,8 +1869,16 @@ local function RenderRow(row, node)
 			row.switch.knob:SetPoint("LEFT", row.switch, "LEFT", 2, 0)
 		end
 	elseif t == "execute" then
-		row.label:SetText("")
-		row.button.text:SetText(name)
+		row.button:ClearAllPoints()
+		if opt.button then -- a name with a small button on the right, for example a list entry with "Remove"
+			row.button:SetWidth(80)
+			row.button:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+		else
+			row.label:SetText("")
+			row.button:SetWidth(230)
+			row.button:SetPoint("LEFT", row, "LEFT", 8, 0)
+		end
+		row.button.text:SetText(opt.button or name)
 		row.button.tipTitle, row.button.tipText = name, opt.desc
 		if opt.danger then -- resets, deletes or switches off
 			Solid(row.button.bg, COLOR.danger[1], COLOR.danger[2], COLOR.danger[3], 1)
@@ -1805,7 +1906,10 @@ local function RenderRow(row, node)
 		Solid(row.swatch.fill, r or 1, g or 1, b or 1, 1)
 		row.swatch:Show()
 	elseif t == "text" then
-		if type(opt.validate) == "table" then
+		if opt.icons then
+			row.icons.Paint()
+			row.icons:Show()
+		elseif type(opt.validate) == "table" then
 			row.choice.text:SetText(ChoiceLabel(opt.validate, NodeGet(node)))
 			row.choice:Show()
 		else
