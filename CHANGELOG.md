@@ -1,129 +1,204 @@
 # Changelog
 
 ## 3.0.9
-- Automarker (Raid marks): choose the order of the raid icons, which of the 8 are used and how many mobs are marked at most. This also counts for "Mark enemies under the mouse". Boss adds can be switched off per boss, and trash mobs you put on a list (your target, or a typed name) are marked too. If you change nothing, it works as before.
-- Raid target bar: enemies under the mouse can be marked only while you hold Ctrl, Alt or Shift.
-- New, 1.14.2 only: optional exact targeting. With the proxy patch (folder `proxy-patch`, a separate download) a click on the raid target bar targets the exact mob, and boss adds nobody targets get marked too. Raid marks in the options window shows whether it is active. 1.12.1 players don't need it.
-- Options window: new look. Nothing scrolls any more: long pages have tabs, a choice list shows every choice at once, and the menu fits as a whole. A raid opens on a boss, with its other bosses in a list beside the options. The deviation log is a table. The victory sounds have readable names. The "Running now" switch is gone from the boss pages: a boss module starts by itself. Bars & colors shows sample bars that follow your bar settings. Oldskool skin and Global scale are there too.
-- Options window: "Raid tools" is split into Raid marks, Panels, Raid timers and Group checks. World buffs and Bombard Slime moved to Raid timers. The Plugins pages now stand above the bosses, and the menu text is larger.
-- Options window: all timer bar colors are on one page, the threat options are grouped into Panel and Warnings, and choosing a profile is on the Profiles page with export and import.
-- Options window: the General page no longer shows the same switch twice, and Config mode is only the button at the top. Debugging and About are still there in chat: `/bw debug` and `/bw about`.
-- Options window: buttons that reset, delete or switch off are dark red, buttons that can't do anything are greyed out, and empty title rows are gone.
-- Options window: clearer names. "Disabled" on the warning sign and the proximity panel is now a "Show" switch, and "Transparency" is "Opacity". Your settings stay as they are.
-- Switches that did nothing now work: Ayamiss (Sacrifice), Qiraji Champion (Intimidating Shout), Anubisath Sentinel (Abilities), Captain Kromcrush (Retaliation, Adds, Fear), Baron Geddon (big icon), Patchwerk (Hateful Strike), Razuvious (Unbalancing Strike), Drakkisath (big icon), Mar'li (Poison Bolt Volley), Thekal (Force Punch, Tigers), Venoxis (Dead adds), Pull timer, Bombard Slime messages and World buff bars. If you had one of these off, it is really off now.
-- Removed switches that had nothing behind them: Ayamiss "Place icon", Heigan "Engage Alert", C'Thun "Dark Glare Group Warning", and Kel'Thuzad's second Detonate icon switch.
-- Combat log range: the sliders show the range that is set. They always showed 195.
-- Firemaw: his options no longer name Flamegor, and the two "Taunt big icon alert" switches have their own names.
-- Options window: shows the version number next to the title, and whether it is outdated. Players with Big Wigs K5 tell each other their version in the guild and in the group; a newer one is remembered until you update.
-- The version number is also printed in chat when the addon loads. When it is outdated, chat and the options window say so in red: "Update now!"
-- Proximity: set the distance yourself, from 10 to 30 yards. Click the distance on the panel and type it, or use the Distance bar on the options page (Panels). `/bwp` still opens and closes the panel.
-- Proximity: during Ragnaros (20 yards), Sapphiron and Kel'Thuzad (11) the distance cannot be lower than that. A higher one is kept, and your own distance comes back after the fight.
-- Proximity: more distances can be measured. 1.12.1 with SuperWoW measures every yard, 1.14.2 also 18, 23 and 28. Any other distance is checked at the next one up.
-- New raid target bar (Raid marks, off by default): the raid icons that are on mobs, with the number of raid or party members targeting each. Left-click targets that mob, right-click puts that icon on your target. Raid leader and assistants can show all 8 icons to set marks; everybody else sees only the icons in use.
-- Raid target bar: "Mark enemies under the mouse" (off by default) gives an unmarked enemy under your mouse the next free icon. Raid leader and assistants only.
-- Boss timer log: saves one summary per fight instead of every cast: boss, date, attempt, length, kill or wipe, and for every boss spell the number of casts, the time of the first cast, the average, shortest and longest gap and the outliers with their time in the fight. Fights already saved are turned into summaries once. Whole raids are kept; when it is full, the oldest raid goes first.
-- Threat log (Plugins > Threat > Record threat log, off by default): records every raid boss fight, with boss, date and attempt. A line is written when the boss switches target, someone takes aggro, threat is reset or a number jumps, with the top 5 and your own threat. Each fight ends with a summary. Whole raids are kept; when it is full, the oldest raid goes first. No trash, no dungeons.
-- Threat log on Ragnaros: his target is read on every frame after his "By fire be purged" yell, and saved next to the players his knockback hit.
-- Synced boss bars: the real cast governs the bar. When your own client sees the cast, the bar restarts from it and no earlier sync can block that. When it does not, the syncs of two or more raid members that arrive together move the bar. One stray sync, or syncs that come sooner than the shortest real gap in the logs, never move it.
-- Ragnaros: the first knockback bar starts from his first melee hit, whoever has him targeted. After he comes back up, the bar goes on from the time that was left when he submerged.
-- Baron Geddon: Ignite Mana, Inferno and Living Bomb bars restart on the cast and run from the earliest to the latest moment seen in the logs. The first and the next Ignite Mana times are no longer swapped.
-- Shazzrah: the Counterspell bar restarts on every cast on 1.14.2, not only when he interrupts somebody; Counterspell and Curse have a from-to window.
-- Lucifron and Gehennas: the Curse bars restart on the cast and have a from-to window; Lucifron's first Curse and Doom come at the right time.
-- Vaelastrasz and Broodlord: Cleave, Tail Sweep, Blast Wave and Knock Away bars restart on the cast; Cleave, Blast Wave and Knock Away have a from-to window.
-- Flamegor: the first and the next Frenzy come at the right time; the Fire Nova bar runs the 2 seconds from a Frenzy to its Fire Nova and stops when the Frenzy is removed.
+
+### Boss timers
+- Boss bars now follow the real cast. If you see the boss cast something, your bar restarts at that moment. If you are too far away to see it, the bar only moves when at least two raid members saw the cast at about the same time. One wrong message from someone else can no longer throw off your bar.
+- Many bars now show the earliest and the latest moment a spell can come, because bosses don't cast on an exact clock.
+- Ragnaros: the first knockback bar starts at his first melee hit. When he comes back up, the bar continues with the time that was left when he went under.
+- Baron Geddon: the Ignite Mana, Inferno and Living Bomb bars restart at every cast and show the earliest and latest moment. The times for the first and the later Ignite Mana were swapped; that is fixed.
+- Shazzrah: on 1.14.2 the Counterspell bar restarts at every Counterspell, not only when it interrupts someone. The Counterspell and Curse bars show the earliest and latest moment.
+- Lucifron and Gehennas: the Curse bars restart at every cast and show the earliest and latest moment. Lucifron's first Curse and first Doom now come at the right time.
+- Sulfuron: the Flame Spear bar works now. It never showed up before.
 - Razorgore: in phase 2 the Fireball Volley, Conflagration and War Stomp bars start again after every cast.
-- Chromaggus: the vulnerability bar has a from-to window of 17 to 25 seconds.
-- Onyxia: the Knock Away bar starts only from a real Knock Away and no longer repeats by itself.
-- Timer deviations: only bars that count down to a boss's next cast are judged, and the log keeps one summary line per bar per raid instead of every flag.
-- Bars stop when the thing they track is gone: boss, debuff, battleground, resurrection, crowd control, Tranq and portal bars stop when you leave their zone. World buffs, the queue pop, pull and custom timers and the Fear Ward cooldown keep running.
-- Boss modules only run in their own zone, so a fight you left no longer restarts its bars or its log from outside. Ignite, crowd control, Tranq, tank cooldown and portal bars only start for raid members in your zone.
-- Bars with a time range ("Fear" between 20 and 30 seconds) now stop with the other boss bars on a wipe or a kill.
-- Tranquilizing Shot: the 20 second cooldown bars show for every hunter near you, on every Frenzy boss, also when that hunter does not run Big Wigs. A resisted or missed shot is announced and starts the bar too.
-- Every bar and alert that listens to a yell, emote, system or combat text now reads the words that carry the meaning ("under attack" + the tower name) instead of an exact copy of the text. Capitals, punctuation and extra spaces no longer stop a trigger.
-- Sulfuron: the Flame Spear bar works (its trigger never read the text).
-- Threat meter: a bear with Feral Instinct counts 1.45 times its damage, not 1.495. The talent adds to the Bear Form bonus.
-- Threat meter: a druid's form is read from the rage or energy bar, so Cat Form is right for a druid without Aquatic Form.
-- Threat meter: Righteous Fury now also raises the threat of a paladin's own heals.
-- Threat meter: talents and set bonuses use the values of the game's spell data: Improved Tranquility 50% per rank, Shadow Affinity 8/16/25%, Improved Righteous Fury 16/33/50%, Netherwind takes 20 from a Fireball, a critical Immolate with Plagueheart is lowered twice.
-- Threat meter: Silent Resolve no longer lowers Fire, Frost and Nature wand shots; Shadow Affinity no longer lowers wand shots and Mana Burn.
-- Threat meter, 1.14.2: after a reload in the middle of a fight, a player without a threat meter now gets the server's number on the main list too, when you are the only Big Wigs player.
+- Vaelastrasz and Broodlord: the Cleave, Tail Sweep, Blast Wave and Knock Away bars restart at every cast. Vaelastrasz's Cleave and Broodlord's Blast Wave and Knock Away show the earliest and latest moment.
+- Flamegor: the Frenzy bars come at the right time. The Fire Nova bar now counts the 2 seconds from a Frenzy to the Fire Nova, and stops when the Frenzy is removed.
+- Chromaggus: the vulnerability bar shows that the next change comes after 17 to 25 seconds.
+- Onyxia: the Knock Away bar only starts after a real Knock Away and no longer repeats by itself.
+- Tranquilizing Shot: you now see the 20 second cooldown of every hunter near you, on every boss with a Frenzy, even if that hunter doesn't use Big Wigs. A shot that misses or is resisted is announced and starts the cooldown bar too.
+- Bars disappear when you no longer need them. Boss, debuff, battleground, resurrection, crowd control, Tranquilizing Shot and portal bars stop when you leave the zone. World buffs, the battleground queue, pull and custom timers and the Fear Ward cooldown keep running.
+- A fight you have left no longer brings its bars back while you are somewhere else. Ignite, crowd control, Tranquilizing Shot, tank cooldown and portal bars only start for raid members in your own zone.
+- Bars that show an earliest and latest moment now also stop after a wipe or a kill.
+- Bars and alerts no longer miss a boss yell or game message because of a capital letter, a comma or an extra space. This also fixes the capture bars in Alterac Valley, which never started.
+
+### Raid icons
+- New: Big Wigs can put raid icons on boss adds for you (the Automarker, on the Raid marks page, off by default). You need to be raid leader or assistant. You choose the order of the icons, which of the 8 are used and how many mobs get one. You can switch it off for single bosses, and add your own list of trash mobs, by target or by name.
+- New: the raid target bar (Raid marks page, off by default). It shows which raid icons are in use and how many players target each of those mobs. Left-click an icon to target that mob, right-click to put that icon on your target. The raid leader and assistants can show all 8 icons to set marks; everybody else only sees the ones in use.
+- The raid target bar can also mark the enemy under your mouse with the next free icon, always or only while you hold Ctrl, Alt or Shift. This is off by default and only for the raid leader and assistants. It uses the icons you chose for the Automarker.
+- Optional, only for 1.14.2: with the proxy patch (a separate download, in the folder `proxy-patch`), clicking the raid target bar always targets the exact mob, and boss adds that nobody targets get an icon too. Without the patch, a click during a fight on 1.14.2 targets the nearest mob with that name. The Raid marks page shows whether the patch is active. On 1.12.1 you don't need it.
+
+### Options window
+- The window has a new look and you no longer have to scroll. Long pages have tabs, and lists show all their choices at once.
+- Open a raid and you go straight to a boss, with the other bosses of that raid in a list next to it.
+- The Bars & colors page shows sample bars that change along with your settings. The Oldskool skin (the look of the original BigWigs) and the Global scale are on that page too. All timer bar colors are together on one page.
+- "Raid tools" is now split into Raid marks, Panels, Raid timers and Group checks. World buffs and Bombard Slime are under Raid timers. The Plugins pages are above the bosses, and the menu text is larger.
+- The threat options are grouped into Panel and Warnings. You choose your profile on the Profiles page, together with export and import.
+- The "Running now" switch is gone from the boss pages, because boss alerts start by themselves. The General page no longer shows the same switch twice, and Config mode is now only the button at the top. Debugging and About are still there in chat: `/bw debug` and `/bw about`.
+- Clearer names: "Disabled" on the warning sign and the proximity panel is now a "Show" switch, "Transparency" is called "Opacity", and the victory sounds have readable names. Your settings stay as they are.
+- Buttons that reset, delete or switch something off are dark red. Buttons you can't use right now are grey. Empty title rows are gone.
+
+### Outdated version warning
+- Big Wigs now tells you when your version is outdated, in red, in chat and in the options window. It learns this from other Big Wigs K5 players in your guild and group, and remembers it until you update.
+- Your version number is shown in chat when you log in and at the top of the options window.
+
+### Proximity
+- You can now set the distance yourself, from 10 to 30 yards. Click the distance on the panel and type a number, or use the Distance bar in the options (Panels). `/bwp` still opens and closes the panel.
+- On Ragnaros the distance can't go below 20 yards, and on Sapphiron and Kel'Thuzad not below 11. If yours is higher it stays, and your own distance comes back after the fight.
+- More distances can be measured: every yard on 1.12.1 with SuperWoW, and also 18, 23 and 28 yards on 1.14.2. If your game can't measure the distance you picked, the next higher one is used.
+
+### Threat meter
+- Druids who never learned Aquatic Form now get the right threat in Cat Form.
+- Druids with Feral Instinct no longer show a little too much threat in Bear Form.
+- Paladins: Righteous Fury now also counts for the threat of your own heals.
+- Priests: Silent Resolve no longer lowers the threat of Fire, Frost and Nature wands. Shadow Affinity no longer lowers the threat of wands and Mana Burn.
+- These talents and set bonuses now use the game's own numbers: Improved Tranquility, Shadow Affinity, Improved Righteous Fury, the mage set Netherwind (Fireball) and the warlock set Plagueheart (critical Immolates).
+- 1.14.2: if you are the only one with Big Wigs and reload during a fight, the main list now also shows the server's number for players without a threat meter.
+
+### Switches that now work
+- These switches did nothing before. If you had one of them off, it is really off now:
+  - Molten Core and Blackrock Spire: Baron Geddon (big icon), Drakkisath (big icon)
+  - Dire Maul: Captain Kromcrush (Retaliation, Adds, Fear)
+  - Zul'Gurub: Mar'li (Poison Bolt Volley), Thekal (Force Punch, Tigers), Venoxis (Dead adds)
+  - Ahn'Qiraj: Ayamiss (Sacrifice), Qiraji Champion (Intimidating Shout), Anubisath Sentinel (Abilities)
+  - Naxxramas: Patchwerk (Hateful Strike), Razuvious (Unbalancing Strike)
+  - Other: Pull timer, Bombard Slime messages, World buff bars
+- Switches that had nothing behind them are gone: Ayamiss "Place icon", Heigan "Engage Alert", C'Thun "Dark Glare Group Warning" and the second Detonate icon switch of Kel'Thuzad.
+
+### Fight logs
+- The boss timer log now saves one short summary per fight: boss, date, attempt, length, kill or wipe, and for every boss spell how often it came, when it first came and how much time was between casts. Fights you already saved are turned into summaries.
+- The threat log (Plugins > Threat > Record threat log, off by default) now records every raid boss fight. It notes when the boss switches target, someone takes aggro, threat is reset or somebody's threat jumps, with the top 5 and your own threat. Each fight ends with a summary. Trash and dungeons are not recorded.
+- On Ragnaros the threat log also notes who he turns to before a knockback, and who gets hit by it.
+- Both logs keep whole raids. When a log is full, the oldest raid is removed first.
+- The list of early and late timers (Timer deviations) only looks at bars for a boss's next cast. It is now a table with one line per bar per raid.
+
+### Small fixes
+- The combat log range sliders show the range you have set. They always showed 195.
+- Firemaw's options no longer say Flamegor, and the two switches that were both called "Taunt big icon alert" have their own names.
 
 ## 3.0.8
-- Threat meter: each bar is the player's share of pulling aggro (110% melee, 130% ranged, picked from each player's own last attack, not from distance). Above the tank means you pull aggro: your bar turns red, flashes and grows while the pull warning is on.
-- Threat meter: "Aggro on you!" for bosses only, "High threat: N%" for elites and bosses only, never sent as a raid warning; the percent no longer goes far above 100% while the holder keeps aggro. New aggro countdown, failed taunt and Salvation checks.
-- Threat meter: "Set MT" button (raid leader and assistants), "Set master target" in the target menu, and `/bmt`. KTM look as a second skin. The X now hides the panel until the next fight only.
-- Threat meter: Onyxia's Knock Away takes 25% threat, as on the server.
-- New res panel: res casts and Rebirth/Ankh cooldowns, shared with CT_RaidAssist and oRA2 users.
-- Transparency: Ctrl + mouse wheel over an anchor in config mode sets that section's opacity.
-- Proximity: `/bwp` opens the frame by hand, `/bwp <yards>` at 10, 11 or 30 yards; click the distance on the frame to change it. Opens on Ragnaros.
-- `/pull` starts the 10 second pull countdown.
-- New "Victory sound" choice on the Sounds page (default lekkerwinnen.mp3).
-- BWL: vulnerability callouts name the mob and carry its raid icon, once per mob; Chromaggus vulnerabilities and breath bars fixed; Razorgore egg counter reaches 30 and phase 2; Vaelastrasz bomb whispers go out once per bomb, only to the bombed player; Suppression Room rogue whispers once per device; Nefarian drakonid counter fixed and phase 1 Lord Victor bars.
-- 1.14.2: triggers that matched spell ids now match spell names (the client hands addons spell id 0): Razorgore, res panel, battleground power-ups, heal sender.
-- 1.14.2: combat lines with a school word ("Fire damage") now match their triggers.
-- Battlegrounds: all bars and timers stop when you leave a battleground.
-- Bars: a module that ends no longer removes other modules' bars; a module set up during combat engages.
-- Options: Drakkisath and Captain Kromcrush are listed under Upper Blackrock Spire and Dire Maul.
+
+### Threat meter
+- The bars now show how close each player is to pulling aggro: at 110% of the tank's threat in melee, at 130% at range. If your bar is above the tank's, you pull aggro. Your bar turns red, flashes and grows when you get too close, as long as the pull warning is on. Melee or ranged is decided by each player's last attack.
+- New warnings, each off until you switch it on: a countdown when you are about to pull aggro, a message when a taunt fails, and a check of who has Blessing of Salvation.
+- "Aggro on you!" only shows for bosses, and "High threat" only for elites and bosses. Both are only for you and never go out as a raid warning. The percentage no longer goes far above 100% while someone else still has aggro.
+- The raid leader and assistants can set the master target with the "Set MT" button, in the menu of your target, or with `/bmt`.
+- You can choose the look of KLH Threat Meter (KTM) as a second skin.
+- The X on the panel now only hides it until the next fight.
+- Onyxia's Knock Away now lowers threat by 25%, as on the server.
+
+### Blackwing Lair
+- Vulnerability messages name the mob and show its raid icon, once per mob.
+- Razorgore: the egg counter now reaches 30, and phase 2 is noticed.
+- Vaelastrasz: each bomb is whispered once, and only to the player who has it.
+- Suppression Room: rogues get one whisper per device.
+- Chromaggus: the vulnerability messages and breath bars are fixed.
+- Nefarian: the drakonid counter is fixed, and phase 1 has bars for Lord Victor Nefarius.
+
+### Other new things
+- New res panel: shows who is being resurrected and the cooldowns of Rebirth and Ankh. It works together with CT_RaidAssist and oRA2.
+- Proximity: `/bwp` opens the panel. `/bwp` with a number sets the distance to 10, 11 or 30 yards, and so does a click on the distance. The panel opens by itself on Ragnaros.
+- `/pull` starts a 10 second pull countdown.
+- Pick your victory sound on the Sounds page.
+- Make parts of the addon see-through: in config mode, hold Ctrl and use the mouse wheel over an anchor.
+
+### Small fixes
+- All battleground bars and timers stop when you leave the battleground.
+- When one boss or feature stops, it no longer removes the bars of the others. Boss bars also start if Big Wigs only notices the boss when you are already in combat, for example after a reload.
+- 1.14.2: several things that missed spells now see them: Razorgore, the res panel, battleground power-ups and sending your heals.
+- 1.14.2: alerts that depend on the kind of damage, such as Fire or Nature, now work.
+- Drakkisath is now listed under Upper Blackrock Spire and Captain Kromcrush under Dire Maul.
 
 ## 3.0.7
-- Options window: new Plugins > Threat page with the whole threat meter and the KTM threat reset. They were on Raid tools before. Your saved settings stay as they are.
-- New "Send my heals" option on Raid tools (on by default; priests, paladins, shamans and druids only): a healer without a heal prediction addon now sends their heals, so other players' raid frames show them. 1.12.1 frames (Luna, NotGrid, pfUI) see healers on both clients; 1.14.2 frames (Luna, ZPerl, Grid2, ElvUI) see 1.14.2 healers. It stays silent while another addon already sends your heals. The first cast of each spell rank only measures its size.
-- 1.14.2: heals of 1.12.1 healers now reach 1.14.2 raid frames. Every 1.14.2 Big Wigs puts them into its own LibHealComm-4.0 under the healer's name, and one Big Wigs player in the group passes them on to frame users without Big Wigs, under that player's name.
-- 1.14.2: Renew, Rejuvenation and Regrowth of 1.12.1 healers are predicted too, with the tick size measured from the combat log. Only Big Wigs players see these; they cannot be passed on to players without Big Wigs.
+
+### Healing
+- New: "Send my heals" (Raid tools, on by default, for priests, paladins, shamans and druids). If you heal without a heal prediction addon, Big Wigs now sends your heals, so other players see them coming on their raid frames. It stays silent if another addon already does this. The first cast of each spell rank is only used to learn how much it heals.
+- Raid frames on 1.12.1 (Luna, NotGrid, pfUI) show healers from both game versions. Raid frames on 1.14.2 (Luna, ZPerl, Grid2, ElvUI) show 1.14.2 healers this way.
+- 1.14.2: your raid frames now also show the heals of 1.12.1 healers. One Big Wigs player in the group passes them on to players without Big Wigs, who see them under that player's name.
+- 1.14.2: Renew, Rejuvenation and Regrowth from 1.12.1 healers are shown too, but only to Big Wigs players.
+
+### Options
+- The threat meter has its own page: Plugins > Threat. The KTM threat reset is there too. Your settings stay as they are.
 
 ## 3.0.6
-- Threat meter: a KLH Threat Meter user who taunts now gets the right number on every mob. The total that player sends was divided wrongly after a taunt, up to a full minute long.
-- Threat meter: in pulls with many mobs the list of a mob is sent again after 1 second when a number on the panels is far off, instead of after up to 5 seconds.
-- Threat meter: the number of a player without Big Wigs no longer shows on a mob that player did nothing to.
-- Threat meter: your client now counts the taunt of another tank who takes a mob from you.
-- Threat meter: on 1.12.1 without SuperWoW your own taunt uses the threat on the mob you target when more mobs share its name.
-- Threat meter: the master target now works as in KLH Threat Meter. Set or clear it with the new "MT" button in the panel title or `/bw` (raid leader or assistant only). A chat line tells who changed it. A dead world boss is cleared as master target, and boss phase yells set it on every client.
-- Threat meter: the panel shows the master target while one is set, else your target, else your target's target (useful for healers). The title is the name of the mob.
-- Threat meter: new "Show all mobs" option (off by default): one row per player and mob, with raid icon and percent of that mob's top threat.
-- Threat meter: a master target set by any raid member is followed, as in KLH Threat Meter. A raid threat reset is still taken from the raid leader and assistants only.
+
+### Threat meter: right numbers
+- A player who uses KLH Threat Meter and taunts now shows the right threat on every mob. It could be wrong for up to a minute.
+- In big pulls, numbers that are far off are corrected after 1 second instead of up to 5.
+- Players without Big Wigs no longer show threat on a mob they did nothing to.
+- When another tank taunts a mob off you, your own Big Wigs now counts that taunt.
+- 1.12.1 without SuperWoW: when several mobs have the same name, your taunt now uses the threat of the mob you are targeting.
+
+### Threat meter: master target
+- The master target now works like in KLH Threat Meter. The raid leader or an assistant sets or clears it with the new "MT" button or with `/bw`, and chat shows who changed it. It is cleared when a world boss dies, and set for everybody when a boss yells at a new phase.
+- A master target set by any raid member is followed, like in KLH Threat Meter. A threat reset for the raid is still only accepted from the raid leader and assistants.
+- The panel shows the master target if there is one, otherwise your target, otherwise the target of your target (handy for healers). The name of the mob is at the top.
+- New option "Show all mobs" (off by default): one row per player and mob, with the raid icon and the percentage of the highest threat on that mob.
 
 ## 3.0.5
-- New threat meter (Raid tools > Threat meter): panel with every group member's threat on your target, the same list on 1.12.1 and 1.14.2. Big Wigs counts your own threat (rules, talents, gear and boss effects of KLH Threat Meter 17.35, kept per mob) and sends it to the group in KTM's own format, so KTM and KTMClassic users are included. Every mob has its own numbers, also when several mobs share a name: the 1.14.2 client and a 1.12.1 client with SuperWoW read the mob's own id, and tell a plain 1.12.1 client which of the mobs it is looking at. A total from KLH Threat Meter is split over the mobs that player really fought. Players without a threat meter are counted from the combat log with the same rules (stance, forms, usual threat talents), by one Big Wigs player per mob. Numbers survive a reload, a crash and a late join. "Mob now on X" follows the mob's target; the pre-pull warning uses the 110% melee / 130% ranged pull line. Threat clears with every KTM reset (Kel'Thuzad Chains, phase 2), also without KTM installed. Optional threat log.
-- 1.14.2: a Big Wigs player's number is no longer replaced by the JimsProxy threat engine, which does not know the threat talents of mages (a fire mage showed 1.43 times too much).
-- 1.14.2: fully absorbed spells now produce the same combat line as on 1.12.1.
-- Fixed a Lua error at the pull of 26 bosses for raid leaders and officers without KLH Threat Meter (always on 1.14.2): the boss modules called KTM directly. Big Wigs now sends the raid target and the threat reset itself, so KTM users still get them.
-- MC Majordomo: new "Teleport" option. Warns when he teleports a player (with the name when the combat log gives it) and shows a "Next Teleport" interval bar, timed from 21 Kronos V pulls: first 16-21 s after the pull, the second of each pair 5-10 s later, the next pair 15-25 s after that. The 1.12 combat log has no line for his Teleport, so on 1.12 K5 takes the teleported player's first hit from the burning coals ("X suffers N points of fire damage."); a 1.12-only raid gets the warning and the bar too. Checked against a recorded 1.12 fight: all 10 Teleports found; once, two more players touched the coals inside the pair gap and were not counted. Fixed: the stop-casting / melee-out sounds for Magic Reflection and Damage Shield never played (the code read a "sound" option, the option is "sounds"). Shield timers unchanged.
-- AQ40 Skeram: new "Teleport (blink) Alert" when Skeram teleports to another platform (vmangos and cmangos reset his threat on every teleport; one alert per teleport, also when his images teleport with him at a split) and new "Arcane Explosion Alert" when he begins to cast it. Both react to the real cast, no timer. The 1.12 combat log has no line for his Teleport, so on 1.12 the blink alert at each split comes from his "Summon Images" cast and every other blink from raid members who run K5 on 1.14; Arcane Explosion is seen on both clients.
-- MC Shazzrah: the Blink bar and warning now restart on his real blink, on 1.12 and 1.14. Neither client prints a line for it, so K5 reads it from his Arcane Explosion: it stops hitting his tank and hits a new group. Replayed on 16 recorded Kronos V kills: 10 of 12 blinks found, no false one (missed: one into the same crowd, one while the tank was already out of range). The old trigger never fired. The repeating 25-second guess after a blink is gone. The bar now uses his real Kronos V times: first Blink 39 to 49 s after the pull, then 44 to 50 s (was 25 s for both); the early warning comes 3 s before the earliest possible Blink.
-- MC Shazzrah: the Deaden Magic alert now works on 1.12 too. The 1.12 client prints no line when a hostile mob gains a buff, so the alert never fired there. K5 now sees it in the damage: Deaden Magic halves every spell that hits him, and two players' spells hitting for half raise the alert. A Purge or Dispel Magic on him, or spells hitting for full again, ends it. Replayed on 17 recorded Kronos V kills as a 1.12 client: 33 of 40 Deaden Magics that stayed up longer than 3 s found, typically about 1 s after the cast, no false alert. On the recorded 1.12 kill it gives 9 alerts for 11 dispels; the old code gave none. On 1.14 the alert still comes from the real buff line.
-- MC Shazzrah: fixed the Counterspell sounds, which never played (the code read a "sound" option, the option is "sounds").
-- MC Golemagg: new "Pyroblast bar", an interval bar of 5-7 s from the pull and from every real Pyroblast hit or resist, timed from 29 Kronos V pulls.
-- BWL Suppression Room: new "Rogue disarm alert" option (on by default). Rogues get an on-screen message and sound when a Suppression Device is armed. It now counts as armed when the Suppression Aura hits 3 players (was 4). "Whisper Rogues" stays a separate option and is still off by default.
-- `/bw` and `/bigwigs` now always go to Big Wigs K5 on both clients, also when another BigWigs is loaded next to it.
+
+### New threat meter
+- See everybody's threat on your target (Raid tools > Threat meter). 1.12.1 and 1.14.2 players see the same list, and it works together with KLH Threat Meter (KTM) and KTMClassic.
+- Every mob has its own numbers, even when several mobs have the same name. On 1.12.1 without SuperWoW the game can't tell those mobs apart, so other Big Wigs players in the group help out.
+- Players without a threat meter are on the list too, with an estimate from the combat log.
+- You get a warning before you pull aggro (110% in melee, 130% at range) and a message when a mob turns to another player.
+- Your numbers survive a reload or a crash, and you get them when you join late. Threat is cleared when a boss resets it, for example at Kel'Thuzad's Chains or phase 2, also without KTM.
+- You can record a threat log if you want.
+- 1.14.2: the numbers of Big Wigs players are no longer replaced by those of JimsProxy, which doesn't know the threat talents of mages. A fire mage showed 1.43 times too much.
+
+### Molten Core
+- Majordomo: new "Teleport" option that warns when he teleports a player and shows when the next Teleport can come. On 1.12 the game doesn't report the Teleport itself, so Big Wigs notices it when the player gets burned by the coals. The first one comes 16 to 21 seconds after the pull. The times are from 21 recorded pulls.
+- Majordomo: the "stop casting" and "melee out" sounds for his shields now play. They never did before.
+- Shazzrah: the Blink bar and warning now follow his real Blinks, on both game versions. The first comes 39 to 49 seconds after the pull, the next ones after 44 to 50 seconds, and the warning comes 3 seconds before the earliest moment. The game doesn't report his Blink, so Big Wigs works it out from who he hits. In recorded fights it found 10 of 12 Blinks, without a false alarm.
+- Shazzrah: the Deaden Magic alert now works on 1.12 too. Big Wigs notices that spells suddenly do half damage on him, usually about a second after the cast. It can miss one: in recorded fights it found 33 of the 40 that stayed up longer than 3 seconds, without a false alarm.
+- Shazzrah: the Counterspell sounds now play. They never did before.
+- Golemagg: new Pyroblast bar. The first one comes 5 to 7 seconds after the pull, and each next one 5 to 7 seconds after the last.
+
+### Other raids
+- Skeram: new alerts when he teleports to another platform and when he starts to cast Arcane Explosion. On 1.12 you see the teleport when he splits; for his other teleports someone in the raid needs Big Wigs K5 on 1.14.
+- Suppression Room: new "Rogue disarm alert" (on by default). Rogues get a message and a sound when a Suppression Device is armed. Big Wigs now notices this when 3 players are hit instead of 4. "Whisper Rogues" is still a separate option and off by default.
+
+### Small fixes
+- Raid leaders and assistants without KLH Threat Meter no longer get an error at the pull of 26 bosses. KTM users still get the master target and the threat reset.
+- `/bw` and `/bigwigs` always open Big Wigs K5, also when another BigWigs is loaded.
+- 1.14.2: spells that are fully absorbed are now noticed, as on 1.12.1.
 
 ## 3.0.4
-- BWL Suppression Room: the rogue whisper for an armed Suppression Device is now off by default. Turn it on with the "Whisper Rogues" option. Untested in game.
-- 1.12.1: fixed the AceConsole console error in Dire Maul (spaces are stripped from zone keys in the boss options). Untested in game.
+These fixes were not yet tested in game when this version came out.
+
+- Suppression Room: the whisper to rogues is now off by default. Turn it on with "Whisper Rogues".
+- 1.12.1: fixed an error in Dire Maul.
 
 ## 3.0.3
-- Late joiners and reloaders get shortened timers: when you engage a fight that is already running, every OnEngage bar, interval bar and delayed message is shortened by the time already elapsed. Engaged raid members answer a late client with the fight's elapsed time (fallback after 1.5 s if nobody answers). Real-cast bars are unchanged. Untested in game.
-- Non-raid bars now show outside raids: portal bars, battleground, world buff, PvP and queue-pop timers work solo and in a party. The core always enables its non-boss modules and no longer switches off when you leave a group. Boss modules still enable by zone and mob. Untested in game.
-- Fixed the "Babble-Boss-2.2: Translation Death Talon Overseer does not exist" error, and missing Bars locale keys for the `/bw scale` and grow-direction messages.
-- New CI checks (lua50, babble, locale) catch missing Babble-Boss and locale keys before they reach the game.
-- BWL Suppression Room: new alert when a Suppression Device is armed (Suppression Aura hits 4 or more players within 3 s). One whisper to every rogue, no raid message ("There is a trap that needs disarming!"), sent by one client only, once per arming. The module enables when you (or, on entering combat, anyone in your raid) target a Blackwing Taskmaster, Death Talon Hatcher or Broodlord Lashlayer (the room's mobs per the cmangos BWL data; devices re-arm after 30-120 s while Broodlord lives). Untested in game.
-- BWL Suppression Room: 10 minute respawn bars for each Death Talon Hatcher and Blackwing Taskmaster you kill (cleared when Broodlord Lashlayer dies). Respawn time from CMaNGOS classic-db (600 s), not yet seen in game. Bars now survive leaving combat for modules that set persistBars.
-- New trash timers: Ancient Core Hound (MC) random debuff 12-15s then 14-24s; Gurubashi Berserker (ZG) Thunderclap 5s and Intimidating Roar 15s then 25s; Stoneskin Gargoyle (Naxx) Stoneskin 6s. Bars re-sync to every real cast. Untested in game.
-- Broodlord Lashlayer: short warning at every Knock Away (it drops the main tank's threat by 25%, so DPS holds back briefly), with a 4 s bar. Corrupted Whelps in combat during the fight announce "Kill welps" (throttled to once per 10 s). Both have options. Untested in game.
-- tools/timerlog.py: new `--raw` (aligned Type | Obs | Time table, one row per cast, with an ability legend) and `--raw-csv FILE` for the raw cast times.
+Apart from the error fixes, the changes in this version were not yet tested in game when it came out.
+
+### New
+- If you join a fight late or reload, your bars now start with the time that is really left. Raid members who are already fighting tell your Big Wigs how long the fight has been going.
+- Bars that have nothing to do with raids now also work solo and in a party: portals, battlegrounds, world buffs, PvP and the battleground queue.
+- Suppression Room: when a Suppression Device is armed, every rogue gets one whisper that it needs disarming.
+- Suppression Room: 10 minute respawn bars for every Death Talon Hatcher and Blackwing Taskmaster you kill. They are cleared when Broodlord dies.
+- Broodlord: a short warning and a 4 second bar at every Knock Away, because the tank loses 25% threat and damage dealers should hold back for a moment. There is also a "Kill welps" message when Corrupted Whelps join the fight, at most once every 10 seconds. You can switch both off.
+- New trash timers: Ancient Core Hound (Molten Core), Gurubashi Berserker (Zul'Gurub) and Stoneskin Gargoyle (Naxxramas). They restart at every real cast.
+
+### Small fixes
+- Fixed an error about Death Talon Overseer, and missing texts when you change the bar scale or grow direction.
+- For developers: automatic checks now find missing boss names and texts before a release, and the timer log tool can list every single cast.
 
 ## 3.0.2
-- Vaelastrasz: Burning Adrenaline whispers now reach the player. The Whisper option no longer depends on the global Raid Warning whisper switch (off by default) or on the sender being leader/assist, and only one client whispers (no duplicates). Untested in game.
-- Vaelastrasz: the player who gets Burning Adrenaline now announces it themselves in /say (new "Say Bomb" option, on by default); the existing Whisper option still whispers the bomb (untested in game).
-- Razorgore: the "Eggs destroyed" count no longer resets to 0 (and the counter bar no longer restarts) when the module is rebooted mid-phase-1, e.g. after a false wipe detection while the raid briefly drops combat. The count is kept for 5 minutes and cleared on a fresh pull or phase 2. Phase 1 no longer treats a brief raid-wide drop out of combat as a wipe (needs 60 s of calm, or your own death), so the MC and orb bars are no longer cleared mid-fight. Untested in game.
-- Razorgore: re-taking the orb no longer removes the Destroy Egg bar or restarts the Orb control bar; control only counts as lost after about 6 s without the boss being controlled (untested in game).
-- Chromaggus: after the first real breath cast, the second breath bar is re-synced to exactly 30 s later (tonight's BWL log: breaths alternate every 30.0 s, each repeats every 60 s; the 58 s + 2 s cast value was already right). Previously the second-breath bar vanished at the first cast. Untested in game.
-- Chromaggus: the next-breath countdown no longer disappears when a breath cast is missed. It keeps predicting the next two cycles until a real cast re-syncs it, and the leftover "First/Second Breath" bars are now removed on the first real cast. Untested in game.
-- BWL Wyrmguard and Death Talon Overseer vulnerability: now announces the vulnerable school on screen (and again when it changes), reads the 1.14.2 combat log directly so resisted/absorbed damage counts, and swaps the bar on change. Untested in game.
-- README: new "What K5 adds" overview and a "Why timers must adjust" section with spread data from real Molten Core and BWL logs.
+The changes to the addon in this version were not yet tested in game when it came out.
+
+### Blackwing Lair
+- Vaelastrasz: the player with Burning Adrenaline now really gets the whisper, and only one. It no longer matters whether the sender is raid leader or assistant, or has raid warning whispers on.
+- Vaelastrasz: the player with the bomb also says so in /say (new "Say Bomb" option, on by default).
+- Razorgore: the egg counter no longer goes back to 0 when the raid briefly drops out of combat, and the Mind Control and orb bars stay. Taking the orb again no longer removes the egg bar or restarts the orb bar.
+- Chromaggus: after his first breath, the bar for the second one is set to exactly 30 seconds later. It used to disappear. The breath bars also keep counting when a breath is missed.
+- Death Talon Wyrmguard and Overseer: the damage type they are weak to is now announced on screen, also when it changes. On 1.14.2 resisted and absorbed damage counts too.
+
+### Other
+- The README now explains what K5 adds and why boss timers have to adjust, with examples from real raids.
 
 ## 3.0.1
-- BWL timers retuned from two full real runs: Broodlord first Blast Wave 14 s, first Knock Away 15 s, Knock Away repeat 18 s; Flamegor first Frenzy 3 s; Nefarian Shadow Flame 14 s.
-- New BWL bars (values from real log data, untested in game): Broodlord Cleave, Vaelastrasz Cleave / Tail Sweep / Fire Nova, Flamegor Fire Nova, Nefarian Tail Lash. Each has its own option toggle.
+- Better timers in Blackwing Lair, taken from two full raids: Broodlord (Blast Wave, Knock Away), Flamegor (first Frenzy) and Nefarian (Shadow Flame).
+- New bars in Blackwing Lair, each with its own switch: Broodlord Cleave, Vaelastrasz Cleave, Tail Sweep and Fire Nova, Flamegor Fire Nova and Nefarian Tail Lash. They were not yet tested in game when this version came out.
 
 ## 3.0.0
-- Initial public release.
+- First public release.
