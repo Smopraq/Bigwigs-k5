@@ -78,6 +78,7 @@ Plugins > Threat shows every group member's threat on your target and warns befo
 - A player without a threat meter is shown from the JimsProxy threat engine or from the combat text. One Big Wigs player per mob sends those numbers, so these rows are the same for everyone too.
 - The top bar shows the mob name and a signal icon: 5 bars is synced (no estimates on the panel), 3 bars is mixed, 1 bar is estimated (estimates only).
 - The panel stays on screen while you are in a party or raid. Right-click it to open its options.
+- The threat log (off by default) saves every raid boss fight: who had aggro, who took it and when, every target switch, threat resets and big jumps. It is in `SavedVariables\Bigwigs-k5.lua` under `BigWigsK5ThreatLogDB`, after a reload or logout.
 - Your number survives a reload, and after a game crash the group gives it back.
 - It is light: at most one number per 2 seconds (1 second for tanks and for fast changes), nothing outside combat.
 

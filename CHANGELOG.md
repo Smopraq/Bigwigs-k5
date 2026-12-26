@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Threat log (Plugins > Threat > Record threat log, off by default): records every raid boss fight, with boss, date and attempt. A line is written when the boss switches target, someone takes aggro, threat is reset or a number jumps, with the top 5 and your own threat. Each fight ends with a summary. Whole raids are kept; when it is full, the oldest raid goes first. No trash, no dungeons.
+- Threat log on Ragnaros: his target is read on every frame after his "By fire be purged" yell, and saved next to the players his knockback hit.
 - Synced boss bars: the real cast governs the bar. When your own client sees the cast, the bar restarts from it and no earlier sync can block that. When it does not, the syncs of two or more raid members that arrive together move the bar. One stray sync, or syncs that come sooner than the shortest real gap in the logs, never move it.
 - Ragnaros: the first knockback bar starts from his first melee hit, whoever has him targeted. After he comes back up, the bar goes on from the time that was left when he submerged.
 - Baron Geddon: Ignite Mana, Inferno and Living Bomb bars restart on the cast and run from the earliest to the latest moment seen in the logs. The first and the next Ignite Mana times are no longer swapped.

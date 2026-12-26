@@ -315,6 +315,9 @@ function BigWigs.modulePrototype:Engage(elapsed)
 		if BigWigsK5TimerLog and not self.trashMod then
 			BigWigsK5TimerLog:Start(self)
 		end
+		if BigWigsK5ThreatLog and not self.trashMod then
+			BigWigsK5ThreatLog:Start(self)
+		end
 		-- late join / reload: timers started by OnEngage are shortened by the time already fought
 		self.engageOffset = elapsed
 		self:OnEngage()
@@ -326,6 +329,9 @@ function BigWigs.modulePrototype:Disengage(leftZone)
 	if BigWigs:IsModuleActive(self) then
 		if BigWigsK5TimerLog then
 			BigWigsK5TimerLog:Stop(self, "wipe")
+		end
+		if BigWigsK5ThreatLog then
+			BigWigsK5ThreatLog:Stop(self, leftZone and "left" or "wipe")
 		end
 		self.engaged = false
 		self.started = false
@@ -357,6 +363,9 @@ function BigWigs.modulePrototype:Victory()
 		end
 		if BigWigsK5TimerLog then
 			BigWigsK5TimerLog:Stop(self, "kill")
+		end
+		if BigWigsK5ThreatLog then
+			BigWigsK5ThreatLog:Stop(self, "kill")
 		end
 		self:DebugMessage("Boss dead, disabling module ["..self:ToString().."].")
 		self.core:DisableModule(self:ToString())
