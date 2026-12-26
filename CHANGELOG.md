@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Options window: shows the version number next to the title, and whether it is outdated. Players with Big Wigs K5 tell each other their version in the guild and in the group; a newer one is remembered until you update.
+- The version number is also printed in chat when the addon loads. When it is outdated, chat and the options window say so in red: "Update now!"
 - Proximity: set the distance yourself, from 10 to 30 yards. Click the distance on the panel and type it, or use the Distance bar on the options page (Raid tools). `/bwp` still opens and closes the panel.
 - Proximity: during Ragnaros (20 yards), Sapphiron and Kel'Thuzad (11) the distance cannot be lower than that. A higher one is kept, and your own distance comes back after the fight.
 - Proximity: more distances can be measured. 1.12.1 with SuperWoW measures every yard, 1.14.2 also 18, 23 and 28. Any other distance is checked at the next one up.

@@ -2302,6 +2302,10 @@ local function CreateWindow()
 	sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
 	sub:SetText("Options for 1.12.1 and 1.14.2")
 	SetColor(sub, COLOR.muted)
+	-- version number from the .toc file, and whether it is outdated (C:UpdateVersion)
+	frame.version = Text(header, GameFontHighlightSmall)
+	frame.version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
+	SetColor(frame.version, COLOR.muted)
 
 	local close = FlatButton(header, 28, 28, "X")
 	close:SetPoint("RIGHT", header, "RIGHT", -12, 0)
@@ -2431,8 +2435,25 @@ local function CreateWindow()
 	RestorePosition()
 end
 
+-- "v3.0.8" and what the other players' versions say about it (Plugins\Version.lua GetVersionState)
+function C:UpdateVersion()
+	if not frame then return end
+	local version, newer = BigWigsVersionQuery:GetVersionState()
+	local text = version and "v" .. version or ""
+	if newer then
+		text = "|cffff2020" .. text .. "   Outdated, " .. newer .. " is out. Update now!|r"
+	elseif newer == false then
+		text = text .. "   |cff40d060Up to date|r"
+	elseif version then
+		text = text .. "   Not compared yet"
+	end
+	frame.version:SetText(text)
+end
+
 function C:Open()
 	if not frame then CreateWindow() end
+	C:UpdateVersion()
+	BigWigsVersionQuery:AskVersion()
 	C:FixMinimapButton()
 	frame:Show()
 	if special == "profiles" then
