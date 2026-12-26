@@ -158,7 +158,7 @@ Not yet tested in game when this version came out.
 
 - Vaelastrasz: the player with the bomb now really gets the whisper, and also says it in /say.
 - Razorgore: the egg counter no longer goes back to 0 during the fight, and the egg, orb and Mind Control bars stay.
-- Chromaggus: the breath bars no longer disappear, and the second breath comes at the right time.
+- Chromaggus: the breath bars no longer disappear, and the bar for the second breath shows the right time.
 - Death Talon Wyrmguard and Overseer: the kind of damage they are weak to is announced on screen.
 - The README explains what K5 adds and why boss timers have to adjust.
 
