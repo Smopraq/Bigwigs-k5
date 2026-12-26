@@ -4,8 +4,14 @@ assert(BigWigs, "BigWigs not found!")
 local L = AceLibrary("AceLocale-2.2"):new("BigWigsTranq")
 
 L:RegisterTranslations("enUS", function() return {
-	CHAT_MSG_SPELL_SELF_BUFF = "You fail to dispel (.+)'s Frenzy",
-	CHAT_MSG_SPELL_SELF_DAMAGE = "You cast Tranquilizing Shot on (.+).",
+	-- your own shot
+	selfcast_trigger = "^You cast Tranquilizing Shot on",
+	selfmiss_trigger = "^Your Tranquilizing Shot * missed/resisted/fail*",
+	selffail_trigger = "^You fail to dispel * Frenzy",
+	-- the shot of another hunter (seen in the combat log, so that hunter needs no Big Wigs)
+	cast_trigger = "^(.+) casts Tranquilizing Shot on",
+	miss_trigger = "^(.+)'s Tranquilizing Shot * missed/resisted/fail*",
+	fail_trigger = "^(.+) fails to dispel * Frenzy",
 
 	["Tranq - %s"] = true,
 	["%s's Tranq failed!"] = true,
@@ -41,27 +47,47 @@ BigWigsTranq.consoleOptions = {
 }
 
 function BigWigsTranq:OnEnable()
-	self:RegisterEvent("CHAT_MSG_SPELL_SELF_BUFF")
-	self:RegisterEvent("CHAT_MSG_SPELL_SELF_DAMAGE")
+	self:RegisterEvent("CHAT_MSG_SPELL_SELF_BUFF", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_SELF_DAMAGE", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_PARTY_BUFF", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_PARTY_DAMAGE", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_FRIENDLYPLAYER_BUFF", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_FRIENDLYPLAYER_DAMAGE", "Event")
 
 	self:RegisterEvent("BigWigs_RecvSync")
+	-- once per hunter: the same shot comes from the combat log and from that hunter's sync
 	self:RegisterEvent("BigWigs_TranqFired", 5)
 	self:RegisterEvent("BigWigs_TranqFail", 5)
 end
 
-function BigWigsTranq:CHAT_MSG_SPELL_SELF_BUFF(msg)
-	if not msg then
-		self:Debug("CHAT_MSG_SPELL_SELF_BUFF: msg is nil")
-	elseif BigWigs:Reads(msg, L["CHAT_MSG_SPELL_SELF_BUFF"]) then
-		self:TriggerEvent("BigWigs_SendSync", "TranqShotFail "..UnitName("player"))
-	end
-end
-
-function BigWigsTranq:CHAT_MSG_SPELL_SELF_DAMAGE(msg)
-	if not msg then
-		self:Debug("CHAT_MSG_SPELL_SELF_DAMAGE: msg is nil")
-	elseif BigWigs:Reads(msg, L["CHAT_MSG_SPELL_SELF_DAMAGE"]) then
+function BigWigsTranq:Event(msg)
+	if BigWigs:Reads(msg, L["selfcast_trigger"]) then
 		self:TriggerEvent("BigWigs_SendSync", "TranqShotFired "..UnitName("player"))
+		return
+	elseif BigWigs:Reads(msg, L["selfmiss_trigger"]) then
+		-- a missed shot is on cooldown too, and 1.12.1 prints no cast line for it
+		self:TriggerEvent("BigWigs_SendSync", "TranqShotFired "..UnitName("player"))
+		self:TriggerEvent("BigWigs_SendSync", "TranqShotFail "..UnitName("player"))
+		return
+	elseif BigWigs:Reads(msg, L["selffail_trigger"]) then
+		self:TriggerEvent("BigWigs_SendSync", "TranqShotFail "..UnitName("player"))
+		return
+	end
+
+	local _, _, hunter = BigWigs:Reads(msg, L["cast_trigger"])
+	if hunter then
+		self:TriggerEvent("BigWigs_TranqFired", hunter)
+		return
+	end
+	_, _, hunter = BigWigs:Reads(msg, L["miss_trigger"])
+	if hunter then
+		self:TriggerEvent("BigWigs_TranqFired", hunter)
+		self:TriggerEvent("BigWigs_TranqFail", hunter)
+		return
+	end
+	_, _, hunter = BigWigs:Reads(msg, L["fail_trigger"])
+	if hunter then
+		self:TriggerEvent("BigWigs_TranqFail", hunter)
 	end
 end
 
