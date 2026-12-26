@@ -3,6 +3,9 @@
 ## Unreleased
 - Options window: shows the version number next to the title, and whether it is outdated. Players with Big Wigs K5 tell each other their version in the guild and in the group; a newer one is remembered until you update.
 - The version number is also printed in chat when the addon loads. When it is outdated, chat and the options window say so in red: "Update now!"
+- Proximity: set the distance yourself, from 10 to 30 yards. Click the distance on the panel and type it, or use the Distance bar on the options page (Raid tools). `/bwp` still opens and closes the panel.
+- Proximity: during Ragnaros (20 yards), Sapphiron and Kel'Thuzad (11) the distance cannot be lower than that. A higher one is kept, and your own distance comes back after the fight.
+- Proximity: more distances can be measured. 1.12.1 with SuperWoW measures every yard, 1.14.2 also 18, 23 and 28. Any other distance is checked at the next one up.
 - New raid target bar (Raid tools, off by default): the raid icons that are on mobs, with the number of raid or party members targeting each. Left-click targets that mob, right-click puts that icon on your target. Raid leader and assistants can show all 8 icons to set marks; everybody else sees only the icons in use.
 - Raid target bar: "Mark enemies under the mouse" (off by default) gives an unmarked enemy under your mouse the next free icon. Raid leader and assistants only.
 - Boss timer log: saves one summary per fight instead of every cast: boss, date, attempt, length, kill or wipe, and for every boss spell the number of casts, the time of the first cast, the average, shortest and longest gap and the outliers with their time in the fight. Fights already saved are turned into summaries once. Whole raids are kept; when it is full, the oldest raid goes first.
