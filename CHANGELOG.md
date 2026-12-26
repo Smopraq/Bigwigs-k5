@@ -8,6 +8,7 @@
 - Options window: all timer bar colors are on one page, the threat options are grouped into Panel, Warnings and Log, and choosing a profile is on the Profiles page with export and import.
 - Options window: the General page no longer shows the same switch twice, and Config mode is only the button at the top. Debugging and About are still there in chat: `/bw debug` and `/bw about`.
 - Options window: Global scale and the Oldskool skin are at the top of Bars & colors, Glow color is on the Emphasize page, and the tooltip switches are under Minimap icon.
+- Options window: the help line at the bottom and the client line under the title are gone, so the menu and the pages show one more row.
 - Options window: buttons that reset, delete or switch off are dark red, buttons that can't do anything are greyed out, and empty title rows are gone.
 - Options window: clearer names. "Disabled" on the warning sign and the proximity panel is now a "Show" switch, and "Transparency" is "Opacity". Your settings stay as they are.
 - Switches that did nothing now work: Ayamiss (Sacrifice), Qiraji Champion (Intimidating Shout), Anubisath Sentinel (Abilities), Captain Kromcrush (Retaliation, Adds, Fear), Baron Geddon (big icon), Patchwerk (Hateful Strike), Razuvious (Unbalancing Strike), Drakkisath (big icon), Mar'li (Poison Bolt Volley), Thekal (Force Punch, Tigers), Venoxis (Dead adds), Pull timer, Bombard Slime messages and World buff bars. If you had one of these off, it is really off now.

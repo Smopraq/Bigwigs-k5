@@ -9,7 +9,7 @@ local C = BigWigsK5Config
 
 local WIDTH, HEIGHT = 800, 540
 local HEADER_H = 58
-local FOOTER_H = 26
+local BOTTOM_PAD = 10 -- free space under the rows of a page
 local NAV_W = 220
 local ROW_H = 30
 local NAV_ROW_H = 24
@@ -1547,11 +1547,11 @@ end
 ----------------------------------------------------------------
 
 local function VisibleRows()
-	return math.floor((HEIGHT - HEADER_H - FOOTER_H - 70) / ROW_H)
+	return math.floor((HEIGHT - HEADER_H - BOTTOM_PAD - 70) / ROW_H)
 end
 
 local function VisibleNav()
-	return math.floor((HEIGHT - HEADER_H - FOOTER_H - 16) / NAV_ROW_H)
+	return math.floor((HEIGHT - HEADER_H - 1 - 16) / NAV_ROW_H)
 end
 
 local function ClosePopup()
@@ -2405,7 +2405,7 @@ local function CreateWindow()
 	-- no StartMoving, no clamping to the screen edges). Only a strip of the header is kept on
 	-- screen so the window can always be grabbed again. 1.12 passes the button in arg1,
 	-- 1.14.2 as the second handler argument.
-	-- The drag starts from any empty part of the window (header, body, nav, content, footer).
+	-- The drag starts from any empty part of the window (header, body, nav, content).
 	-- Clickable rows (option rows, nav rows) start it only after the cursor moves DRAG_SLOP
 	-- pixels, and a row that was dragged does not fire its click. Buttons, switches, sliders
 	-- and edit boxes inside the rows keep their own mouse handling and never drag.
@@ -2479,13 +2479,9 @@ local function CreateWindow()
 	icon:SetPoint("LEFT", header, "LEFT", 14, 0)
 
 	local title = Text(header, GameFontNormalLarge)
-	title:SetPoint("LEFT", icon, "RIGHT", 10, 7)
+	title:SetPoint("LEFT", icon, "RIGHT", 10, 0)
 	title:SetText("BIG WIGS |cff4daeffK5|r")
 	SetColor(title, {1, 1, 1})
-	local sub = Text(header, GameFontHighlightSmall)
-	sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
-	sub:SetText("Options for 1.12.1 and 1.14.2")
-	SetColor(sub, COLOR.muted)
 	-- version number from the .toc file, and whether it is outdated (C:UpdateVersion)
 	frame.version = Text(header, GameFontHighlightSmall)
 	frame.version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
@@ -2521,7 +2517,7 @@ local function CreateWindow()
 	-- navigation panel
 	local nav = CreateFrame("Frame", nil, frame)
 	nav:SetPoint("TOPLEFT", header, "BOTTOMLEFT", 0, 0)
-	nav:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, FOOTER_H)
+	nav:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, 1)
 	nav:SetWidth(NAV_W)
 	nav:EnableMouseWheel(true)
 	nav:SetScript("OnMouseWheel", function(a1, a2) C:ScrollNav(a2 or arg1) end)
@@ -2549,7 +2545,7 @@ local function CreateWindow()
 	-- content
 	local content = CreateFrame("Frame", nil, frame)
 	content:SetPoint("TOPLEFT", nav, "TOPRIGHT", PAD, -10)
-	content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, FOOTER_H)
+	content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, BOTTOM_PAD)
 	content:EnableMouseWheel(true)
 	content:SetScript("OnMouseWheel", function(a1, a2) C:ScrollRows(a2 or arg1) end)
 	HookDrag(content)
@@ -2603,12 +2599,6 @@ local function CreateWindow()
 	pp:Hide()
 	HookDrag(pp)
 	frame.profilePanel = pp
-
-	-- footer
-	local foot = Text(frame, GameFontHighlightSmall)
-	foot:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 12, 8)
-	foot:SetText("/bw opens this window.   /bw <command> still works in chat.   Drag anywhere to move.")
-	SetColor(foot, COLOR.muted)
 
 	frame:SetScript("OnHide", function()
 		ClosePopup()
