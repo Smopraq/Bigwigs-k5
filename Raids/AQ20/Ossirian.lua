@@ -55,7 +55,7 @@ L:RegisterTranslations("enUS", function() return {
 	warstomp_trigger = "War Stomp",
 	warstomp_bar = "War Stomp",
 	
-	sandstorm_trigger = "Sand Vortex's Harsh Winds hits you for",
+	sandstorm_trigger = "Sand Vortex's Harsh Winds hits/crits you for",
 	
 	clickit_bar = "Crystal or die",
 	
@@ -134,27 +134,27 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	local _, _, debuffName = string.find(msg, L["debuff_trigger"])
-	local _, _, crystalElement = string.find(msg, L["crystal_trigger"])
-	if string.find(msg, L["debuff_trigger"]) and debuffName ~= L["expose"] then
+	local _, _, debuffName = BigWigs:Reads(msg, L["debuff_trigger"])
+	local _, _, crystalElement = BigWigs:Reads(msg, L["crystal_trigger"])
+	if BigWigs:Reads(msg, L["debuff_trigger"]) and debuffName ~= L["expose"] then
 		self:Sync(syncName.weakness .. " " .. debuffName)
 	end
-	if string.find(msg, L["cyclone_trigger"]) then
+	if BigWigs:Reads(msg, L["cyclone_trigger"]) then
 		self:Sync(syncName.cyclone)
 	end
-	if string.find(msg, L["warstomp_trigger"]) then
+	if BigWigs:Reads(msg, L["warstomp_trigger"]) then
 		self:Sync(syncName.warstomp)
 	end
-	if string.find(msg, L["supreme_trigger"]) then
+	if BigWigs:Reads(msg, L["supreme_trigger"]) then
 		self:Sync(syncName.supreme)
 	end
-	if string.find(msg, L["sandstorm_trigger"]) and self.db.profile.sandstorm then
+	if BigWigs:Reads(msg, L["sandstorm_trigger"]) and self.db.profile.sandstorm then
 		if self.db.profile.bigicon then
 			self:WarningSign(icon.sandstorm, 1)
 		end
 		self:Sound("RunAway")
 	end
-	if string.find(msg, L["crystal_trigger"]) then
+	if BigWigs:Reads(msg, L["crystal_trigger"]) then
 		self:Sync(syncName.crystal.." "..crystalElement)
 	end
 end

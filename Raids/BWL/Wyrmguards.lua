@@ -176,7 +176,7 @@ function module:OnDisengage()
 end
 
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
-	if msg == string.format(UNITDIESOTHER, module.translatedName) then
+	if BigWigs:ReadsDeath(msg, module.translatedName) then
 		deathCount = deathCount + 1
 		if deathCount >= 3 or mobName ~= "Death Talon Wyrmguard" then
 			BigWigs:CheckForBossDeath(msg, self)
@@ -258,7 +258,7 @@ function module:CombatLog()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["warstomp_trigger"]) then
+	if BigWigs:Reads(msg, L["warstomp_trigger"]) then
 		self:Sync(syncName.warstomp)
 	end
 end

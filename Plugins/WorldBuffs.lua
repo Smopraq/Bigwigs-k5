@@ -26,23 +26,23 @@ L:RegisterTranslations("enUS", function() return {
 	["Toggle WorldBuffs bars on or off."] = true,
 	["Bars"] = true,
 
-	onyBuffTrigger = "The brood mother, Onyxia, has been slain!",
+	onyBuffTrigger = "brood mother * Onyxia * slain",
 	onyBuffNpc = "Overlord Runthak",
 	onyBuffBar = "Ony Buff",
 	onyBuffAddonMsg = "onyBuff",
-	allyOnyBuffTrigger = "The dread lady, Onyxia, hangs from the arches!",
+	allyOnyBuffTrigger = "dread lady * Onyxia * hangs",
 	allyOnyBuffAddonMsg = "allyOnyBuff",
 
-	rendBuffTrigger = "The false Warchief, Rend Blackhand, has fallen!", --is a say
+	rendBuffTrigger = "Rend Blackhand * fallen", --is a say
 	rendBuffNpc = "Thrall",
 	rendBuffBar = "Rend Buff",
 	rendBuffAddonMsg = "rendBuff",
 	
-	nefBuffTrigger = "NEFARIAN IS SLAIN",
+	nefBuffTrigger = "Nefarian is slain",
 	nefBuffNpc = "High Overlord Saurfang",
 	nefBuffBar = "Nef Buff",
 	nefBuffAddonMsg = "nefBuff",
-	allyNefBuffTrigger = "the Lord of Blackrock is slain!",
+	allyNefBuffTrigger = "Lord of Blackrock is slain",
 	allyNefBuffAddonMsg = "allyNefBuff",
 
 	zgBuffTrigger = "Begin the ritual",
@@ -112,31 +112,31 @@ function BigWigsWorldBuffs:OnSetup()
 end
 
 function BigWigsWorldBuffs:Event(msg)
-	if string.find(msg, L["onyBuffTrigger"]) then
+	if BigWigs:Reads(msg, L["onyBuffTrigger"]) then
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," onyBuff", "PARTY")
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," onyBuff", "RAID")
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," onyBuff", "GUILD")
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," onyBuff", "BATTLEGROUND")
 	end
-	if string.find(msg, L["allyOnyBuffTrigger"]) then
+	if BigWigs:Reads(msg, L["allyOnyBuffTrigger"]) then
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," allyOnyBuff", "PARTY")
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," allyOnyBuff", "RAID")
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," allyOnyBuff", "GUILD")
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," allyOnyBuff", "BATTLEGROUND")
 	end
-	if string.find(msg, L["allyNefBuffTrigger"]) then
+	if BigWigs:Reads(msg, L["allyNefBuffTrigger"]) then
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," allyNefBuff", "PARTY")
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," allyNefBuff", "RAID")
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," allyNefBuff", "GUILD")
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," allyNefBuff", "BATTLEGROUND")
 	end
-	if string.find(msg, L["rendBuffTrigger"]) then
+	if BigWigs:Reads(msg, L["rendBuffTrigger"]) then
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," rendBuff", "PARTY")
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," rendBuff", "RAID")
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," rendBuff", "GUILD")
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," rendBuff", "BATTLEGROUND")
 	end
-	if string.find(msg, L["nefBuffTrigger"]) then
+	if BigWigs:Reads(msg, L["nefBuffTrigger"]) then
 		if UnitName("player") == "Relar" or UnitName("player") == "Zbanka" then
 			DEFAULT_CHAT_FRAME:AddMessage("nefBuffTrigger found")
 		end
@@ -145,7 +145,7 @@ function BigWigsWorldBuffs:Event(msg)
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," nefBuff", "GUILD")
 		BigWigsK5Compat:SendAddonMessage("BigWigs"," nefBuff", "BATTLEGROUND")
 	end
-	if string.find(msg, L["zgBuffTrigger"]) then
+	if BigWigs:Reads(msg, L["zgBuffTrigger"]) then
 		if UnitName("player") == "Relar" or UnitName("player") == "Zbanka" then
 			DEFAULT_CHAT_FRAME:AddMessage("zgBuffTrigger found")
 		end

@@ -13,7 +13,7 @@ local module, L = BigWigs:ModuleDeclaration("High Priest Thekal", "Zul'Gurub")
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Thekal",
 
-	phase2_trigger = "fill me with your RAGE!",
+	phase2_trigger = "fill me * rage",
 	roguename = "Zealot Zath",
 	shamanname = "Zealot Lor'Khan",
 	phaseone_message = "Troll Phase",
@@ -377,7 +377,7 @@ function module:CheckForBossDeath(msg)
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if string.find(msg, L["phase2_trigger"]) then
+	if BigWigs:Reads(msg, L["phase2_trigger"]) then
 		self:Sync(syncName.phase2)
 	end
 end
@@ -405,22 +405,22 @@ function module:PhaseChangeCheck()
 end
 
 function module:Event(msg)
-	local _,_,silenceother_triggerword = string.find(msg, L["silenceother_trigger"])
-	local _,_,disarmother_triggerword = string.find(msg, L["disarmother_trigger"])
-	local _,_,mortalcleaveother_triggerword = string.find(msg, L["mortalcleaveother_trigger"])
-	if msg == L["tigers_trigger"] then
+	local _,_,silenceother_triggerword = BigWigs:Reads(msg, L["silenceother_trigger"])
+	local _,_,disarmother_triggerword = BigWigs:Reads(msg, L["disarmother_trigger"])
+	local _,_,mortalcleaveother_triggerword = BigWigs:Reads(msg, L["mortalcleaveother_trigger"])
+	if BigWigs:Reads(msg, L["tigers_trigger"]) then
 		self:Message(L["tigers_message"], "Important")
-	elseif msg == L["heal_trigger"] then
+	elseif BigWigs:Reads(msg, L["heal_trigger"]) then
 		self:Sync(syncName.heal)
-	elseif msg == L["silenceself_trigger"] then
+	elseif BigWigs:Reads(msg, L["silenceself_trigger"]) then
 		self:Sync(syncName.silence .. " "..UnitName("player"))
 	elseif silenceother_triggerword then
 		self:Sync(syncName.silence .. " "..silenceother_triggerword)
-	elseif msg == L["disarmself_trigger"] then
+	elseif BigWigs:Reads(msg, L["disarmself_trigger"]) then
 		self:Sync(syncName.disarm .. " "..UnitName("player"))
 	elseif disarmother_triggerword then
 		self:Sync(syncName.disarm .. " "..disarmother_triggerword)
-	elseif msg == L["mortalcleaveself_trigger"] then
+	elseif BigWigs:Reads(msg, L["mortalcleaveself_trigger"]) then
 		self:Sync(syncName.mortalcleave .. " "..UnitName("player"))
 	elseif mortalcleaveother_triggerword then
 		self:Sync(syncName.mortalcleave .. " "..mortalcleaveother_triggerword)
@@ -428,7 +428,7 @@ function module:Event(msg)
 end
 
 function module:CHAT_MSG_MONSTER_EMOTE(msg, sender)
-	if string.find(msg, L["death_trigger"]) then
+	if BigWigs:Reads(msg, L["death_trigger"]) then
 		if sender == L["zath_trigger"] then
 			zathdead = true
 			if self.db.profile.bloodlust then
@@ -449,17 +449,17 @@ function module:CHAT_MSG_MONSTER_EMOTE(msg, sender)
 end
 
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE(msg)
-	if msg == L["forcepunch_trigger"] then
+	if BigWigs:Reads(msg, L["forcepunch_trigger"]) then
 		self:Bar(L["forcepunch_bar"], timer.forcePunch, icon.forcePunch)
 		self:DelayedBar(timer.forcePunch, L["forcepunchCD_bar"], timer.nextForcePunch-timer.forcePunch, icon.forcePunch)
 	end
 end
 
 function module:CHAT_MSG_SPELL_PERIODIC_CREATURE_BUFFS(msg)
-	local _,_,bloodlustgainword = string.find(msg, L["bloodlustgain"])
-	if msg == L["frenzybegin_trigger"] then
+	local _,_,bloodlustgainword = BigWigs:Reads(msg, L["bloodlustgain"])
+	if BigWigs:Reads(msg, L["frenzybegin_trigger"]) then
 		self:Sync(syncName.frenzy)
-	elseif msg == L["enrage_trigger"] then
+	elseif BigWigs:Reads(msg, L["enrage_trigger"]) then
 		self:Sync(syncName.enrage)
 	elseif bloodlustgainword then
 		self:Sync(syncName.bloodlust .. " " .. bloodlustgainword)
@@ -467,15 +467,15 @@ function module:CHAT_MSG_SPELL_PERIODIC_CREATURE_BUFFS(msg)
 end
 
 function module:Fades(msg)
-	local _,_,silenceotherend_triggerword = string.find(msg, L["silenceotherend_trigger"])
-	local _,_,bloodlustendword = string.find(msg, L["bloodlustend"])
+	local _,_,silenceotherend_triggerword = BigWigs:Reads(msg, L["silenceotherend_trigger"])
+	local _,_,bloodlustendword = BigWigs:Reads(msg, L["bloodlustend"])
 	if bloodlustendword then
 		self:Sync(syncName.bloodlustOver .. " "..bloodlustendword)
-	elseif msg == L["silenceselfend_trigger"] then
+	elseif BigWigs:Reads(msg, L["silenceselfend_trigger"]) then
 		self:Sync(syncName.silenceOver .. " "..UnitName("player"))
 	elseif silenceotherend_triggerword then
 		self:Sync(syncName.silenceOver .. " "..silenceotherend_triggerword)
-	elseif msg == L["frenzyend_trigger"] then
+	elseif BigWigs:Reads(msg, L["frenzyend_trigger"]) then
 		self:Sync(syncName.frenzyOver)
 	end
 end

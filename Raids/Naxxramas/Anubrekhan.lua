@@ -25,9 +25,9 @@ L:RegisterTranslations("enUS", function() return {
 	corpseScarab_name = "Corpse Scarab timer bars",
 	corpseScarab_desc = "Shows timers for Corpse Scarabs",
 	
-	start_trigger1 = "Just a little taste...",
-	start_trigger2 = "Yes, run! It makes the blood pump faster!",
-	start_trigger3 = "There is no way out.",
+	start_trigger1 = "just * little taste",
+	start_trigger2 = "run * blood pump faster",
+	start_trigger3 = "there is no way out",
 
 	enrage_trigger = "gains Enrage.",
 	enrage_warn = "Crypt Guard Enrage - Stun + Traps!",
@@ -41,7 +41,7 @@ L:RegisterTranslations("enUS", function() return {
 	swarmSoon_bar = "Locust Swarm Soon...",
 	swarm_bar = "Locust Swarm",
 
-	impale_trigger = "Impale hits",
+	impale_trigger = "Impale hits/crits",
 	impale_bar = "Next Impale",
 
 	corpseScarab_bar = "Corpse Scarabs",
@@ -110,16 +110,16 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["swarmCast_trigger"]) then
+	if BigWigs:Reads(msg, L["swarmCast_trigger"]) then
 		self:Sync(syncName.locustCast)
 	end
-	if string.find(msg, L["swarm_trigger"]) then
+	if BigWigs:Reads(msg, L["swarm_trigger"]) then
 		self:Sync(syncName.locustGain)
 	end
-	if string.find(msg, L["enrage_trigger"]) then
+	if BigWigs:Reads(msg, L["enrage_trigger"]) then
 		self:Sync(syncName.enrage)
 	end
-	if string.find(msg, L["impale_trigger"]) then
+	if BigWigs:Reads(msg, L["impale_trigger"]) then
 		self:Sync(syncName.impale)
 	end
 end

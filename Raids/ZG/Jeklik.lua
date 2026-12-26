@@ -48,7 +48,7 @@ L:RegisterTranslations("enUS", function() return {
 	fire_name = "Stand in fire alert",
 	fire_desc = "Warns you when you are standing in the fire",
 	
-	combat_trigger = "grant me wings of v",
+	combat_trigger = "grant me wings",
 
 	swarm_trigger = "Bloodseeker Bat gains Hover\.",
 	swarm_warn = "Incoming bat swarm! Kill them!",	
@@ -56,7 +56,7 @@ L:RegisterTranslations("enUS", function() return {
 	
 	bomb_trigger = "Frenzied Bloodseeker Bat gains Hover\.",
 	bomb_warn = "Fire bombs incoming!",
-	fire_trigger = "Throw Liquid Fire hits you for",
+	fire_trigger = "Throw Liquid Fire hits/crits you for",
 	fire_warn = "Move away from fire!",
 	
 	fear1_trigger = "Terrifying Screech",
@@ -72,7 +72,7 @@ L:RegisterTranslations("enUS", function() return {
 	healinterrupt1_trigger = "Pummel (.+) High Priestess Jeklik for",
 	healinterrupt2_trigger = "Shield Bash (.+) High Priestess Jeklik for",
 	healinterrupt3_trigger = "Kick (.+) High Priestess Jeklik for",
-	healinterrupt4_trigger = "interrupt High Priestess Jeklik's Great Heal",
+	healinterrupt4_trigger = "interrupt/interrupts High Priestess Jeklik's Great Heal",
 	healinterrupt5_trigger = "interrupts High Priestess Jeklik's Great Heal",
 	
 	heal_warn = "Heal! Interrupt it!",
@@ -191,7 +191,7 @@ function module:OnDisengage()
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if string.find(msg, L["phasetwo_trigger"]) then
+	if BigWigs:Reads(msg, L["phasetwo_trigger"]) then
 		self:Sync(syncName.phase2)
 	end
 end
@@ -208,38 +208,38 @@ function module:UNIT_HEALTH(msg)
 end
 
 function module:Event(msg)
-	local _,_, mindflayendtarget = string.find(msg, L["mindflayend_trigger"])
-	if string.find(msg, L["mindflay_trigger"]) then
+	local _,_, mindflayendtarget = BigWigs:Reads(msg, L["mindflayend_trigger"])
+	if BigWigs:Reads(msg, L["mindflay_trigger"]) then
 		self:Sync(syncName.mindflay)
 	end
-	if string.find(msg, L["mindflayend_trigger"]) and mindflayendtarget ~= "High Priestess Jeklik" then
+	if BigWigs:Reads(msg, L["mindflayend_trigger"]) and mindflayendtarget ~= "High Priestess Jeklik" then
 		self:Sync(syncName.mindflayOver)
 	end
-	if string.find(msg, L["heal_trigger"]) then
+	if BigWigs:Reads(msg, L["heal_trigger"]) then
 		self:Sync(syncName.heal)
 	end
-	if (string.find(msg, L["healinterrupt1_trigger"]) or string.find(msg, L["healinterrupt2_trigger"]) or string.find(msg, L["healinterrupt3_trigger"]) or string.find(msg, L["healinterrupt4_trigger"]) or string.find(msg, L["healinterrupt5_trigger"])) then
+	if (BigWigs:Reads(msg, L["healinterrupt1_trigger"]) or BigWigs:Reads(msg, L["healinterrupt2_trigger"]) or BigWigs:Reads(msg, L["healinterrupt3_trigger"]) or BigWigs:Reads(msg, L["healinterrupt4_trigger"]) or BigWigs:Reads(msg, L["healinterrupt5_trigger"])) then
 		self:Sync(syncName.healOver)
 	end
-	if string.find(msg, L["fear1_trigger"]) or string.find(msg, L["fear2_trigger"]) then
+	if BigWigs:Reads(msg, L["fear1_trigger"]) or BigWigs:Reads(msg, L["fear2_trigger"]) then
 		self:Sync(syncName.fear)
 	end
-	if string.find(msg, L["phasetwo_trigger"]) then
+	if BigWigs:Reads(msg, L["phasetwo_trigger"]) then
 		self:Sync(syncName.phase2)
 	end
-	if string.find(msg, L["bomb_trigger"]) then
+	if BigWigs:Reads(msg, L["bomb_trigger"]) then
 		self:Sync(syncName.bombBats)
 	end
-	if string.find(msg, L["swarm_trigger"]) then
+	if BigWigs:Reads(msg, L["swarm_trigger"]) then
 		self:Sync(syncName.swarmBats)	
 	end
-	if string.find(msg, L["fire_trigger"]) and self.db.profile.fire then
+	if BigWigs:Reads(msg, L["fire_trigger"]) and self.db.profile.fire then
 		self:Fire()
 	end
-	if string.find(msg, L["silence_trigger"]) then
+	if BigWigs:Reads(msg, L["silence_trigger"]) then
 		self:Sync(syncName.silence)
 	end
-	if string.find(msg, L["curse_trigger"]) then
+	if BigWigs:Reads(msg, L["curse_trigger"]) then
 		self:Sync(syncName.curse)
 	end
 end

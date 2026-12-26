@@ -26,11 +26,11 @@ L:RegisterTranslations("enUS", function() return {
 	shieldwall_name = "Shield Wall Timer",
 	shieldwall_desc = "Show timer for Shield Wall",
 
-	starttrigger1 = "Stand and fight!",
-	starttrigger2 = "Show me what you've got!",
-	starttrigger3 = "Hah hah, I'm just getting warmed up!",
+	starttrigger1 = "stand and fight",
+	starttrigger2 = "show me what you've got",
+	starttrigger3 = "just getting warmed up",
 
-	shouttrigger = "lets loose a triumphant shout.",
+	shouttrigger = "triumphant shout",
 	shouttrigger2 = "Razuvious's Disrupting Shout",
 
 	shout7secwarn = "7 sec to Disrupting Shout",
@@ -128,16 +128,16 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["shieldwalltrigger"]) then
+	if BigWigs:Reads(msg, L["shieldwalltrigger"]) then
 		self:Sync(syncName.shieldwall)
 	end
-	if string.find(msg, L["unbalance_trigger"]) then
+	if BigWigs:Reads(msg, L["unbalance_trigger"]) then
 		self:Bar(L["unbalancebar"], timer.unbalance, icon.unbalance, true, "blue")
 	end
-	if string.find(msg, L["shouttrigger2"]) then
+	if BigWigs:Reads(msg, L["shouttrigger2"]) then
 		self:Sync(syncName.shout)
 	end
-	if string.find(msg, L["mc_trigger"]) then
+	if BigWigs:Reads(msg, L["mc_trigger"]) then
 		mcPerson = UnitName("player")
 		if GetRaidTargetIndex("target")== nil then mcIcon = "NoIcon"; end
 		if GetRaidTargetIndex("target")==1 then mcIcon = "Star"; end
@@ -150,7 +150,7 @@ function module:Event(msg)
 		if GetRaidTargetIndex("target")==8 then mcIcon = "Skull"; end
 		self:Sync(syncName.mc.." "..mcPerson.." "..mcIcon)
 	end
-	if string.find(msg, L["mcEnd_trigger"]) then
+	if BigWigs:Reads(msg, L["mcEnd_trigger"]) then
 		mcPerson = UnitName("player")
 		self:Sync(syncName.mcEnd.." "..mcPerson.." "..mcIcon) --is mcIcon changing when priest2 does MC or is it local, and only the sync changes?
 		self:Sync(syncName.mcLocked.." "..mcIcon)
@@ -158,7 +158,7 @@ function module:Event(msg)
 end
 
 function module:CheckForShout(msg)
-	if string.find(msg, L["shouttrigger"]) then
+	if BigWigs:Reads(msg, L["shouttrigger"]) then
 		self:Sync(syncName.shout)
 	end
 end

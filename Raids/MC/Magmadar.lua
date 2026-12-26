@@ -23,14 +23,14 @@ L:RegisterTranslations("enUS", function() return {
 	sounds_name = "Stand in fire sound alert",
 	sounds_desc = "Sound effect when you are standing in the fire",
 	
-	frenzy_trigger = "goes into a killing frenzy!",
+	frenzy_trigger = "killing frenzy",
 	frenzyann = "Frenzy! Tranq now!",
 	frenzyfade_trigger = "Frenzy fades from Magmadar",
 	frenzy_bar = "Frenzy",
 	frenzynext_bar = "Next Frenzy",
 
 	panic_trigger = "afflicted by Panic.",
-	panic_trigger2 = "Panic fail(.+) immune.",
+	panic_trigger2 = "Panic fail* * immune",
 	panic_trigger3 = "Magmadar's Panic was resisted",	
 	fearsoon = "Panic incoming soon!",
 	feartime = "Fear! 30 seconds until next!",
@@ -77,6 +77,11 @@ function module:OnEnable()
 	self:ThrottleSync(15, syncName.panic)
 	self:ThrottleSync(5, syncName.frenzy)
 	self:ThrottleSync(5, syncName.frenzyOver)
+	-- 18 Kronos V kills: 30.5 s, 15.0 s and 8.7 s are the shortest gaps
+	self:CastSync(30, syncName.panic)
+	self:CastSync(14.5, syncName.frenzy)
+	self:CastSync(8, syncName.frenzyOver)
+	self.nextCastBars = {[L["fearbar"]] = true, [L["frenzynext_bar"]] = true}
 end
 
 function module:OnSetup()
@@ -92,10 +97,10 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if ((string.find(msg, L["panic_trigger"])) or (string.find(msg, L["panic_trigger2"])) or (string.find(msg, L["panic_trigger3"]))) then
+	if ((BigWigs:Reads(msg, L["panic_trigger"])) or (BigWigs:Reads(msg, L["panic_trigger2"])) or (BigWigs:Reads(msg, L["panic_trigger3"]))) then
 		self:Sync(syncName.panic)
 	end
-	if string.find(msg, L["conflag_trigger"]) then
+	if BigWigs:Reads(msg, L["conflag_trigger"]) then
 		if self.db.profile.sounds then
 			self:Sound("fire")
 		end
@@ -103,10 +108,10 @@ function module:Event(msg)
 			self:WarningSign(icon.conflag, 3)
 		end
 	end
-	if string.find(msg, L["frenzy_trigger"]) and self.db.profile.frenzy then
+	if BigWigs:Reads(msg, L["frenzy_trigger"]) and self.db.profile.frenzy then
 		self:Sync(syncName.frenzy)
 	end
-	if string.find(msg, L["frenzyfade_trigger"]) then
+	if BigWigs:Reads(msg, L["frenzyfade_trigger"]) then
 		self:Sync(syncName.frenzyOver)
 	end
 end
@@ -153,6 +158,7 @@ function module:FrenzyOver()
 	self:RemoveBar(L["frenzy_bar"])
 	self:RemoveWarningSign(icon.tranquil, true)
 	if lastFrenzy ~=0 then
+		self:BarCast(L["frenzynext_bar"], lastFrenzy)
 		self:Bar(L["frenzynext_bar"], lastFrenzy + timer.nextFrenzy - GetTime(), icon.frenzy, true, "White")
 	end
 end

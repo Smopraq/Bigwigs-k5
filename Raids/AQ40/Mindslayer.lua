@@ -77,15 +77,15 @@ end
 
 
 function module:Event(msg)
-	local _,_, mindcontrolother, mctype = string.find(msg, L["mcplayerother"])
-	local _,_, mindcontrolotherend, mctype = string.find(msg, L["mcplayerotherend"])
-	local _,_, mindcontrolotherdeath,mctype = string.find(msg, L["deathother_trigger"])
+	local _,_, mindcontrolother, mctype = BigWigs:Reads(msg, L["mcplayerother"])
+	local _,_, mindcontrolotherend, mctype = BigWigs:Reads(msg, L["mcplayerotherend"])
+	local _,_, mindcontrolotherdeath,mctype = BigWigs:Reads(msg, L["deathother_trigger"])
 		
-	if string.find(msg, L["mcplayer"]) then
+	if BigWigs:Reads(msg, L["mcplayer"]) then
 		self:Sync(syncName.mc .. " " .. UnitName("player"))
-	elseif string.find(msg, L["mcplayeryouend"]) then
+	elseif BigWigs:Reads(msg, L["mcplayeryouend"]) then
 		self:Sync(syncName.mcOver .. " " .. UnitName("player"))
-	elseif string.find(msg, L["deathyou_trigger"]) then
+	elseif BigWigs:Reads(msg, L["deathyou_trigger"]) then
 		self:Sync(syncName.mcOver .. " " .. UnitName("player"))
 	elseif mindcontrolother then
 		self:Sync(syncName.mc .. " " .. mindcontrolother)
@@ -95,15 +95,15 @@ function module:Event(msg)
 		self:Sync(syncName.mcOver .. " " .. mindcontrolotherdeath)
 	end
 
-	local _,_, mindflayother, mctype = string.find(msg, L["mindflayplayerother"])
-	local _,_, mindflayotherend, mctype = string.find(msg, L["mindflayplayerotherend"])
-	local _,_, mindflayotherdeath,mctype = string.find(msg, L["deathother_trigger"])
+	local _,_, mindflayother, mctype = BigWigs:Reads(msg, L["mindflayplayerother"])
+	local _,_, mindflayotherend, mctype = BigWigs:Reads(msg, L["mindflayplayerotherend"])
+	local _,_, mindflayotherdeath,mctype = BigWigs:Reads(msg, L["deathother_trigger"])
 		
-	if string.find(msg, L["mindflayplayer"]) then
+	if BigWigs:Reads(msg, L["mindflayplayer"]) then
 		self:Sync(syncName.mindflay .. " " .. UnitName("player"))
-	elseif string.find(msg, L["mindflayplayeryouend"]) then
+	elseif BigWigs:Reads(msg, L["mindflayplayeryouend"]) then
 		self:Sync(syncName.mindflayOver .. " " .. UnitName("player"))
-	elseif string.find(msg, L["deathyou_trigger"]) then
+	elseif BigWigs:Reads(msg, L["deathyou_trigger"]) then
 		self:Sync(syncName.mindflayOver .. " " .. UnitName("player"))
 	elseif mindflayother then
 		self:Sync(syncName.mindflay .. " " .. mindflayother)
@@ -112,7 +112,7 @@ function module:Event(msg)
 	elseif mindflayotherdeath then
 		self:Sync(syncName.mindflayOver .. " " .. mindflayotherdeath)
 	end
-	if string.find(msg, L["mobdead"]) then
+	if BigWigs:Reads(msg, L["mobdead"]) then
 		diesoon = false
 	end
 end

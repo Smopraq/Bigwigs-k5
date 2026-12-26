@@ -44,7 +44,7 @@ L:RegisterTranslations("enUS", function() return {
 	icon_name = "Raid icon on marked players",
 	icon_desc = "Place a raid icon on the player with Mark of Arlokk.\n\n(Requires assistant or higher)",
 	
-	engage_trigger = "your priestess calls upon your might",
+	engage_trigger = "priestess calls upon * might",
 	trollphase_message = "Troll Phase",
 	pantherphase_message = "Panther Phase",
 
@@ -52,14 +52,14 @@ L:RegisterTranslations("enUS", function() return {
 	vanish_bar = "Estimated Return",
 	vanish_Nextbar = "Next Vanish",
 	
-	mark_trigger = "Feast on (.+), my pretties!",
+	mark_trigger = "feast on (.+) my pretties",
 	mark_warn = " is marked!",
 
 	ww_trigger = "High Priestess Arlokk gains Whirlwind\.",
 	ww_bar = "Whirlwind",
 	
 	gouge_trigger = "(.+) (.+) afflicted by Gouge.",
-	gougefail_trigger = "High Priestess Arlokk's Gouge failed. (.+) (.+) immune.",
+	gougefail_trigger = "High Priestess Arlokk's Gouge fail* (.+) (.+) immune",
 	gougeend_trigger = "Gouge fades from (.+).",
 	gouge_bar = "Gouge",
 	gougecd_bar = "Gouge CD",
@@ -136,23 +136,23 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["gouge_trigger"]) then
+	if BigWigs:Reads(msg, L["gouge_trigger"]) then
 		self:Sync(syncName.gouge)
 	end
-	if string.find(msg, L["gougeend_trigger"]) then
+	if BigWigs:Reads(msg, L["gougeend_trigger"]) then
 		self:Sync(syncName.gougeend)
 	end
-	if string.find(msg, L["gougefail_trigger"]) then
+	if BigWigs:Reads(msg, L["gougefail_trigger"]) then
 		self:Sync(syncName.gougeend)
 	end
-	if string.find(msg, L["ww_trigger"]) then
+	if BigWigs:Reads(msg, L["ww_trigger"]) then
 		self:Sync(syncName.whirlwind)
 	end
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	local _,_,markedplayer = string.find(msg, L["mark_trigger"])
-	if string.find(msg, L["mark_trigger"]) then
+	local _,_,markedplayer = BigWigs:Reads(msg, L["mark_trigger"])
+	if BigWigs:Reads(msg, L["mark_trigger"]) then
 		self:Sync(syncName.mark.." "..markedplayer)
 	end
 end

@@ -86,7 +86,7 @@ end
 
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 	BigWigs:CheckForBossDeath(msg, self)
-	if msg == string.format(UNITDIESOTHER, L["larvaname"]) then
+	if BigWigs:ReadsDeath(msg, L["larvaname"]) then
 		self:Sync(syncName.larvaend)
 	end
 end
@@ -103,13 +103,13 @@ function module:UNIT_HEALTH(arg1)
 end
 
 function module:Event(msg)
-	local _,_,sacrificeother = string.find(msg, L["sacrificeother_trigger"])
-	if string.find(msg, L["sacrificeyou_trigger"]) then
+	local _,_,sacrificeother = BigWigs:Reads(msg, L["sacrificeother_trigger"])
+	if BigWigs:Reads(msg, L["sacrificeyou_trigger"]) then
 		self:Sync(syncName.sacrifice.." "..UnitName("player"))
 	elseif sacrificeother then
 		self:Sync(syncName.sacrifice.." "..sacrificeother)
 	end
-	if string.find(msg, L["sacrificeend_trigger"]) then
+	if BigWigs:Reads(msg, L["sacrificeend_trigger"]) then
 		self:Sync(syncName.larvaend)
 	end
 end

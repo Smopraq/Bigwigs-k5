@@ -59,7 +59,7 @@ L:RegisterTranslations("enUS", function() return {
 	flamestrikeTrigger = "You are afflicted by Flamestrike",
 	flamestrikeEndTrigger = "Flamestrike fades from you",
 	
-	conflagProxyTrigger = "General Drakkisath's Conflagration hits you for",
+	conflagProxyTrigger = "General Drakkisath's Conflagration hits/crits you for",
 } end)
 
 local timer = {
@@ -110,8 +110,8 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["conflagrationTrigger"]) then
-		local _,_,conflagPlayer,_ = string.find(msg, L["conflagrationTrigger"])
+	if BigWigs:Reads(msg, L["conflagrationTrigger"]) then
+		local _,_,conflagPlayer,_ = BigWigs:Reads(msg, L["conflagrationTrigger"])
 		if conflagPlayer then
 			if conflagPlayer == L["conflagrationSelfTrigger"] then
 				self:Sync(syncName.conflagged .. UnitName("player"))
@@ -130,8 +130,8 @@ function module:Event(msg)
 		end
 	end
 	
-	if string.find(msg, L["conflagrationEndTrigger"]) then
-		local _,_, conflagEndPlayer, ptype = string.find(msg, L["conflagrationEndTrigger"])
+	if BigWigs:Reads(msg, L["conflagrationEndTrigger"]) then
+		local _,_, conflagEndPlayer, ptype = BigWigs:Reads(msg, L["conflagrationEndTrigger"])
 		if conflagEndPlayer then
 			if self.db.profile.icon then
 				self:TriggerEvent("BigWigs_RemoveRaidIcon")
@@ -139,17 +139,17 @@ function module:Event(msg)
 		end
 	end
 	
-	if string.find(msg, L["addTrigger"]) then
+	if BigWigs:Reads(msg, L["addTrigger"]) then
 		self:Sync(syncName.drakAddDead)
 	end
 	
-	if string.find(msg, L["conflagProxyTrigger"]) and self.db.profile.conflagSelf then
+	if BigWigs:Reads(msg, L["conflagProxyTrigger"]) and self.db.profile.conflagSelf then
 		self:WarningSign(icon.conflagIcon, 0.5)
 	end
-	if string.find(msg, L["flamestrikeTrigger"]) and self.db.profile.flamestrike then
+	if BigWigs:Reads(msg, L["flamestrikeTrigger"]) and self.db.profile.flamestrike then
 		self:WarningSign(icon.flamestrikeIcon, 6)
 	end
-	if string.find(msg, L["flamestrikeEndTrigger"]) and self.db.profile.flamestrike then
+	if BigWigs:Reads(msg, L["flamestrikeEndTrigger"]) and self.db.profile.flamestrike then
 		self:RemoveWarningSign(icon.flamestrikeIcon)
 	end
 end

@@ -56,7 +56,7 @@ L:RegisterTranslations("enUS", function() return {
 	aspectarlokk_name = "Aspect of Arlokk",
 	aspectarlokk_desc = "Warnings for the extra ability Hakkar gains when High Priestess Arlokk is still alive.",
 	
-	engage_trigger = "FACE THE WRATH OF THE SOULFLAYER!",
+	engage_trigger = "face * wrath * soulflayer",
 
 	ci_trigger = "(.+) (.+) afflicted by Cause Insanity.",
 	cifail_trigger = "Cause Insanity was resisted",
@@ -103,7 +103,7 @@ L:RegisterTranslations("enUS", function() return {
 	arlokkcd_bar = "Arlokk Vanish CD",
 	arlokkeffect_bar = "Arlokk Vanish ",
 
-	venoxis_trigger = "Hakkar 's Aspect of Venoxis hits",
+	venoxis_trigger = "Hakkar's Aspect of Venoxis hits/crits",
 	venoxisfail_trigger = "Hakkar 's Aspect of Venoxis was resisted",
 	venoxiscd_bar = "Venoxis Poison CD",
 	venoxiseffect_bar = "Venoxis Poison",
@@ -233,51 +233,51 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	local _,_,ciperson = string.find(msg, L["ci_trigger"])
-	local _,_,willperson = string.find(msg, L["will_trigger"])
-	local _,_,marliperson = string.find(msg, L["marli_trigger"])
-	local _,_,jeklikperson = string.find(msg, L["jeklik_trigger"])
-	local _,_,arlokkperson = string.find(msg, L["arlokk_trigger"])
-	if string.find(msg, L["ci_trigger"]) then
+	local _,_,ciperson = BigWigs:Reads(msg, L["ci_trigger"])
+	local _,_,willperson = BigWigs:Reads(msg, L["will_trigger"])
+	local _,_,marliperson = BigWigs:Reads(msg, L["marli_trigger"])
+	local _,_,jeklikperson = BigWigs:Reads(msg, L["jeklik_trigger"])
+	local _,_,arlokkperson = BigWigs:Reads(msg, L["arlokk_trigger"])
+	if BigWigs:Reads(msg, L["ci_trigger"]) then
 		self:Sync(syncName.ci .. " "..ciperson)
 	end
-	if string.find(msg, L["cifail_trigger"]) then
+	if BigWigs:Reads(msg, L["cifail_trigger"]) then
 		self:Sync(syncName.cifail)
 	end
-	if string.find(msg, L["will_trigger"]) then
+	if BigWigs:Reads(msg, L["will_trigger"]) then
 		self:Sync(syncName.will.." "..willperson)
 	end
-	if string.find(msg, L["willfail_trigger"]) then
+	if BigWigs:Reads(msg, L["willfail_trigger"]) then
 		self:Sync(syncName.willfail)
 	end
-	if string.find(msg, L["siphon_trigger"]) then
+	if BigWigs:Reads(msg, L["siphon_trigger"]) then
 		self:Sync(syncName.siphon)
 	end
-	if string.find(msg, L["enrage_trigger"]) then
+	if BigWigs:Reads(msg, L["enrage_trigger"]) then
 		self:Sync(syncName.enraged)
 	end
-	if string.find(msg, L["thekal_trigger"]) then
+	if BigWigs:Reads(msg, L["thekal_trigger"]) then
 		self:Sync(syncName.thekalStart)
 	end	
-	if string.find(msg, L["thekalend_trigger"]) then
+	if BigWigs:Reads(msg, L["thekalend_trigger"]) then
 			self:Sync(syncName.thekalStop)
 	end
-	if string.find(msg, L["marli_trigger"]) then
+	if BigWigs:Reads(msg, L["marli_trigger"]) then
 		self:Sync(syncName.marli .. " "..marliperson)
 	end
-	if string.find(msg, L["marlifail_trigger"]) then
+	if BigWigs:Reads(msg, L["marlifail_trigger"]) then
 		self:Sync(syncName.marliAvoid)
 	end
-	if string.find(msg, L["arlokk_trigger"]) then
+	if BigWigs:Reads(msg, L["arlokk_trigger"]) then
 		self:Sync(syncName.arlokk .. " "..arlokkperson)
 	end
-	if string.find(msg, L["arlokkfail_trigger"]) then
+	if BigWigs:Reads(msg, L["arlokkfail_trigger"]) then
 		self:Sync(syncName.arlokkAvoid)
 	end
-	if string.find(msg, L["venoxis_trigger"]) or string.find(msg, L["venoxisfail_trigger"]) then
+	if BigWigs:Reads(msg, L["venoxis_trigger"]) or BigWigs:Reads(msg, L["venoxisfail_trigger"]) then
 		self:Sync(syncName.venoxis)
 	end
-	if string.find(msg, L["jeklik_trigger"]) or string.find(msg, L["jeklikfail_trigger"]) then
+	if BigWigs:Reads(msg, L["jeklik_trigger"]) or BigWigs:Reads(msg, L["jeklikfail_trigger"]) then
 		self:Sync(syncName.jeklik)
 	end
 end

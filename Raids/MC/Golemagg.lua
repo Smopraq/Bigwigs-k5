@@ -49,7 +49,7 @@ local timer = {
 	-- The bar restarts on the hit (up to 1.2 s flight), which puts 9 of 10 next hits 5-7 s later.
 	pyroblastMin = 5,
 	pyroblastMax = 7,
-	pyroblastSync = 1.5, -- players send the sync spread over this time; the first one stops the rest (Comm throttle)
+	pyroblastSync = 1.5, -- players send the sync spread over this time; the first two stop the rest (Plugins/Comm.lua)
 	pyroblastGap = 3,
 }
 
@@ -83,6 +83,8 @@ function module:OnEnable()
 	self:ThrottleSync(10, syncName.earthquake)
 	self:ThrottleSync(10, syncName.enrage)
 	self:ThrottleSync(timer.pyroblastGap, syncName.pyroblast)
+	self:CastSync(4, syncName.pyroblast, true) -- 22 Kronos V fights: the hits are 4.3 s apart or more
+	self.nextCastBars = {[L["pyroblast_bar"]] = true}
 end
 
 function module:OnSetup()
@@ -124,19 +126,19 @@ function module:UNIT_HEALTH(arg1)
 end
 
 function module:Event(msg)
-	if string.find(msg, L["magma_trigger"]) and self.db.profile.magma then
+	if BigWigs:Reads(msg, L["magma_trigger"]) and self.db.profile.magma then
 		self:Magma()
 	end
-	if string.find(msg, L["magmaend_trigger"]) then
+	if BigWigs:Reads(msg, L["magmaend_trigger"]) then
 		self:RemoveWarningSign(icon.magma)
 	end
-	if string.find(msg, L["golemaggenrage"]) then
+	if BigWigs:Reads(msg, L["golemaggenrage"]) then
 		self:Sync(syncName.enrage)
 	end
 end
 
 function module:PyroblastEvent(msg)
-	if not string.find(msg, L["pyroblast_trigger"]) then return end
+	if not BigWigs:Reads(msg, L["pyroblast_trigger"]) then return end
 	local now = GetTime()
 	if pyroblastSeen and now - pyroblastSeen < timer.pyroblastGap then return end
 	pyroblastSeen = now
@@ -150,6 +152,7 @@ end
 
 function module:PyroblastBar(late)
 	if self.db.profile.pyroblast then
+		self:BarCast(L["pyroblast_bar"], GetTime() - late)
 		self:IntervalBar(L["pyroblast_bar"], timer.pyroblastMin - late, timer.pyroblastMax - late, icon.pyroblast)
 	end
 end

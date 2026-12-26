@@ -80,11 +80,11 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	local _,_,woundperson = string.find(msg, L["wound_trigger"])
-	if string.find(msg, L["entangleplayer"]) or string.find(msg, L["entangleplayerother"]) then
+	local _,_,woundperson = BigWigs:Reads(msg, L["wound_trigger"])
+	if BigWigs:Reads(msg, L["entangleplayer"]) or BigWigs:Reads(msg, L["entangleplayerother"]) then
 		self:Sync(syncName.entangle)
 	end
-	if string.find(msg, L["wound_trigger"]) then
+	if BigWigs:Reads(msg, L["wound_trigger"]) then
 		self:Sync(syncName.wound.." "..woundperson)
 	end
 end

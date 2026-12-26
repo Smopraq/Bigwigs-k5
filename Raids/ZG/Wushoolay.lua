@@ -85,9 +85,9 @@ end
 ------------------------------
 
 function module:Event(msg)
-	if msg == L["lightningcloud_trigger"] and self.db.profile.lightningcloud then
+	if BigWigs:Reads(msg, L["lightningcloud_trigger"]) and self.db.profile.lightningcloud then
 		self:Message(L["lightningcloud_message"], "Attention", "Alarm")
-	elseif msg == L["chainlightning_trigger"] then
+	elseif BigWigs:Reads(msg, L["chainlightning_trigger"]) then
 		self:Sync(syncName.chainlightning)
 	end
 end

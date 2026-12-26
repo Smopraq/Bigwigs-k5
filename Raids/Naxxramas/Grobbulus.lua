@@ -56,7 +56,7 @@ L:RegisterTranslations("enUS", function() return {
 	inject_bar = " Injected",
 	
 	cloud_trigger = "Grobbulus casts Poison Cloud.",
-	cloudDmg_trigger = "Grobbulus Cloud's Poison hits you",
+	cloudDmg_trigger = "Grobbulus Cloud's Poison hits/crits you",
 	cloud_warn = "Poison Cloud next in ~15 seconds!",
 	cloud_bar = "Poison Cloud",
 
@@ -129,28 +129,28 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["inject_trigger"]) then
-	local _,_,name,verb = string.find(msg, L["inject_trigger"])
+	if BigWigs:Reads(msg, L["inject_trigger"]) then
+	local _,_,name,verb = BigWigs:Reads(msg, L["inject_trigger"])
 		if name == "You" and verb == "are" then
 			name = UnitName("player")
 		end
 		self:Sync(syncName.inject.." "..name)
 	end
-	if string.find(msg, L["injectFade_trigger"]) then
-		local _,_,fadeName = string.find(msg, L["injectFade_trigger"])
+	if BigWigs:Reads(msg, L["injectFade_trigger"]) then
+		local _,_,fadeName = BigWigs:Reads(msg, L["injectFade_trigger"])
 		if fadeName == "you" then
 			fadeName = UnitName("player")
 			self:RemoveWarningSign(icon.inject)
 		end
 		self:Sync(syncName.injectFade.." "..fadeName)
 	end
-	if string.find( msg, L["cloud_trigger"] ) then
+	if BigWigs:Reads(msg, L["cloud_trigger"]) then
 		self:Sync(syncName.cloud)
 	end
-	if string.find( msg, L["slimeSpray_trigger"]) then
+	if BigWigs:Reads(msg, L["slimeSpray_trigger"]) then
 		self:Sync(syncName.slimeSpray)
 	end
-	if string.find(msg, L["cloudDmg_trigger"]) and self.db.profile.cloudDmg then
+	if BigWigs:Reads(msg, L["cloudDmg_trigger"]) and self.db.profile.cloudDmg then
 		if self.db.profile.bigicon then
 			self:WarningSign(icon.cloud, 0.7)
 		end

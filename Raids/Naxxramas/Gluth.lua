@@ -33,14 +33,14 @@ L:RegisterTranslations("enUS", function() return {
 	zombie_desc = "Shows timer for zombies",
 
 	fear_trigger = "by Terrifying Roar.",
-	fear2_trigger = "Terrifying Roar fails",
+	fear2_trigger = "Terrifying Roar fail*",
 	fear5sec_warn = "Fear in 5 seconds",
 	fear_warn = "Fear!",
 	fear_bar = "Fear",
 	
-	start_trigger = "devours all nearby zombies!",
+	start_trigger = "devours * zombies",
 	
-	frenzy_trigger = "%s goes into a frenzy!",
+	frenzy_trigger = "goes into * frenzy",
 	frenzy_warn = "Frenzy Alert!",
 
 	enrage_trigger = "gains Berserk",
@@ -59,10 +59,10 @@ L:RegisterTranslations("enUS", function() return {
 	frenzy_bar = "Frenzy!",
 	frenzyNext_bar = "Next Frenzy",
 	
-	mortalWound_trigger = "(.+) is afflicted by Mortal Wound %((.+)%).",
+	mortalWound_trigger = "(.+) is afflicted by Mortal Wound (%d+)",
 	mortalWound_bar = " Mortal Wound",
 	
-	decimate_trigger = "Decimate hits",
+	decimate_trigger = "Decimate hits/crits",
 	decimateSoon_warn = "Decimate Soon!",
 	decimate_bar = "Decimate Zombies",
 } end )
@@ -153,23 +153,23 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["mortalWound_trigger"]) then
-		local _,_,name,wounds = string.find(msg, L["mortalWound_trigger"])
+	if BigWigs:Reads(msg, L["mortalWound_trigger"]) then
+		local _,_,name,wounds = BigWigs:Reads(msg, L["mortalWound_trigger"])
 		self:Sync(syncName.mortalWound .. " " .. name .. " " .. wounds)
 	end
-	if string.find(msg, L["frenzygain_trigger"]) or string.find(msg, L["frenzygain_trigger2"]) then
+	if BigWigs:Reads(msg, L["frenzygain_trigger"]) or BigWigs:Reads(msg, L["frenzygain_trigger2"]) then
 		self:Sync(syncName.frenzy)
 	end
-	if string.find(msg, L["frenzyend_trigger"]) then
+	if BigWigs:Reads(msg, L["frenzyend_trigger"]) then
 		self:Sync(syncName.frenzyOver)
 	end
-	if string.find(msg, L["enrage_trigger"]) then
+	if BigWigs:Reads(msg, L["enrage_trigger"]) then
 		self:Sync(syncName.enrage)
 	end
-	if string.find(msg, L["decimate_trigger"]) then
+	if BigWigs:Reads(msg, L["decimate_trigger"]) then
 		self:Sync(syncName.decimate)
 	end
-	if string.find (msg, L["fear_trigger"]) or string.find(msg, L["fear2_trigger"]) then
+	if BigWigs:Reads(msg, L["fear_trigger"]) or BigWigs:Reads(msg, L["fear2_trigger"]) then
 		self:Sync(syncName.fear)
 	end
 end

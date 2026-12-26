@@ -35,9 +35,9 @@ L:RegisterTranslations("enUS", function() return {
 	breath_trigger = "Chromaggus begins to cast (.+)\.",
 	vulnerability_direct_test = "^[%w]+[%s's]* ([%w%s:]+) ([%w]+) Chromaggus for ([%d]+) ([%w]+) damage%.[%s%(]*([%d]*)",
 	vulnerability_dots_test = "^Chromaggus suffers ([%d]+) ([%w]+) damage from [%w]+[%s's]* ([%w%s:]+)%.[%s%(]*([%d]*)",
-	frenzy_trigger = "goes into a killing frenzy",
+	frenzy_trigger = "killing frenzy",
 	frenzyfade_trigger = "Frenzy fades from Chromaggus\.",
-	vulnerability_trigger = "flinches as its skin shimmers.",
+	vulnerability_trigger = "flinches * skin shimmers",
 
 	hit = "hits",
 	crit = "crits",
@@ -96,7 +96,10 @@ local timer = {
 	breathCast = 2,
 	frenzy = 8,
 	nextFrenzy = 15,
-	vulnerability = 15
+	-- earliest, latest: 13 shimmer emotes in a row on 20 December 2026 were 17 to 25 s apart, and the
+	-- vulnerable hits in the logs of 13 and 20 December fit that
+	vulnerabilityMin = 17,
+	vulnerabilityMax = 25,
 }
 
 local icon = {
@@ -144,8 +147,16 @@ function module:OnEnable()
 	self:ThrottleSync(25, syncName.breath)
 	self:ThrottleSync(5, syncName.frenzy)
 	self:ThrottleSync(5, syncName.frenzyOver)
-	-- The Frenzy bar shows how long the frenzy lasts (8 s); the timer check leaves it alone.
-	self.timerCheckIgnore = {[L["frenzy_bar"]] = true}
+	-- Kronos V logs: a breath every 30 s, Frenzy 15.0 s and its end 7.7 s apart or more
+	self:CastSync(29.5, syncName.breath)
+	self:CastSync(14.5, syncName.frenzy)
+	self:CastSync(7, syncName.frenzyOver)
+	local vuln = string.format(L["vuln_bar"], "???")
+	self.nextCastBars = {[L["frenzy_Nextbar"]] = true, [vuln] = true}
+	for i = 1, 5 do self.nextCastBars[L["breath" .. i]] = true end
+	for _, school in pairs({"arcane", "fire", "frost", "nature", "shadow"}) do
+		self.nextCastBars[string.format(L["vuln_bar"], L[school])] = vuln
+	end
 end
 
 function module:OnSetup()
@@ -191,7 +202,7 @@ function module:OnEngage()
 	if self.db.profile.frenzy then
 		self:Bar(L["frenzy_Nextbar"], timer.nextFrenzy, icon.frenzy, true, "white")
 	end
-	self:Bar(format(L["vuln_bar"], "???"), timer.vulnerability, icon.vulnerability, true, "yellow")
+	self:IntervalBar(format(L["vuln_bar"], "???"), timer.vulnerabilityMin, timer.vulnerabilityMax, icon.vulnerability, true, "yellow")
 	lastVuln = GetTime()
 end
 
@@ -211,7 +222,7 @@ function module:UNIT_HEALTH( msg )
 end
 
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE( msg )
-	local _,_, spellName = string.find(msg, L["breath_trigger"])
+	local _,_, spellName = BigWigs:Reads(msg, L["breath_trigger"])
 	if spellName then
 		local breath = L:HasReverseTranslation(spellName) and L:GetReverseTranslation(spellName) or nil
 		if breath then
@@ -222,15 +233,15 @@ function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE( msg )
 end
 
 function module:CHAT_MSG_MONSTER_EMOTE(msg, sender)
-	if string.find(msg, L["frenzy_trigger"]) and sender == module.translatedName then
+	if BigWigs:Reads(msg, L["frenzy_trigger"]) and sender == module.translatedName then
 		self:Sync(syncName.frenzy)
-	elseif string.find(msg, L["vulnerability_trigger"]) then
+	elseif BigWigs:Reads(msg, L["vulnerability_trigger"]) then
 		if self.db.profile.vulnerability then
 			self:Message(L["vulnerability_warning"], "Positive")
 			if vulnerability then
 				self:RemoveBar(format(L["vuln_bar"], vulnerability))
 			end
-			self:Bar(format(L["vuln_bar"], "???"), timer.vulnerability, icon.vulnerability, true, "yellow")
+			self:IntervalBar(format(L["vuln_bar"], "???"), timer.vulnerabilityMin, timer.vulnerabilityMax, icon.vulnerability, true, "yellow")
 		end
 		lastVuln = GetTime()
 		vulnerability = nil
@@ -238,7 +249,7 @@ function module:CHAT_MSG_MONSTER_EMOTE(msg, sender)
 end
 
 function module:CHAT_MSG_SPELL_AURA_GONE_OTHER(msg)
-	if msg == L["frenzyfade_trigger"] then
+	if BigWigs:Reads(msg, L["frenzyfade_trigger"]) then
 		self:Sync(syncName.frenzyOver)
 	end
 end
@@ -380,7 +391,7 @@ function module:PlayerDamageEvents(msg)
 end
 
 function module:Event(msg)
-	if string.find(msg, L["bronze"]) and self.db.profile.bigicon then
+	if BigWigs:Reads(msg, L["bronze"]) and self.db.profile.bigicon then
 		self:WarningSign(icon.bronze, 3)
 	end
 end
@@ -422,7 +433,7 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 		-- bar started twice, 2 s apart (TimerCheck 2026-12-20: "Corrosive Acid" restarted after 2.0 of 60.0 s).
 		local cycle = timer.breathInterval + timer.breathCast
 		for i = 1, 2 do
-			self:ScheduleEvent("BigWigsChromaggusBreathFB"..rest..i, "BigWigs_StartBar", cycle * i + timer.breathCast, self, spellName, timer.breathInterval, "Interface\\Icons\\"..L["icon"..rest], true, L["breathcolor"..rest])
+			self:ScheduleEvent("BigWigsChromaggusBreathFB"..rest..i, self.BreathFallback, cycle * i + timer.breathCast, self, spellName, rest)
 		end
 		if self.db.profile.breathcd then
 			self:DelayedSound(timer.breathInterval+timer.breathCast - 10, "hide", spellName)
@@ -446,12 +457,18 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 			self:RemoveBar(L["frenzy_bar"])
 			if lastFrenzy ~= 0 then
 				local NextTime = (lastFrenzy + timer.nextFrenzy) - GetTime()
+				self:BarCast(L["frenzy_Nextbar"], lastFrenzy)
 				self:Bar(L["frenzy_Nextbar"], NextTime, icon.frenzy, true, "white")
 			end
 		end
 		self:RemoveWarningSign(icon.tranquil, true)
 		frenzied = nil
 	end
+end
+
+function module:BreathFallback(spellName, rest)
+	self:BarCast(spellName, false)
+	self:Bar(spellName, timer.breathInterval, L["icon"..rest], true, L["breathcolor"..rest])
 end
 
 -- The vulnerability changes on every shimmer emote. A vulnerable hit of another school than the known one is a
@@ -468,8 +485,9 @@ function module:IdentifyVulnerability(school)
 	if old then
 		self:RemoveBar(format(L["vuln_bar"], old))
 	end
-	local left = (lastVuln + timer.vulnerability) - GetTime()
-	if left > 0 then
-		self:Bar(format(L["vuln_bar"], school), left, icon.vulnerability, true, "yellow")
+	local passed = GetTime() - lastVuln
+	if passed < timer.vulnerabilityMax then
+		self:BarCast(format(L["vuln_bar"], school), lastVuln)
+		self:IntervalBar(format(L["vuln_bar"], school), math.max(timer.vulnerabilityMin - passed, 0.1), timer.vulnerabilityMax - passed, icon.vulnerability, true, "yellow")
 	end
 end

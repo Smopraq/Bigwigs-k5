@@ -10,7 +10,7 @@ Big Wigs K5 is a boss mod for Kronos V on the 1.12.1 and 1.14.2 clients. Kronos 
 
 Everything on top of BigWigs-Kronos:
 
-- **Self-adjusting timers.** Bars re-sync to every real cast, TimerCheck flags and logs early or late timers, TimerLog records every cast per attempt. Boss timers are tuned for Kronos, and now also from real combat logs.
+- **Self-adjusting timers.** Bars re-sync to every real cast, TimerCheck flags early or late timers and sums them up per raid, TimerLog saves one summary per boss fight: casts, average, shortest and longest gap, and the outliers of every boss spell. Boss timers are tuned for Kronos, and now also from real combat logs.
 - **Late joiners get the right time.** Join or reload mid-fight and the boss bars start at the time actually left, not at full length: engaged raid members tell you how long the fight has run.
 - **Trash timers.** Ancient Core Hound (MC), Gurubashi Berserker (ZG) and Stoneskin Gargoyle (Naxx), plus Blackwing Lair Suppression Room Hatcher and Taskmaster 10 minute respawn bars and a whisper to your rogues when a Suppression Device is armed.
 - **Bars outside raids.** Portal, battleground, world buff, PvP and queue-pop bars now show solo and in a party, not only in raids.
@@ -34,10 +34,10 @@ A fixed number is often several seconds off on the wonky ones. That is why every
 
 ## How it works
 
-- **Every timer restarts from the real cast.** Each time the boss actually casts an ability, its bar starts over from that moment. A timer that drifts never piles up: it is back in line at the next cast.
-- **Off-timers are caught automatically.** When a bar starts again during a fight, Big Wigs K5 compares the real time since the last cast with the length the bar expected. If it is 2 seconds (the default threshold) or more early or late, the new bar turns orange, so you see at a glance that this timer just ran off. A sound can play as well.
+- **Every timer restarts from the real cast.** Each time the boss actually casts an ability, its bar starts over from that moment. A timer that drifts never piles up: it is back in line at the next cast. When your own client sees the cast, that cast governs the bar. When it does not, the bar follows the syncs of two or more raid members who saw it together; one stray sync never moves a bar.
+- **Off-timers are caught automatically.** When a bar that counts down to a boss's next cast starts again during a fight, Big Wigs K5 compares the real time since the last cast with the length the bar expected. If it is 2 seconds (the default threshold) or more early or late, the new bar turns orange, so you see at a glance that this timer just ran off. A sound can play as well.
 - **Window timers.** Abilities without a fixed timer get an interval bar: it runs to the earliest moment and then fades out over the window in which the cast can come. A cast anywhere inside that window counts as on time.
-- **Every deviation is logged.** Boss, bar, expected time, real time and the difference are saved (last 200) and shown on the **Timer deviations** page of the options window. This is the record used to correct the default timers.
+- **One summary line per bar per raid.** Boss, bar, expected time, how many casts were on time, early or late and the worst ones are saved (last 200 lines) and shown on the **Timer deviations** page of the options window. This is the record used to correct the default timers.
 - **Quiet during play.** The deviation numbers stay out of your chat and screen. Turn on Debug mode on the Timer deviations page if you want to see them live.
 - **Boss timer logger.** Every boss attempt records the time of each hostile cast and aura since the pull (the last 50 attempts), so timers can be checked and corrected from real fights. On 1.14.2 this uses the combat log with spell IDs, on 1.12.1 the combat text.
 
@@ -78,6 +78,7 @@ Plugins > Threat shows every group member's threat on your target and warns befo
 - A player without a threat meter is shown from the JimsProxy threat engine or from the combat text. One Big Wigs player per mob sends those numbers, so these rows are the same for everyone too.
 - The top bar shows the mob name and a signal icon: 5 bars is synced (no estimates on the panel), 3 bars is mixed, 1 bar is estimated (estimates only).
 - The panel stays on screen while you are in a party or raid. Right-click it to open its options.
+- The threat log (off by default) saves every raid boss fight: who had aggro, who took it and when, every target switch, threat resets and big jumps. It is in `SavedVariables\Bigwigs-k5.lua` under `BigWigsK5ThreatLogDB`, after a reload or logout.
 - Your number survives a reload, and after a game crash the group gives it back.
 - It is light: at most one number per 2 seconds (1 second for tanks and for fast changes), nothing outside combat.
 

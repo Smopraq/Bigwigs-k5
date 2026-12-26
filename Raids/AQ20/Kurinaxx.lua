@@ -32,7 +32,7 @@ L:RegisterTranslations("enUS", function() return {
 	taunt_name = "Big icon for taunt alert",
 	taunt_desc = "Shows a big icon when you should taunt.",
 	
-	trap_trigger = "Sand Trap hits (.+) for",
+	trap_trigger = "Sand Trap hits/crits (.+) for",
 	trap_warn = "Sand Trap",
 	trap_bar = " Sand Trap",
 	
@@ -86,15 +86,15 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	local _,_,trapperson = string.find(msg, L["trap_trigger"])
-	local _,_,woundperson = string.find(msg, L["wound_trigger"])
-	if string.find(msg, L["trap_trigger"]) and trapperson ~= "you" then
+	local _,_,trapperson = BigWigs:Reads(msg, L["trap_trigger"])
+	local _,_,woundperson = BigWigs:Reads(msg, L["wound_trigger"])
+	if BigWigs:Reads(msg, L["trap_trigger"]) and trapperson ~= "you" then
 		self:Sync(syncName.trap.." "..trapperson)
 	end
-	if string.find(msg, L["wound_trigger"]) then
+	if BigWigs:Reads(msg, L["wound_trigger"]) then
 		self:Sync(syncName.wound.." "..woundperson)
 	end
-	if string.find(msg, L["enrage_trigger"]) then
+	if BigWigs:Reads(msg, L["enrage_trigger"]) then
 		self:Sync(syncName.enrage)
 	end
 end

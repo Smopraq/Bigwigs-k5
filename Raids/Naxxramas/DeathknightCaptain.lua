@@ -60,7 +60,7 @@ function module:OnDisengage()
 end
 
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
-	if msg == string.format(UNITDIESOTHER, module.translatedName) then
+	if BigWigs:ReadsDeath(msg, module.translatedName) then
 		deathCount = deathCount + 1
 		if deathCount >= 2 then
 			BigWigs:CheckForBossDeath(msg, self)
@@ -69,10 +69,10 @@ function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 end
 
 function module:Event(msg)
-	if string.find(msg, L["whirlwind_trigger"]) then
+	if BigWigs:Reads(msg, L["whirlwind_trigger"]) then
 		self:Sync(syncName.whirlwind)
 	end
-	if string.find(msg, L["whirlwindEnd_trigger"]) then
+	if BigWigs:Reads(msg, L["whirlwindEnd_trigger"]) then
 		self:Sync(syncName.whirlwindEnd)
 	end
 end

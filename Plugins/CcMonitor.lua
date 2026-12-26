@@ -1,6 +1,7 @@
 
 BigWigsCcMonitor = BigWigs:NewModule("CcMonitor")
 BigWigsCcMonitor.revision = 20053
+BigWigsCcMonitor.zoneBars = true
 BigWigsCcMonitor.external = true
 BigWigsCcMonitor.consoleCmd = "CcMonitor"
 
@@ -181,7 +182,7 @@ function BigWigsCcMonitor:Event(prefix,text,target,author)
 end
 
 function BigWigsCcMonitor:BigWigs_RecvSync(sync, tarIcon, nick)
-	if self.db.profile.bars then
+	if self.db.profile.bars and string.find(sync, "^ccMonitor") and BigWigs:InMyZone(nick) then
 		theIconNum=tonumber(tarIcon)
 		if theIconNum == nil then
 			ccTarget = tostring(tarIcon)

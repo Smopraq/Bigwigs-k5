@@ -52,8 +52,8 @@ L:RegisterTranslations("enUS", function() return {
 
 	volatile_trigger = "^([^%s]+) ([^%s]+) afflicted by Volatile Infection",
 	breath_trigger = "afflicted by Noxious Breath",
-	engage_trigger = "Hope is a DISEASE of the soul! This land shall wither and die!",
-	corruption_trigger = "Taste your world's corruption!",
+	engage_trigger = "hope is * disease * soul",
+	corruption_trigger = "taste * corruption",
 
 	volatileYou_warn = "You are afflicted by Volatile Infection!",
 	volatileOther_warn = " is afflicted by Volatile Infection!",
@@ -97,7 +97,7 @@ end
 ------------------------------
 
 function module:Event( msg )
-	if string.find(msg, L["breath_trigger"]) then
+	if BigWigs:Reads(msg, L["breath_trigger"]) then
 		if self.db.profile.noxious then
 			self:CancelDelayedMessage(L["breathSoon_warn"])
 			self:DelayedMessage(timer.breath-3, L["breathSoon_warn"], "Important", true, "Alert")
@@ -105,7 +105,7 @@ function module:Event( msg )
 			self:Bar(L["breath_bar"], timer.breath, icon.breath)
 		end
 	else
-		local _,_, EPlayer, EType = string.find(msg, L["volatile_trigger"])
+		local _,_, EPlayer, EType = BigWigs:Reads(msg, L["volatile_trigger"])
 		if (EPlayer and EType) then
 			if (EPlayer == L["isyou"] and EType == L["isare"]) then
 				if self.db.profile.volatileyou then
@@ -122,14 +122,14 @@ function module:Event( msg )
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if (msg == L["engage_trigger"]) then
+	if (BigWigs:Reads(msg, L["engage_trigger"])) then
 		if self.db.profile.noxious then
 			self:CancelDelayedMessage(L["breathSoon_warn"])
 			self:DelayedMessage(timer.firstBreath-3, L["breathSoon_warn"], "Important", true, "Alert")
 			self:RemoveBar(L["breath_bar"])
 			self:Bar(L["breath_bar"], timer.firstBreath, icon.breath)
 		end
-	elseif (string.find(msg, L["corruption_trigger"])) then
+	elseif (BigWigs:Reads(msg, L["corruption_trigger"])) then
 		self:Message(L["corruption_warn"], "Important")
 		self:RemoveBar(L["corruption_bar"])
 		self:Bar(L["corruption_bar"], timer.corruption, icon.corruption)

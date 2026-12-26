@@ -40,9 +40,9 @@ L:RegisterTranslations("enUS", function() return {
 	noxious_name = "Noxious breath alert",
 	noxious_desc = "Warn for noxious breath",
 
-	engage_trigger = "The strands of LIFE have been severed! The Dreamers must be avenged!",
+	engage_trigger = "strands of life * severed",
 	breath_trigger = "afflicted by Noxious Breath",
-	druid_trigger = "Your wicked souls shall feed my power!",
+	druid_trigger = "wicked souls * feed my power",
 
 	druid_warn = "Druids spawned!",
 	breathSoon_warn = "Noxious Breath soon!",
@@ -81,7 +81,7 @@ end
 ------------------------------
 
 function module:Event( msg )
-	if string.find(msg, L["breath_trigger"]) then
+	if BigWigs:Reads(msg, L["breath_trigger"]) then
 		if self.db.profile.noxious then
 			self:CancelDelayedMessage(L["breathSoon_warn"])
 			self:DelayedMessage(timer.breath-3, L["breathSoon_warn"], "Important", true, "Alert")
@@ -92,14 +92,14 @@ function module:Event( msg )
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if (msg == L["engage_trigger"]) then
+	if (BigWigs:Reads(msg, L["engage_trigger"])) then
 		if self.db.profile.noxious then
 			self:CancelDelayedMessage(L["breathSoon_warn"])
 			self:DelayedMessage(timer.firstBreath-3, L["breathSoon_warn"], "Important", true, "Alert")
 			self:RemoveBar(L["breath_bar"])
 			self:Bar(L["breath_bar"], timer.firstBreath, icon.breath)
 		end
-	elseif (string.find(msg, L["druid_trigger"])) then
+	elseif (BigWigs:Reads(msg, L["druid_trigger"])) then
 		self:Message(L["druid_warn"], "Important")
 	end
 end

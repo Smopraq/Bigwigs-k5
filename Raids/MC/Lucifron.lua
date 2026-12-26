@@ -46,16 +46,18 @@ L:RegisterTranslations("enUS", function() return {
 	sounds_desc = "Sound effect when you should sheep",
 	
 	curse_trigger = "afflicted by Lucifron",
-	curse_trigger2 = " Lucifron(.*) Curse was resisted",
+	curse_cast_trigger = "^Lucifron casts Lucifron's Curse",
+	curse_trigger2 = "Lucifron's Curse was resisted",
 	
 	doom_trigger = "afflicted by Impending Doom",
-	doom_trigger2 = "s Impending Doom was resisted",
+	doom_cast_trigger = "^Lucifron casts Impending Doom",
+	doom_trigger2 = "Impending Doom was resisted",
 	doom_warn_soon = "5 seconds until Impending Doom!",
 	doom_warn_now = "Impending Doom - 15 seconds until next!",
 	doom_bar = "Impending Doom",
 	
-	shock_trigger = "s Shadow Shock hits",
-	shock_trigger2 = "s Shadow Shock was resisted",
+	shock_trigger = "Shadow Shock hits/crits",
+	shock_trigger2 = "Shadow Shock was resisted",
 	shock_bar = "Shadow Shock",
 		
 	curse_warn_soon = "5 seconds until Lucifron's Curse!",
@@ -78,10 +80,11 @@ L:RegisterTranslations("enUS", function() return {
 } end)
 
 local timer = {
-	curse = 20,
-	firstCurse = 20,
+	-- {earliest, latest}: 18 Kronos V kills, July to December 2026. The first ones count from the pull.
+	curse = {20.5, 24},
+	firstCurse = {8, 15},
 	doom = 20,
-	firstDoom = 10,
+	firstDoom = {2, 10},
 	mc = 15,
 	sheep = 0.7,
 }
@@ -125,6 +128,9 @@ function module:OnEnable()
 	self:ThrottleSync(5, syncName.curse)
 	self:ThrottleSync(5, syncName.shock)
 	self:ThrottleSync(5, syncName.doom)
+	self:CastSync(20, syncName.curse)
+	self:CastSync(19.5, syncName.doom)
+	self.nextCastBars = {[L["curse_bar"]] = true, [L["doom_bar"]] = true}
 end
 
 function module:OnSetup()
@@ -134,12 +140,11 @@ end
 
 function module:OnEngage()
 	if self.db.profile.curse then
-		self:DelayedMessage(timer.curse - 5, L["curse_warn_soon"], "Attention", nil, nil, true)
-		self:Bar(L["curse_bar"], timer.curse, icon.curse)
+		self:DelayedMessage(timer.firstCurse[1] - 5, L["curse_warn_soon"], "Attention", nil, nil, true)
+		self:IntervalBar(L["curse_bar"], timer.firstCurse[1], timer.firstCurse[2], icon.curse)
 	end
 	if self.db.profile.doom then
-		self:DelayedMessage(timer.firstDoom - 5, L["doom_warn_soon"], "Attention", nil, nil, true)
-		self:Bar(L["doom_bar"], timer.firstDoom, icon.doom)
+		self:IntervalBar(L["doom_bar"], timer.firstDoom[1], timer.firstDoom[2], icon.doom)
 	end
 	self:Sync("LucifronShock")
 	if UnitName("target") == "Lucifron" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
@@ -151,20 +156,20 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	local _,_,mindcontrolother,_ = string.find(msg, L["mindcontrolother_trigger"])
-	local _,_,mindcontrolotherend,_ = string.find(msg, L["mindcontrolotherend_trigger"])
-	local _,_,mindcontrolotherdeath,_ = string.find(msg, L["deathother_trigger"])
-	if ((string.find(msg, L["curse_trigger"])) or (string.find(msg, L["curse_trigger2"]))) then
+	local _,_,mindcontrolother,_ = BigWigs:Reads(msg, L["mindcontrolother_trigger"])
+	local _,_,mindcontrolotherend,_ = BigWigs:Reads(msg, L["mindcontrolotherend_trigger"])
+	local _,_,mindcontrolotherdeath,_ = BigWigs:Reads(msg, L["deathother_trigger"])
+	if (BigWigs:Reads(msg, L["curse_cast_trigger"]) or (BigWigs:Reads(msg, L["curse_trigger"])) or (BigWigs:Reads(msg, L["curse_trigger2"]))) then
 		self:Sync(syncName.curse)
-	elseif ((string.find(msg, L["doom_trigger"])) or (string.find(msg, L["doom_trigger2"]))) then
+	elseif (BigWigs:Reads(msg, L["doom_cast_trigger"]) or (BigWigs:Reads(msg, L["doom_trigger"])) or (BigWigs:Reads(msg, L["doom_trigger2"]))) then
 		self:Sync(syncName.doom)
-	elseif ((string.find(msg, L["shock_trigger"])) or (string.find(msg, L["shock_trigger2"]))) then
+	elseif ((BigWigs:Reads(msg, L["shock_trigger"])) or (BigWigs:Reads(msg, L["shock_trigger2"]))) then
 		self:Sync(syncName.shock)
-	elseif string.find(msg, L["mindcontrolyou_trigger"]) then
+	elseif BigWigs:Reads(msg, L["mindcontrolyou_trigger"]) then
 		self:Sync(syncName.mc .. UnitName("player"))
-	elseif string.find(msg, L["mindcontrolyouend_trigger"]) then
+	elseif BigWigs:Reads(msg, L["mindcontrolyouend_trigger"]) then
 		self:Sync(syncName.mcEnd .. UnitName("player"))
-	elseif string.find(msg, L["deathyou_trigger"]) then
+	elseif BigWigs:Reads(msg, L["deathyou_trigger"]) then
 		self:Sync(syncName.mcEnd .. UnitName("player"))
 	elseif mindcontrolother then
 		self:Sync(syncName.mc .. mindcontrolother)
@@ -185,10 +190,10 @@ function module:Event(msg)
 	elseif mindcontrolotherdeath then
 		self:Sync(syncName.mcEnd .. mindcontrolotherdeath)
 	end
-	if string.find(msg, L["deadaddtrigger"]) then
+	if BigWigs:Reads(msg, L["deadaddtrigger"]) then
 		self:Sync(syncName.add .. " " .. tostring(self.protector + 1))
 	else
-		local _,_,mindcontrolotherdeath,_ = string.find(msg, L["deathother_trigger"])
+		local _,_,mindcontrolotherdeath,_ = BigWigs:Reads(msg, L["deathother_trigger"])
 		if mindcontrolotherdeath then
 			self:Sync(syncName.mcEnd .. mindcontrolotherdeath)
 		end
@@ -197,8 +202,8 @@ end
 
 function module:BigWigs_RecvSync(sync, rest, nick)
 	if sync == syncName.curse and self.db.profile.curse then
-		self:DelayedMessage(timer.curse - 5, L["curse_warn_soon"], "Attention", nil, nil, true)
-		self:Bar(L["curse_bar"], timer.curse, icon.curse)
+		self:DelayedMessage(timer.curse[1] - 5, L["curse_warn_soon"], "Attention", nil, nil, true)
+		self:IntervalBar(L["curse_bar"], timer.curse[1], timer.curse[2], icon.curse)
 	elseif sync == syncName.doom and self.db.profile.doom then
 		self:DelayedMessage(timer.doom - 5, L["doom_warn_soon"], "Attention", nil, nil, true)
 		self:Bar(L["doom_bar"], timer.doom, icon.doom)

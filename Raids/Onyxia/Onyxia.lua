@@ -7,7 +7,7 @@ module.toggleoptions = {"icon", "flamebreath", "deepbreath", "knockAway", "phase
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Onyxia",
-	engage_trigger = "must leave my lair to feed",
+	engage_trigger = "leave * lair * feed",
 
 	deepbreath_cmd = "deepbreath",
 	deepbreath_name = "Deep Breath",
@@ -33,7 +33,7 @@ L:RegisterTranslations("enUS", function() return {
 	onyfear_name = "Fear",
 	onyfear_desc = "Warn for Bellowing Roar in phase 3.",
 
-	deepBreath_trigger = "Onyxia takes in a deep breath...",
+	deepBreath_trigger = "takes * deep breath",
 	deepBreath_trigger2 = "Onyxia begins to cast Breath",
 	deepBreath_warn = "Deep Breath incoming!",
 	deepBreath_bar = "Deep Breath",
@@ -51,7 +51,7 @@ L:RegisterTranslations("enUS", function() return {
 	phase2_trigger = "from above",
 	phase2_warn = "Phase 2",
 	
-	phase3_trigger = "It seems you'll need another lesson",
+	phase3_trigger = "another lesson",
 	phase3_warn = "Phase 3, TREMOR TOTEMS!",
 	
 	firstfear_trigger = "afflicted by Bellowing Roar",
@@ -69,11 +69,9 @@ local timer = {
 	fearSoon = 23, --saw 13 16
 	fearCast = 1.5,
 	
+	-- The earliest next one after a real Knock Away. 23 of them in 31 Kronos V fights: 13.0 s apart, or 39, 91, 117 s
+	-- and more, so none is predicted before the first one or after it did not come.
 	knockAwayTimer = 13,
-	--first knock, saw 26 2x, putting 13 anyways
-	--p1 after 1st knock, saw 13 many times
-	--p3 she does it as she lands then every 13sec
-	--p3 after 1st knock, saw 13
 
 	firstBreath = 10.2, --saw 16 11.6 10.2
 	p1BreathCD = 8, --saw 13 17 9
@@ -137,6 +135,17 @@ function module:OnEnable()
 	self:ThrottleSync(5, syncName.refreshKnockAway)
 	self:ThrottleSync(5, syncName.knockAwayWarn)
 	self:ThrottleSync(5, syncName.firstfear)
+	-- 31 Kronos V fights: 31.7 s, 10.1 s, 11.2 s and 13.0 s are the shortest gaps
+	self:CastSync(31, syncName.deepbreath)
+	self:CastSync(9.5, syncName.flamebreath)
+	self:CastSync(10.5, syncName.fear)
+	self:CastSync(10.5, syncName.firstfear)
+	self:CastSync(12.5, syncName.refreshKnockAway)
+	self:CastSync(12.5, syncName.knockAwayWarn)
+	self.nextCastBars = {
+		[L["flameBreathCD_bar"]] = true, [L["flameBreathSoon_bar"]] = L["flameBreathCD_bar"],
+		[L["fearCD_bar"]] = true, [L["fearSoon_bar"]] = L["fearCD_bar"],
+	}
 end
 
 function module:OnSetup()
@@ -152,10 +161,6 @@ function module:OnEngage()
 	if self.db.profile.icon then
 		self:ScheduleRepeatingEvent("onyTargetCheck", self.onyTarget, 0.5, self)
 	end
-	if self.db.profile.knockAway then
-		self:Bar(L["knockAway_bar"], timer.knockAwayTimer, icon.knockAway, true, "white")
-		self:ScheduleRepeatingEvent("knockTimerStart", self.startKnockAwayTimer, 13, self)
-	end
 	if self.db.profile.flamebreath then
 		self:Bar(L["flameBreathCD_bar"], timer.firstBreath, icon.flamebreath, true, "red")
 		self:DelayedBar(timer.firstBreath, L["flameBreathSoon_bar"],timer.p1breathSoon, icon.flamebreath, true, "red")
@@ -167,8 +172,6 @@ end
 
 function module:OnDisengage()
 	self:CancelScheduledEvent("onyTargetCheck")
-	self:CancelScheduledEvent("knockTimerStart")
-	self:CancelScheduledEvent("knockTimerDelayedStart")
 end
 
 function module:onyTarget()
@@ -188,41 +191,41 @@ function module:onyTarget()
 end
 
 function module:CHAT_MSG_RAID_BOSS_EMOTE(msg)
-	if msg == L["deepBreath_trigger"] then
+	if BigWigs:Reads(msg, L["deepBreath_trigger"]) then
 		self:Sync(syncName.deepbreath)
 	end
 --[[
-	if string.find(msg, L["deepBreath_trigger"]) then
+	if BigWigs:Reads(msg, L["deepBreath_trigger"]) then
 		self:Sync(syncName.deepbreath)
 	end
 ]]--
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if (string.find(msg, L["phase2_trigger"])) then
+	if (BigWigs:Reads(msg, L["phase2_trigger"])) then
 		self:Sync(syncName.phase2)
-	elseif (string.find(msg, L["phase3_trigger"])) then
+	elseif (BigWigs:Reads(msg, L["phase3_trigger"])) then
 		self:Sync(syncName.phase3)
 	end
 end
 
 function module:Event(msg)
-	if string.find(msg, L["deepBreath_trigger2"]) then
+	if BigWigs:Reads(msg, L["deepBreath_trigger2"]) then
 		self:Sync(syncName.deepbreath)
 	end
-	if string.find(msg, L["firstfear_trigger"]) then
+	if BigWigs:Reads(msg, L["firstfear_trigger"]) then
 		self:Sync(syncName.firstfear)
 	end
-	if string.find(msg, L["fear_trigger"]) then
+	if BigWigs:Reads(msg, L["fear_trigger"]) then
 		self:Sync(syncName.fear)
 	end
-	if string.find(msg, L["flameBreath_trigger"]) then
+	if BigWigs:Reads(msg, L["flameBreath_trigger"]) then
 		self:Sync(syncName.flamebreath)
 	end
-	if string.find(msg, L["knockAway_trigger"]) then
+	if BigWigs:Reads(msg, L["knockAway_trigger"]) then
 		self:Sync(syncName.refreshKnockAway)
 	end
-	if string.find(msg, L["knockAwayLand_trigger"]) then
+	if BigWigs:Reads(msg, L["knockAwayLand_trigger"]) then
 		self:Sync(syncName.knockAwayWarn)
 	end
 end
@@ -244,22 +247,14 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 	elseif sync == syncName.refreshKnockAway and self.db.profile.knockAway then
 		self:startKnockAwayTimer()
 	elseif sync == syncName.knockAwayWarn and self.db.profile.knockAway then
-		self:startKnockAwayTimer()
 		self:knockAwayWarn()
 	end
-end
-
-function module:p3knockDelay()
-	self:CancelScheduledEvent("knockTimerDelayedStart")
-	self:ScheduleRepeatingEvent("knockTimerStart", self.startKnockAwayTimer, 13, self)
 end
 
 function module:startKnockAwayTimer()
 	if phase ~= 2 then 
 		self:RemoveBar(L["knockAway_bar"])
 		self:Bar(L["knockAway_bar"], timer.knockAwayTimer, icon.knockAway, true, "white")
-		self:CancelScheduledEvent("knockTimerStart")
-		self:ScheduleRepeatingEvent("knockTimerStart", self.startKnockAwayTimer, 13, self)
 	end
 end
 
@@ -297,12 +292,8 @@ function module:Fear()
 end
 
 function module:FirstFear()
-	if self.db.profile.knockAway then
-		self:RemoveBar(L["knockAway_bar"])
-		self:Bar(L["knockAway_bar"], timer.knockAwayTimer, icon.knockAway, true, "white")
-		self:ScheduleRepeatingEvent("knockTimerDelayedStart", self.p3knockDelay, 13, self)
-	end
 	if self.db.profile.flamebreath then
+		self:BarCast(L["flameBreathCD_bar"], false)
 		self:Bar(L["flameBreathCD_bar"], timer.p3firstBreath, icon.flamebreath, true, "red")
 		self:DelayedBar(timer.p3firstBreath, L["flameBreathSoon_bar"],timer.p3breathSoon, icon.flamebreath, true, "red")
 	end
@@ -327,10 +318,6 @@ function module:Phase2()
 		end
 		if self.db.profile.knockAway then
 			self:RemoveBar(L["knockAway_bar"])
-			self:CancelScheduledEvent("knockTimerStart")
-			self:CancelScheduledEvent("onyTargetCheck")
-			self:Bar(L["knockAway_bar"], 0.5, icon.knockAway, true, "white")
-			self:DelayedBar(0.5, L["knockAway_bar"], timer.knockAwayTimer, icon.knockAway, true, "white")
 		end
 		if self.db.profile.icon then
 			self:CancelScheduledEvent("onyTargetCheck")
@@ -349,12 +336,8 @@ function module:Phase3()
 		self:Message(L["phase3_warn"], "Important", true, "Beware")
 		phase = 3
 		self:KTM_Reset()
+		self:BarCast(L["fearSoon_bar"], false)
 		self:Bar(L["fearSoon_bar"], 10, icon.fear, true, "blue")
-	end
-	if self.db.profile.knockAway then
-		self:RemoveBar(L["knockAway_bar"])
-		self:CancelScheduledEvent("knockTimerStart")
-		self:Bar(L["knockAway_bar"], 10, icon.knockAway, true, "white")
 	end
 	if self.db.profile.icon then
 		self:ScheduleRepeatingEvent("onyTargetCheck", self.onyTarget, 0.5, self)

@@ -41,10 +41,10 @@ L:RegisterTranslations("enUS", function() return {
 	poison_name = "Poison Volley Alert",
 	poison_desc = "Warns shamans on Poison Volley",
 
-	start_trigger1 = "Kneel before me, worm!",
-	start_trigger2 = "Slay them in the master's name!",
-	start_trigger3 = "You cannot hide from me!",
-	start_trigger4 = "Run while you still can!",
+	start_trigger1 = "kneel before me * worm",
+	start_trigger2 = "slay them * master's name",
+	start_trigger3 = "cannot hide from me",
+	start_trigger4 = "run while you still can",
 
 	enrage_trigger = "Grand Widow Faerlina gains Enrage.",
 	enrageSoon_warn = "Enrage in 10 seconds",
@@ -157,28 +157,28 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["enrage_trigger"]) then
+	if BigWigs:Reads(msg, L["enrage_trigger"]) then
 		self:Sync(syncName.enrage)
 	end
-	if string.find(msg, L["poison_trigger"]) then
+	if BigWigs:Reads(msg, L["poison_trigger"]) then
 		self:Sync(syncName.poison)
 	end
-	if string.find(msg, L["raidSilence_trigger"]) then
+	if BigWigs:Reads(msg, L["raidSilence_trigger"]) then
 		self:Sync(syncName.raidSilence)
 	end
-	if string.find(msg, L["silence_trigger"]) then
+	if BigWigs:Reads(msg, L["silence_trigger"]) then
 		self:Sync(syncName.silence)
 	end
-	if string.find(msg, L["rain_trigger"]) and self.db.profile.rain then
+	if BigWigs:Reads(msg, L["rain_trigger"]) and self.db.profile.rain then
 		self:WarningSign(icon.rain, 5)
 	end
-	if string.find(msg, L["rainFade_trigger"]) and self.db.profile.rain then
+	if BigWigs:Reads(msg, L["rainFade_trigger"]) and self.db.profile.rain then
 		self:RemoveWarningSign(icon.rain)
 	end
-	if string.find(msg, L["mc_trigger"]) then
+	if BigWigs:Reads(msg, L["mc_trigger"]) then
 		self:Sync(syncName.mc)
 	end
-	if string.find(msg, L["mcFade_trigger"]) then
+	if BigWigs:Reads(msg, L["mcFade_trigger"]) then
 		self:Sync(syncName.mcEnd)
 	end
 end

@@ -51,8 +51,8 @@ L:RegisterTranslations("enUS", function() return {
 
 	fear_trigger = "Taerar begins to cast Bellowing Roar.",
 	breath_trigger = "afflicted by Noxious Breath",
-	engage_trigger = "Peace is but a fleeting dream! Let the NIGHTMARE reign!",
-	shades_trigger = "Children of Madness - I release you upon this world!",
+	engage_trigger = "peace is * fleeting dream",
+	shades_trigger = "children of madness",
 	shadedies_trigger = "Shade of Taerar dies.",
 
 	shades_warn = "Taerar banished! Kill Shades!",
@@ -99,7 +99,7 @@ end
 
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 	BigWigs:CheckForBossDeath(msg, self)
-	if msg == L["shadedies_trigger"] then
+	if BigWigs:Reads(msg, L["shadedies_trigger"]) then
 		self.shades = self.shades + 1
 	end
 	if self.shades == 3 then
@@ -117,7 +117,7 @@ function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 end
 
 function module:Event( msg )
-	if string.find(msg, L["breath_trigger"]) then
+	if BigWigs:Reads(msg, L["breath_trigger"]) then
 		if self.db.profile.noxious then
 			self.lastbreath = GetTime()
 			self:Message(L["breath_warn"], "Important")
@@ -130,7 +130,7 @@ function module:Event( msg )
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if (msg == L["engage_trigger"]) then
+	if (BigWigs:Reads(msg, L["engage_trigger"])) then
 		self.lastbreath = GetTime()
 		self.lastfear = GetTime()
 		if self.db.profile.noxious then
@@ -145,7 +145,7 @@ function module:CHAT_MSG_MONSTER_YELL(msg)
 			self:RemoveBar(L["fear_bar"])
 			self:Bar(L["fear_bar"], timer.firstFear, icon.fear)
 		end
-	elseif msg == L["shades_trigger"] then
+	elseif BigWigs:Reads(msg, L["shades_trigger"]) then
 		self.banish = GetTime()
 		self:Message(L["shades_warn"], "Important")
 		self:RemoveBar(L["banish_bar"])
@@ -156,7 +156,7 @@ function module:CHAT_MSG_MONSTER_YELL(msg)
 end
 
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE(msg)
-	if msg == L["fear_trigger"] and self.db.profile.fear then
+	if BigWigs:Reads(msg, L["fear_trigger"]) and self.db.profile.fear then
 		self.lastfear = GetTime()
 		self:Message(L["fearCast_warn"], "Important", "Alert")
 		self:CancelDelayedMessage(L["fear_warn"])

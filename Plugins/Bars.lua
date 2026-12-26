@@ -539,6 +539,7 @@ function BigWigsBars:OnEnable()
 	self:RegisterEvent("BigWigs_StopHPBar")
 	self:RegisterEvent("BigWigs_SetHPBar")
 	self:RegisterEvent("BigWigs_StartIntervalBar")
+	self:RegisterEvent("Ace2_AddonDisabled") -- a module that is turned off takes its bars with it
 	if not self:IsEventRegistered("Surface_Registered") then
 		self:RegisterEvent("Surface_Registered", function()
 			self.consoleOptions.args[L["Texture"]].validate = surface:List()
@@ -615,6 +616,22 @@ end
 
 function BigWigsBars:Ace2_AddonDisabled(module)
 	BigWigsBars:Disable(module)
+end
+
+-- Stops the module's bars that were started in another zone than this one, except its keepBars.
+-- Returns true when there were any.
+function BigWigsBars:StopZoneBars(module, zone)
+	local bars = self.frames and self.frames.emphasizeAnchor and self.frames.emphasizeAnchor.moduleBars
+	if not bars or not bars[module] then return end
+	local stopped
+	for id, startZone in pairs(bars[module]) do
+		local text = string.sub(id, string.len("BigWigsBar ") + 1)
+		if startZone ~= zone and not (module.keepBars and module.keepBars[text]) then
+			self:BigWigs_StopBar(module, text)
+			stopped = true
+		end
+	end
+	return stopped
 end
 
 function BigWigsBars:BigWigs_ShowAnchors()
@@ -1346,7 +1363,7 @@ function BigWigsBars:BigWigs_StartBar(module, text, time, icon, otherc, c1, c2, 
 		if not self.frames.emphasizeAnchor.moduleBars[module] then
 			self.frames.emphasizeAnchor.moduleBars[module] = {}
 		end
-		self.frames.emphasizeAnchor.moduleBars[module][id] = true
+		self.frames.emphasizeAnchor.moduleBars[module][id] = GetRealZoneText() or "" -- the zone it belongs to (StopZoneBars)
 	end
 
 	local bc, balpha, txtc
@@ -1547,7 +1564,8 @@ function BigWigsBars:BigWigs_SetHPBar(module, text, value)
 end
 
 function BigWigsBars:BigWigs_StartIntervalBar(module, text, intervalMin, intervalMax, icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
-	self:TriggerEvent("BigWigs_StartBar", self, text, intervalMin, icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
+	-- started for the module itself, so that its wipe reset (Disable) finds and stops the bar
+	self:BigWigs_StartBar(module, text, intervalMin, icon, otherColor, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10)
 	if self.db.profile.intervalbar then
 		self:SetCandyBarFade("BigWigsBar "..text, intervalMax-intervalMin)
 	end

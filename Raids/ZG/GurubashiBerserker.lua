@@ -21,7 +21,7 @@ L:RegisterTranslations("enUS", function() return {
 	thunderclap_bar = "Thunderclap",
 
 	trigger_afflicted = "afflicted by Intimidating Roar",
-	trigger_immune = "Intimidating Roar fail(.+) immune",
+	trigger_immune = "Intimidating Roar fail* * immune",
 	trigger_resisted = "Intimidating Roar was resisted",
 } end )
 
@@ -72,7 +72,7 @@ function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 end
 
 function module:Event(msg)
-	if string.find(msg, L["trigger_afflicted"]) or string.find(msg, L["trigger_immune"]) or string.find(msg, L["trigger_resisted"]) then
+	if BigWigs:Reads(msg, L["trigger_afflicted"]) or BigWigs:Reads(msg, L["trigger_immune"]) or BigWigs:Reads(msg, L["trigger_resisted"]) then
 		self:Sync(syncName.fear)
 	end
 end

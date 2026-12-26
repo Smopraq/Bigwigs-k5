@@ -17,13 +17,13 @@ L:RegisterTranslations("enUS", function() return {
 	adds_desc = "Announces dead Firesworns",
 
 	firesworn_name = "Firesworn",
-	triggeradddead8 = "Garr gains Enrage(.+)8",
-	triggeradddead7 = "Garr gains Enrage(.+)7",
-	triggeradddead6 = "Garr gains Enrage(.+)6",
-	triggeradddead5 = "Garr gains Enrage(.+)5",
-	triggeradddead4 = "Garr gains Enrage(.+)4",
-	triggeradddead3 = "Garr gains Enrage(.+)3",
-	triggeradddead2 = "Garr gains Enrage(.+)2",
+	triggeradddead8 = "Garr gains Enrage 8",
+	triggeradddead7 = "Garr gains Enrage 7",
+	triggeradddead6 = "Garr gains Enrage 6",
+	triggeradddead5 = "Garr gains Enrage 5",
+	triggeradddead4 = "Garr gains Enrage 4",
+	triggeradddead3 = "Garr gains Enrage 3",
+	triggeradddead2 = "Garr gains Enrage 2",
 	triggeradddead1 = "Garr gains Enrage.",
 
 	counterbarMsg = "Firesworns dead",
@@ -71,21 +71,21 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if (string.find(msg, L["triggeradddead8"])) then
+	if (BigWigs:Reads(msg, L["triggeradddead8"])) then
 		self:Sync("GarrAddDead8")
-	elseif (string.find(msg, L["triggeradddead7"])) then
+	elseif (BigWigs:Reads(msg, L["triggeradddead7"])) then
 		self:Sync("GarrAddDead7")
-	elseif (string.find(msg, L["triggeradddead6"])) then
+	elseif (BigWigs:Reads(msg, L["triggeradddead6"])) then
 		self:Sync("GarrAddDead6")
-	elseif (string.find(msg, L["triggeradddead5"])) then
+	elseif (BigWigs:Reads(msg, L["triggeradddead5"])) then
 		self:Sync("GarrAddDead5")
-	elseif (string.find(msg, L["triggeradddead4"])) then
+	elseif (BigWigs:Reads(msg, L["triggeradddead4"])) then
 		self:Sync("GarrAddDead4")
-	elseif (string.find(msg, L["triggeradddead3"])) then
+	elseif (BigWigs:Reads(msg, L["triggeradddead3"])) then
 		self:Sync("GarrAddDead3")
-	elseif (string.find(msg, L["triggeradddead2"])) then
+	elseif (BigWigs:Reads(msg, L["triggeradddead2"])) then
 		self:Sync("GarrAddDead2")
-	elseif (string.find(msg, L["triggeradddead1"])) then
+	elseif (BigWigs:Reads(msg, L["triggeradddead1"])) then
 		self:Sync("GarrAddDead1")
 	end
 end
