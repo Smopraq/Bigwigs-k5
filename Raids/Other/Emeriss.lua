@@ -43,7 +43,7 @@ L:RegisterTranslations("enUS", function() return {
 	noxious_desc = "Warn for noxious breath",
 
 	volatileyou_cmd = "volatileyou",
-	volatileyou_name = "Voltile infection on you alert",
+	volatileyou_name = "Volatile infection on you alert",
 	volatileyou_desc = "Warn for volatile infection on you",
 
 	volatileother_cmd = "volatileother",

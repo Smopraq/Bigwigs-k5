@@ -33,7 +33,7 @@ L:RegisterTranslations("enUS", function() return {
 	mark_desc = "Warns when people are marked.",
 
 	whirlwind_cmd = "whirlwind",
-	whirlwind_name = "Whirldind alert",
+	whirlwind_name = "Whirlwind alert",
 	whirlwind_desc = "Shows you when the boss has Whirlwind.",
 
 	phase_cmd = "phase",

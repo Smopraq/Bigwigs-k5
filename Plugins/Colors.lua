@@ -362,6 +362,7 @@ BigWigsColors.consoleOptions = {
 			type = "group",
 			name = L["Bars"],
 			guiName = "Bar colors",
+			guiStage = true, -- options window: a page with the sample bars
 			desc = L["Colors of bars."],
 			order = 2,
 			args = {
