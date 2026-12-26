@@ -136,9 +136,9 @@ end
 ------------------------------
 
 function module:Event(msg)
-	if msg == L["avatar_trigger"] then
+	if BigWigs:Reads(msg, L["avatar_trigger"]) then
 		self:Sync(syncName.avatar)
-	elseif msg == L["avatar_end"] then
+	elseif BigWigs:Reads(msg, L["avatar_end"]) then
 		self:Sync(syncName.avatarOver)
 		self:Sync(syncName.melee)
 	end

@@ -41,11 +41,11 @@ L:RegisterTranslations("enUS", function() return {
 	thunderclap_name = "Thunderclap Alert",
 	thunderclap_desc = "Warn for Thunderclap",
 	
-	thunderclaptrigger = "Anubisath Defender's Thunderclap hits",
+	thunderclaptrigger = "Anubisath Defender's Thunderclap hits/crits",
 	thunderclapwarn = "Thunderclap!",
 	thunderclap_split = "!!2 GROUPS!!",
 
-	shadowstormtrigger = "Anubisath Defender's Shadow Storm hits",
+	shadowstormtrigger = "Anubisath Defender's Shadow Storm hits/crits",
 	shadowstorm_stay = "!!STACK IN MELEE RANGE!!",
 
 	sharefwarn = "Shadow & Frost reflect",
@@ -149,24 +149,24 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 end
 
 function module:CHAT_MSG_SPELL_PERIODIC_CREATURE_BUFFS(msg)
-	if msg == L["explodetrigger"] then
+	if BigWigs:Reads(msg, L["explodetrigger"]) then
 		self:Sync(syncName.explode)
-	elseif msg == L["enragetrigger"] then
+	elseif BigWigs:Reads(msg, L["enragetrigger"]) then
 		self:Sync(syncName.enrage)
 	end
 end
 
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_BUFF(msg)
 	if not self.db.profile.summon then return end
-	if msg == L["summonguardtrigger"] then
+	if BigWigs:Reads(msg, L["summonguardtrigger"]) then
 		self:Message(L["summonguardwarn"], "Attention")
-	elseif msg == L["summonwarriortrigger"] then
+	elseif BigWigs:Reads(msg, L["summonwarriortrigger"]) then
 		self:Message(L["summonwarriorwarn"], "Attention")
 	end
 end
 
 function module:CheckPlague(msg)
-	local _,_, pplayer, ptype = string.find(msg, L["plaguetrigger"])
+	local _,_, pplayer, ptype = BigWigs:Reads(msg, L["plaguetrigger"])
 	if pplayer then
 		if self.db.profile.plagueyou and pplayer == L["plagueyou"] then
 			self:SendSay(L["plague_onme"] .. UnitName("player") .. "!")
@@ -187,11 +187,11 @@ end
 
 function module:Thunderclap(msg)
 	if first == true then
-		if string.find(msg, L["thunderclaptrigger"]) then
+		if BigWigs:Reads(msg, L["thunderclaptrigger"]) then
 			self:Message(L["thunderclap_split"], "Attention")
 			first=false
 		end
-		if string.find(msg, L["shadowstormtrigger"]) then
+		if BigWigs:Reads(msg, L["shadowstormtrigger"]) then
 		self:Message(L["shadowstorm_stay"], "Attention")
 		first=false
 		end
@@ -200,7 +200,7 @@ end
 
 function module:Abilities(msg)
 	-- Arcane Reflect
-	if string.find(msg, L["arcreftrigger"]) then
+	if BigWigs:Reads(msg, L["arcreftrigger"]) then
 		self:Sync(syncName.arcref)
 	end
 

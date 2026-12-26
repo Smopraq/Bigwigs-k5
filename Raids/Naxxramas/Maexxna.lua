@@ -134,26 +134,26 @@ function module:UNIT_HEALTH( msg )
 end
 
 function module:Event(msg)
-	local _,_,webbed,_ = string.find(msg, L["webWrap_trigger"])
-	local _,_,unwebbed,_ = string.find(msg, L["webWrapEnd_trigger"])
+	local _,_,webbed,_ = BigWigs:Reads(msg, L["webWrap_trigger"])
+	local _,_,unwebbed,_ = BigWigs:Reads(msg, L["webWrapEnd_trigger"])
 	
-	if string.find(msg, L["webSpray_trigger"]) then
+	if BigWigs:Reads(msg, L["webSpray_trigger"]) then
 		self:Sync(syncName.webSpray)
 	end
-	if string.find(msg, L["poison_trigger"]) then
+	if BigWigs:Reads(msg, L["poison_trigger"]) then
 		self:Sync(syncName.poison)
 	end
-	if string.find(msg, L["poisonEnd_trigger"]) then
+	if BigWigs:Reads(msg, L["poisonEnd_trigger"]) then
 		self:Sync(syncName.poisonEnd)
 	end
-	if string.find(msg, L["enrage_trigger"]) then
+	if BigWigs:Reads(msg, L["enrage_trigger"]) then
 		self:Sync(syncName.enrage)
 	end
-	if string.find(msg, L["webWrap_trigger"]) and webbed ~= "you" then
+	if BigWigs:Reads(msg, L["webWrap_trigger"]) and webbed ~= "you" then
 		self:Sync(syncName.webWrap.." "..webbed)
 		self:Sync(syncName.webWrapMessage)
 	end
-	if string.find(msg, L["webWrapEnd_trigger"]) and unwebbed ~= "you" then
+	if BigWigs:Reads(msg, L["webWrapEnd_trigger"]) and unwebbed ~= "you" then
 		self:Sync(syncName.webWrapEnd.." "..unwebbed)
 	end
 end

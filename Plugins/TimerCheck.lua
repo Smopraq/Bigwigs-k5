@@ -1,10 +1,12 @@
--- Bigwigs-k5 timer deviation alerts.
--- When a boss module starts a bar with the same text again during a fight, the time since the previous
--- start is compared with the previous bar's own length (its standard timer). If the difference reaches
--- the threshold, the player is told by the chosen ways: chat line, on-screen message (local only, never
--- sent to the raid), sound, and a recolor of the new bar. Interval bars count as on time anywhere inside
--- their window (min to max). Every deviation is stored in BigWigsK5TimerLogDB.deviations and shown on the
--- Timer deviations page of the options window. The records of a fight are cleared when combat ends.
+-- Bigwigs-k5 timer check.
+-- Judges only the bars that count down to a boss's next cast. When such a bar starts again during a fight, the time
+-- since the cast before is compared with the bar's own length (from its earliest to its latest moment). If it is off by
+-- the threshold or more, the player is told by the chosen ways: chat line, on-screen message (local only, never
+-- sent to the raid), sound, and a recolor of the new bar.
+-- Which bars: a boss module lists them in nextCastBars: [bar text] = true, or = the text of the bar it belongs to
+-- ("Fear Soon..." goes on where "Fear CD" ends). A module without a list: only its bars with an earliest and a latest moment.
+-- BigWigsK5TimerLogDB.barSummary keeps one line per bar per raid: how many casts, how many on time, the worst ones.
+-- It is shown on the Timer deviations page of the options window.
 -- Lua 5.0 syntax only.
 
 BigWigsTimerCheck = BigWigs:NewModule("Timer deviations")
@@ -30,12 +32,51 @@ TC.defaultDB = {
 	debug = false,
 }
 
-local last = {} -- [module][text] = {t = start time, min = expected, max = expected or interval max}
+local last = {} -- [module][bar text] = {t = cast time, min = earliest, max = latest next cast}
+
+local SAME_CAST = 3        -- a bar that starts again this soon belongs to the same cast
+local SAME_RAID = 6 * 3600 -- a longer break starts a new line in the summary
 
 local function DB()
 	if type(BigWigsK5TimerLogDB) ~= "table" then BigWigsK5TimerLogDB = {} end
-	if type(BigWigsK5TimerLogDB.deviations) ~= "table" then BigWigsK5TimerLogDB.deviations = {} end
+	if type(BigWigsK5TimerLogDB.barSummary) ~= "table" then BigWigsK5TimerLogDB.barSummary = {} end
 	return BigWigsK5TimerLogDB
+end
+
+local function Span(min, max)
+	if min == max then return string.format("%.1fs", min) end
+	return string.format("%.1f-%.1fs", min, max)
+end
+
+-- off: seconds early (below 0) or late, nil = on time
+local function Remember(boss, text, min, max, off)
+	local log = DB().barSummary
+	local now = time()
+	local e
+	for i = table.getn(log), 1, -1 do
+		local x = log[i]
+		if x.boss == boss and x.bar == text then
+			if now - x.last < SAME_RAID then e = x end
+			break
+		end
+	end
+	if not e then
+		e = {date = date("%Y-%m-%d"), boss = boss, bar = text, casts = 0, early = 0, late = 0}
+		table.insert(log, e)
+		while table.getn(log) > MAX_LOG do table.remove(log, 1) end
+	end
+	e.last = now
+	e.casts = e.casts + 1
+	e.expected = Span(min, max)
+	if not off then return end
+	off = math.floor(off * 10 + 0.5) / 10
+	if off < 0 then
+		e.early = e.early + 1
+		if not e.worstEarly or off < e.worstEarly then e.worstEarly = off end
+	else
+		e.late = e.late + 1
+		if not e.worstLate or off > e.worstLate then e.worstLate = off end
+	end
 end
 
 TC.consoleOptions = {
@@ -46,7 +87,7 @@ TC.consoleOptions = {
 		enabled = {
 			type = "toggle", order = 1,
 			name = "Check boss timers",
-			desc = "Compare every restarted boss bar with the length of the bar before it.",
+			desc = "Compare every real cast of a boss with the bar that counted down to it.",
 			get = function() return TC.db.profile.enabled end,
 			set = function(v) TC.db.profile.enabled = v end,
 		},
@@ -69,7 +110,7 @@ TC.consoleOptions = {
 		debug = {
 			type = "toggle", order = 10.5,
 			name = "Debug mode",
-			desc = "Show the deviation text (chat line and on-screen message) during play. Off: timers are still checked and every deviation is still recorded in the list below.",
+			desc = "Show the deviation text (chat line and on-screen message) during play. Off: timers are still checked and summed up in the list below.",
 			get = function() return TC.db.profile.debug end,
 			set = function(v) TC.db.profile.debug = v end,
 		},
@@ -124,9 +165,10 @@ TC.consoleOptions = {
 		clear = {
 			type = "execute", order = 21,
 			name = "Clear the deviation log",
-			desc = "Delete every recorded deviation.",
+			desc = "Delete every summary line.",
 			func = function()
-				DB().deviations = {}
+				DB().barSummary = {}
+				DB().deviations = nil -- the list of single flags that older versions kept
 				BigWigs:Print("Timer deviation log cleared.")
 			end,
 		},
@@ -155,37 +197,19 @@ end
 
 function TC:Report(module, text, expectedMin, expectedMax, actual)
 	local p = self.db.profile
+	local boss = module:ToString()
 	local diff
 	if actual < expectedMin then
 		diff = actual - expectedMin
 	elseif actual > expectedMax then
 		diff = actual - expectedMax
-	else
-		return
 	end
-	if math.abs(diff) < p.threshold then return end
-	if diff < 0 and p.ignoreEarly then return end
+	if diff and (math.abs(diff) < p.threshold or (diff < 0 and p.ignoreEarly)) then diff = nil end
+	Remember(boss, text, expectedMin, expectedMax, diff)
+	if not diff then return end
 
-	local boss = module and module.ToString and module:ToString() or "?"
-	local expectedText
-	if expectedMin == expectedMax then
-		expectedText = string.format("%.1fs", expectedMin)
-	else
-		expectedText = string.format("%.1f-%.1fs", expectedMin, expectedMax)
-	end
 	local word = diff > 0 and "late" or "early"
-	local msg = string.format("%s: %s came %.1fs %s (expected %s, actual %.1fs)", boss, text, math.abs(diff), word, expectedText, actual)
-
-	local log = DB().deviations
-	table.insert(log, {
-		date = date and date("%Y-%m-%d %H:%M") or "",
-		boss = boss,
-		bar = text,
-		expected = expectedText,
-		actual = string.format("%.1f", actual),
-		diff = string.format("%+.1f", diff),
-	})
-	while table.getn(log) > MAX_LOG do table.remove(log, 1) end
+	local msg = string.format("%s: %s came %.1fs %s (expected %s, actual %.1fs)", boss, text, math.abs(diff), word, Span(expectedMin, expectedMax), actual)
 
 	if p.debug and p.chat then
 		DEFAULT_CHAT_FRAME:AddMessage("|cff4daeffBig Wigs timer|r " .. msg)
@@ -203,33 +227,52 @@ function TC:Report(module, text, expectedMin, expectedMax, actual)
 end
 
 local function Track(module, text, min, max)
-	if not TC.db.profile.enabled then return end
 	if type(module) ~= "table" or not module.IsBossModule or not module:IsBossModule() then return end
+	if type(text) ~= "string" or type(min) ~= "number" then return end
+	local now = GetTime()
+	local cast = now
+	local judge = true
+	local cue = module.barCast and module.barCast[text]
+	if cue ~= nil then
+		module.barCast[text] = nil
+		if cue then cast = cue else judge = false end
+	end
+	if not TC.db.profile.enabled then return end
 	if not module.engaged then
 		last[module] = nil
 		return
 	end
-	if type(text) ~= "string" or type(min) ~= "number" then return end
-	-- A boss module lists bars that are no timers to check here (for example a buff duration bar).
-	if type(module.timerCheckIgnore) == "table" and module.timerCheckIgnore[text] then return end
-	local now = GetTime()
+
+	local main = text
+	if module.nextCastBars then
+		local listed = module.nextCastBars[text]
+		if not listed then return end
+		if listed ~= true then main = listed end
+	elseif not max then
+		return
+	end
+	-- counted from the cast, also when the bar starts after it
+	max = (max or min) + now - cast
+	min = min + now - cast
+
 	local bars = last[module]
 	if not bars then
 		bars = {}
 		last[module] = bars
 	end
-	local prev = bars[text]
-	if prev then
-		TC:Report(module, text, prev.min, prev.max, now - prev.t)
+	local prev = bars[main]
+	if prev and prev.t == cast then -- the same cast: a "soon" bar goes on, or the bar got its name
+		if max > prev.max then prev.max = max end
+		return
 	end
-	bars[text] = {t = now, min = min, max = max or min}
+	if prev and judge and math.abs(cast - prev.t) >= SAME_CAST then
+		TC:Report(module, text, prev.min, prev.max, cast - prev.t)
+	end
+	bars[main] = {t = cast, min = min, max = max}
 end
 
 function TC:BigWigs_StartBar(module, text, time)
-	-- The Bars plugin starts the bar of an interval bar itself (Plugins\Bars.lua:668); that one is
-	-- handled in BigWigs_StartIntervalBar.
-	if module == BigWigsBars then return end
-	Track(module, text, time, time)
+	Track(module, text, time)
 end
 
 function TC:BigWigs_StartIntervalBar(module, text, intervalMin, intervalMax)
@@ -238,13 +281,15 @@ end
 
 -- Lines for the options window, newest first.
 function TC:GetLogLines(maxLines)
-	local log = DB().deviations
+	local log = DB().barSummary
 	local out = {}
-	local n = table.getn(log)
-	local i = n
+	local i = table.getn(log)
 	while i >= 1 and table.getn(out) < maxLines do
 		local e = log[i]
-		table.insert(out, string.format("%s  %s  |cffffffff%s|r  expected %s, actual %ss (%ss)", e.date or "", e.boss or "?", e.bar or "?", e.expected or "?", e.actual or "?", e.diff or "?"))
+		local line = string.format("%s  %s  |cffffffff%s|r  expected %s: %d of %d on time", e.date, e.boss, e.bar, e.expected, e.casts - e.early - e.late, e.casts)
+		if e.early > 0 then line = line .. string.format(", %d early (worst %.1fs)", e.early, -e.worstEarly) end
+		if e.late > 0 then line = line .. string.format(", %d late (worst %.1fs)", e.late, e.worstLate) end
+		table.insert(out, line)
 		i = i - 1
 	end
 	return out
@@ -254,18 +299,20 @@ end
 function TC:GetAttemptLines()
 	local out = {}
 	local db = BigWigsK5TimerLogDB
-	if type(db) ~= "table" or type(db.attempts) ~= "table" then return out end
+	if type(db) ~= "table" or type(db.raids) ~= "table" then return out end
 	local counts, kills, order = {}, {}, {}
-	for i = 1, table.getn(db.attempts) do
-		local a = db.attempts[i]
-		local b = a.boss or "?"
-		if not counts[b] then
-			counts[b] = 0
-			kills[b] = 0
-			table.insert(order, b)
+	for i = 1, table.getn(db.raids) do
+		local fights = db.raids[i].fights
+		for k = 1, table.getn(fights) do
+			local b = fights[k].boss
+			if not counts[b] then
+				counts[b] = 0
+				kills[b] = 0
+				table.insert(order, b)
+			end
+			counts[b] = counts[b] + 1
+			if fights[k].result == "kill" then kills[b] = kills[b] + 1 end
 		end
-		counts[b] = counts[b] + 1
-		if a.result == "kill" then kills[b] = kills[b] + 1 end
 	end
 	table.sort(order)
 	for i = 1, table.getn(order) do

@@ -44,11 +44,11 @@ L:RegisterTranslations("enUS", function() return {
 	voidwarn = "Void Zone Incoming",
 	voidbar = "Void Zone",
 
-	meteortrigger = "Thane Korth'azz's Meteor hits ",
+	meteortrigger = "Thane Korth'azz's Meteor hits/crits",
 	meteorwarn = "Meteor ",
 	meteorbar = "Meteor ",
 
-	wrathtrigger = "Sir Zeliek's Holy Wrath hits ",
+	wrathtrigger = "Sir Zeliek's Holy Wrath hits/crits",
 	wrathwarn = "Holy Wrath!",
 	wrathbar = "Holy Wrath",
 
@@ -135,29 +135,29 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["shieldwalltrigger"]) then
-		local _,_,mob = string.find(msg, L["shieldwalltrigger"])
+	if BigWigs:Reads(msg, L["shieldwalltrigger"]) then
+		local _,_,mob = BigWigs:Reads(msg, L["shieldwalltrigger"])
 		self:Sync(syncName.shieldwall .. " " .. mob)
 	end
-	if string.find(msg, L["marktrigger1"]) or string.find(msg, L["marktrigger2"]) or string.find(msg, L["marktrigger3"]) or string.find(msg, L["marktrigger4"]) then
+	if BigWigs:Reads(msg, L["marktrigger1"]) or BigWigs:Reads(msg, L["marktrigger2"]) or BigWigs:Reads(msg, L["marktrigger3"]) or BigWigs:Reads(msg, L["marktrigger4"]) then
 		self:Sync(syncName.mark)
 	end
-	if string.find(msg, L["meteortrigger"]) then
+	if BigWigs:Reads(msg, L["meteortrigger"]) then
 		self:Sync(syncName.meteor)
 	end
-	if string.find(msg, L["wrathtrigger"]) then
+	if BigWigs:Reads(msg, L["wrathtrigger"]) then
 		self:Sync(syncName.wrath)
 	end
-	if string.find(msg, L["voidtrigger"]) then
+	if BigWigs:Reads(msg, L["voidtrigger"]) then
 		self:Sync(syncName.void)
 	end
 end
 
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
-	if msg == string.format(UNITDIESOTHER, thane) or
-		msg == string.format(UNITDIESOTHER, zeliek) or
-		msg == string.format(UNITDIESOTHER, mograine) or
-		msg == string.format(UNITDIESOTHER, blaumeux) then
+	if BigWigs:ReadsDeath(msg, thane) or
+		BigWigs:ReadsDeath(msg, zeliek) or
+		BigWigs:ReadsDeath(msg, mograine) or
+		BigWigs:ReadsDeath(msg, blaumeux) then
 		self.deaths = self.deaths + 1
 		if self.deaths == 4 then
 			self:SendBossDeathSync()

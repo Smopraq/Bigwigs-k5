@@ -14,8 +14,8 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Sartura",
 
 	add_name = "Sartura's Royal Guard",
-	starttrigger = "defiling these sacred grounds",
-	endtrigger = "I serve to the last!",
+	starttrigger = "defiling * sacred grounds",
+	endtrigger = "serve * last",
 	startwarn = "Sartura engaged - 10 minutes until Berserk!",
 	enragetrigger = "becomes enraged",
 	enragetrigger2 = "Battleguard Sartura gains Enrage.",
@@ -208,11 +208,11 @@ end
 ------------------------------
 
 function module:CHAT_MSG_SPELL_PERIODIC_CREATURE_BUFFS(msg)
-	if msg == L["whirlwindon"] then
+	if BigWigs:Reads(msg, L["whirlwindon"]) then
 		self:Sync(syncName.whirlwind)
-	elseif msg == L["enragetrigger2"] then
+	elseif BigWigs:Reads(msg, L["enragetrigger2"]) then
 		self:Sync(syncName.enrage)
-	elseif msg == L["berserktrigger"] then
+	elseif BigWigs:Reads(msg, L["berserktrigger"]) then
 		self:Sync(syncName.berserk)
 	end
 end
@@ -220,25 +220,25 @@ end
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 	BigWigs:CheckForBossDeath(msg, self)
 
-	if msg == L["deadaddtrigger"] then
+	if BigWigs:Reads(msg, L["deadaddtrigger"]) then
 		self:Sync(syncName.add.." "..guard+1)
 	end
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if msg == L["endtrigger"] then
+	if BigWigs:Reads(msg, L["endtrigger"]) then
 		self:SendBossDeathSync()
 	end
 end
 
 function module:CHAT_MSG_MONSTER_EMOTE(msg)
-	if string.find(msg, L["enragetrigger"]) then
+	if BigWigs:Reads(msg, L["enragetrigger"]) then
 		self:Sync(syncName.enrage)
 	end
 end
 
 function module:CHAT_MSG_SPELL_AURA_GONE_OTHER(msg)
-	if msg == L["whirlwindoff"] then
+	if BigWigs:Reads(msg, L["whirlwindoff"]) then
 		self:Sync(syncName.whirlwindOver)
 	end
 end

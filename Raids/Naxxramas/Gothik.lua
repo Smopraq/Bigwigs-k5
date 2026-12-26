@@ -20,10 +20,10 @@ L:RegisterTranslations("enUS", function() return {
 	adddeath_name = "Add Death Alert",
 	adddeath_desc = "Alerts when an add dies.",
 
-	disabletrigger = "I... am... undone.",
+	disabletrigger = "i am undone",
 
-	starttrigger1 = "Brazenly you have disregarded powers beyond your understanding.",
-	starttrigger2 = "Teamanare shi rikk mannor rikk lok karkun",
+	starttrigger1 = "disregarded powers beyond * understanding",
+	starttrigger2 = "teamanare shi rikk",
 
 	rider_name = "Unrelenting Rider",
 	spectral_rider_name = "Spectral Rider",
@@ -48,8 +48,7 @@ L:RegisterTranslations("enUS", function() return {
 	dkbar = "Deathknight - %d",
 	riderbar = "Rider - %d",
 
-	inroomtrigger = "I have waited long enough! Now, you face the harvester of souls.",
-	inroomtrigger2 = "I have waited long enough! Now, you face the harvester of souls!",
+	inroomtrigger = "waited long enough * harvester of souls",
 	inroomwarn = "He's in the room!",
 
 	inroombartext = "In Room",
@@ -137,10 +136,10 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["shackleDkEnd_trigger"]) and waitDk == false then
+	if BigWigs:Reads(msg, L["shackleDkEnd_trigger"]) and waitDk == false then
 		self:Sync(syncName.shackleDkEnd)
 	end
-	if string.find(msg, L["shackleDk_trigger"]) then
+	if BigWigs:Reads(msg, L["shackleDk_trigger"]) then
 		self:Sync(syncName.shackleDk)
 		waitDk = true
 		self:ScheduleEvent("setDkFalse", self.SetWaitDk, 1)
@@ -148,24 +147,20 @@ function module:Event(msg)
 end
 
 function module:CHAT_MSG_MONSTER_YELL( msg )
-	if msg == L["inroomtrigger"] then
+	if BigWigs:Reads(msg, L["inroomtrigger"]) then
 		BigWigs:KTM_ClearRaid()
 		self:Sync(syncName.inRoom)
 	end
-	if msg == L["inroomtrigger2"] then
-		BigWigs:KTM_ClearRaid()
-		self:Sync(syncName.inRoom)
-	end
-	if string.find(msg, L["disabletrigger"]) then
+	if BigWigs:Reads(msg, L["disabletrigger"]) then
 		self:SendBossDeathSync()
 	end
 end
 
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH( msg )
 	BigWigs:CheckForBossDeath(msg, self)
-	if self.db.profile.adddeath and msg == string.format(UNITDIESOTHER, L["rider_name"]) then
+	if self.db.profile.adddeath and BigWigs:ReadsDeath(msg, L["rider_name"]) then
 		self:Message(L["riderdiewarn"], "Important")
-	elseif self.db.profile.adddeath and msg == string.format(UNITDIESOTHER, L["deathknight_name"]) then
+	elseif self.db.profile.adddeath and BigWigs:ReadsDeath(msg, L["deathknight_name"]) then
 		self:Message(L["dkdiewarn"], "Important")
 	end
 end

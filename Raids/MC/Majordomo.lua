@@ -31,8 +31,8 @@ L:RegisterTranslations("enUS", function() return {
 	sounds_name = "Magic and Damage Shield sound alert",
 	sounds_desc = "Sound effect when magic and damage shields are up",
 
-	disabletrigger = "Impossible! Stay your attack",
-	engage_trigger = "Reckless mortals, none may challenge the sons of the living flame!",
+	disabletrigger = "stay your attack",
+	engage_trigger = "reckless mortals * sons * living flame",
 
 	elitename = "Flamewaker Elite",
 	healername = "Flamewaker Healer",
@@ -60,10 +60,10 @@ L:RegisterTranslations("enUS", function() return {
 	teleport_name = "Teleport",
 	teleport_desc = "Warn when Majordomo teleports a player and show a bar for the next Teleport",
 	teleport_trigger = "Majordomo Executus casts Teleport",
-	teleport_target_trigger = "Majordomo Executus casts Teleport on (.+)%.",
+	teleport_target_trigger = "Majordomo Executus casts Teleport on (.+)",
 	-- 1.12.1 GlobalStrings.lua 5407/5408 (VSENVIRONMENTALDAMAGE_FIRE_OTHER/_SELF): the burning coals he teleports to
-	teleport_coal_trigger = "^(.+) suffers %d+ points of fire damage",
-	teleport_coal_you = "^You suffer %d+ points of fire damage",
+	teleport_coal_trigger = "^(.+) suffers (%d+) points of fire damage",
+	teleport_coal_you = "^You suffer (%d+) points of fire damage",
 	you = "you",
 	teleport_warn = "Teleport!",
 	teleport_warn_target = "Teleport: %s!",
@@ -136,6 +136,11 @@ function module:OnEnable()
 	-- Short, so a late copy of one Teleport (another client's coal hit) cannot hide the next one 5.0 s later;
 	-- Teleport() drops such copies itself.
 	self:ThrottleSync(1.5, syncName.teleport)
+	-- 20 Kronos V fights: a shield every 30 s (the same one every 30 or 60 s), Teleports 5.0 s apart or more
+	self:CastSync(29.5, syncName.magic)
+	self:CastSync(29.5, syncName.dmg)
+	self:CastSync(4.5, syncName.teleport)
+	self.nextCastBars = {[L["shield_bar"]] = true, [L["teleport_bar"]] = true}
 end
 
 function module:OnSetup()
@@ -168,15 +173,15 @@ function module:SelfEvent(msg)
 end
 
 function module:Event(msg, onSelf)
-	if string.find(msg, L["disabletrigger"]) then
+	if BigWigs:Reads(msg, L["disabletrigger"]) then
 		self:SendBossDeathSync()
 	end
-	if string.find(msg, L["magic_trigger"]) then
+	if BigWigs:Reads(msg, L["magic_trigger"]) then
 		self:Sync(syncName.magic)
-	elseif string.find(msg, L["dmg_trigger"]) then
+	elseif BigWigs:Reads(msg, L["dmg_trigger"]) then
 		self:Sync(syncName.dmg)
-	elseif string.find(msg, L["teleport_trigger"]) then
-		local _, _, target = string.find(msg, L["teleport_target_trigger"])
+	elseif BigWigs:Reads(msg, L["teleport_trigger"]) then
+		local _, _, target = BigWigs:Reads(msg, L["teleport_target_trigger"])
 		if target == L["you"] or (not target and onSelf) then
 			target = UnitName("player")
 		end
@@ -186,9 +191,9 @@ function module:Event(msg, onSelf)
 			self:Sync(syncName.teleport)
 		end
 	end
-	if string.find(msg, L["healdead"]) or string.find(msg, L["healdead2"]) then
+	if BigWigs:Reads(msg, L["healdead"]) or BigWigs:Reads(msg, L["healdead2"]) then
 		self:Sync(syncName.healerDead .. " " .. tostring(self.hdead + 1))
-	elseif string.find(msg, L["elitedead"]) or string.find(msg, L["elitedead2"]) then
+	elseif BigWigs:Reads(msg, L["elitedead"]) or BigWigs:Reads(msg, L["elitedead2"]) then
 		self:Sync(syncName.eliteDead .. " " .. tostring(self.edead + 1))
 	end
 end
@@ -196,10 +201,10 @@ end
 function module:CoalDamage(msg)
 	if not self.engaged then return end
 	local _, target
-	if string.find(msg, L["teleport_coal_you"]) then
+	if BigWigs:Reads(msg, L["teleport_coal_you"]) then
 		target = UnitName("player")
 	else
-		_, _, target = string.find(msg, L["teleport_coal_trigger"])
+		_, _, target = BigWigs:Reads(msg, L["teleport_coal_trigger"])
 	end
 	if not target then return end
 	local now = GetTime()

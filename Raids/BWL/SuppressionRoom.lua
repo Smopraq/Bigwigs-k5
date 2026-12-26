@@ -94,7 +94,7 @@ function module:OnDisengage()
 end
 
 local function Died(msg, name)
-	return msg == string.format(UNITDIESOTHER, name) or msg == "You have slain " .. name .. "!"
+	return BigWigs:ReadsDeath(msg, name) or BigWigs:ReadsSlain(msg, name)
 end
 
 function module:Start(kind, name)
@@ -121,10 +121,10 @@ end
 
 function module:Event(msg)
 	local name
-	if string.find(msg, L["trigger_self"]) then
+	if BigWigs:Reads(msg, L["trigger_self"]) then
 		name = UnitName("player")
 	else
-		local _, _, who = string.find(msg, L["trigger_other"])
+		local _, _, who = BigWigs:Reads(msg, L["trigger_other"])
 		name = who
 	end
 	if not name then return end

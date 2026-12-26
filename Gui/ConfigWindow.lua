@@ -1225,7 +1225,7 @@ local function TimerOptions()
 		opt.set = tc.consoleOptions.set
 		for k, v in pairs(tc.consoleOptions.args) do opt.args[k] = v end
 	end
-	opt.args.zzlogheader = {type = "header", order = 500, name = "Recorded deviations (newest first)"}
+	opt.args.zzlogheader = {type = "header", order = 500, name = "Bars per raid (newest first)"}
 	local lines = tc and tc.GetLogLines and tc:GetLogLines(60) or {}
 	if table.getn(lines) == 0 then
 		opt.args.zzlog0 = {type = "description", order = 501, name = "Nothing recorded yet."}

@@ -90,17 +90,17 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if self.db.profile.stomp and string.find(msg, L["warstomp_trigger"]) then
+	if self.db.profile.stomp and BigWigs:Reads(msg, L["warstomp_trigger"]) then
 		if GetTime() > lastStomp + 2 then
 			lastStomp = GetTime()
 			self:Warstomp()
 		end
-	elseif self.db.profile.ms and string.find(msg, L["ms_trigger"]) then
+	elseif self.db.profile.ms and BigWigs:Reads(msg, L["ms_trigger"]) then
 		if GetTime() > lastMS + 2 then
 			lastMS = GetTime()
 			self:MortalStrike()
 		end
-	elseif self.db.profile.charge and string.find(msg, L["charge_trigger"]) then
+	elseif self.db.profile.charge and BigWigs:Reads(msg, L["charge_trigger"]) then
 		if GetTime() > lastCharge + 2 then
 			lastCharge = GetTime()
 			self:Charge()

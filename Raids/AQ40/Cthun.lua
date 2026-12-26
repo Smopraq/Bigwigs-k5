@@ -56,7 +56,7 @@ L:RegisterTranslations("enUS", function() return {
 	weakened_cmd = "weakened",
 	weakened_name = "Weakened Alert",
 	weakened_desc = "Warn for Weakened State",
-	weakenedtrigger = "is weakened!",
+	weakenedtrigger = "weakened",
 	weakened	= "C'Thun is weakened for 45 sec",
 	invulnerable2	= "Party ends in 5 seconds",
 	invulnerable1	= "Party over - C'Thun invulnerable",
@@ -65,7 +65,7 @@ L:RegisterTranslations("enUS", function() return {
 	acid_cmd = "acid",
 	acid_name = "Digestive Acid alert",
 	acid_desc = "Shows a warning sign when you have 5 stacks of digestive acid",
-	digestiveAcidTrigger = "You are afflicted by Digestive Acid [%s%(]*([%d]*).",
+	digestiveAcidTrigger = "You are afflicted by Digestive Acid (%d+)",
 	msgDigestiveAcid = "5 Acid Stacks",
 
 	sound_cmd = "sound",
@@ -82,7 +82,7 @@ L:RegisterTranslations("enUS", function() return {
 	text_nobody ="|cff777777Nobody",
 	text_weakened ="|cffff00ffWeakened",
 	
-	naturedmg_trigger = "Eye Beam hits you for",
+	naturedmg_trigger = "Eye Beam hits/crits you for",
 	naturedmg_trigger2 = "Nature damage from your Digestive Acid",
 	
 	window_bar = "Window of Opportunity",
@@ -234,14 +234,14 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	local _, _, stacks = string.find(msg, L["digestiveAcidTrigger"])
+	local _, _, stacks = BigWigs:Reads(msg, L["digestiveAcidTrigger"])
 	if stacks then
 		self:DebugMessage("Digestive Acid Stacks: " .. stacks)
 		if tonumber(stacks) == 5 then
 			self:DigestiveAcid()
 		end
 	end
-	if string.find(msg, L["NRfade"]) or string.find(msg, L["naturedmg_trigger"]) or string.find(msg, L["naturedmg_trigger2"]) then
+	if BigWigs:Reads(msg, L["NRfade"]) or BigWigs:Reads(msg, L["naturedmg_trigger"]) or BigWigs:Reads(msg, L["naturedmg_trigger2"]) then
 		now = GetTime()
 		if now > nextpot then
 			if self.db.profile.gnpp then
@@ -249,21 +249,21 @@ function module:Event(msg)
 			end
 		end
 	end
-	if string.find(msg, L["NRup"]) then
+	if BigWigs:Reads(msg, L["NRup"]) then
 		nextpot = timer.potioncd + GetTime()
 	end
-	if string.find(msg, L["eye_beam_trigger_cthun"]) and glareTimerOn == false then
+	if BigWigs:Reads(msg, L["eye_beam_trigger_cthun"]) and glareTimerOn == false then
 		self:Sync(syncName.darkGlare)
 		if encounterstart == true then
 			self:Bar(L["barStartRandomBeams"], timer.p1RandomEyeBeams, icon.giantEye)
 			encounterstart = false
 		end
 	end
-	if string.find(msg, L["eye_beam_trigger"]) then
+	if BigWigs:Reads(msg, L["eye_beam_trigger"]) then
 		self:DebugMessage("Eye Beam trigger")
 		self:Sync(syncName.eyeBeam)
 	end
-	if string.find(msg, L["eye_beam_trigger_cthun"]) then
+	if BigWigs:Reads(msg, L["eye_beam_trigger_cthun"]) then
 		self:DebugMessage("C'Thun Eye Beam trigger")
 		self:Sync(syncName.eyeBeam)
 		if not cthunstarted then
@@ -274,13 +274,13 @@ end
 
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 	BigWigs:CheckForBossDeath(msg, self)
-	if (msg == string.format(UNITDIESOTHER, eyeofcthun)) then
+	if (BigWigs:ReadsDeath(msg, eyeofcthun)) then
 		self:Sync(syncName.p2Start)
-	elseif (msg == string.format(UNITDIESOTHER, gianteye)) then
+	elseif (BigWigs:ReadsDeath(msg, gianteye)) then
 		self:Sync(syncName.giantEyeDown)
-	elseif (msg == string.format(UNITDIESOTHER, giantclaw)) then
+	elseif (BigWigs:ReadsDeath(msg, giantclaw)) then
 		self:Sync(syncName.giantClawDown)
-	elseif msg == string.format(UNITDIESOTHER, L["tentacleName"]) then
+	elseif BigWigs:ReadsDeath(msg, L["tentacleName"]) then
 		self:Sync(syncName.fleshTentacleDead)
 	end
 end
@@ -293,7 +293,7 @@ function module:CheckForWipe(event)
 end
 
 function module:Emote( msg )
-	if string.find(msg, L["weakenedtrigger"]) then
+	if BigWigs:Reads(msg, L["weakenedtrigger"]) then
 		self:Sync(syncName.weaken)
 	end
 end

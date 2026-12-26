@@ -55,10 +55,10 @@ L:RegisterTranslations("enUS", function() return {
 	arcreftrigger = "Detect Magic is reflected",
 	arcrefwarn = "Fire & Arcane reflect",
 
-	thunderclaptrigger = "Anubisath Guardian's Thunderclap hits",
+	thunderclaptrigger = "Anubisath Guardian's Thunderclap hits/crits",
 	thunderclap_split = "!!2 GROUPS!!",
 	
-	shadowstormtrigger = "Anubisath Guardian's Shadow Storm hits",
+	shadowstormtrigger = "Anubisath Guardian's Shadow Storm hits/crits",
 	shadowstorm_stay = "!!STACK IN MELEE RANGE!!",
 
 	meteortrigger = "Anubisath Guardian's Meteor",
@@ -151,13 +151,13 @@ function module:OnDisengage()
 end
 
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
-	if msg == string.format(UNITDIESOTHER, boss) then
+	if BigWigs:ReadsDeath(msg, boss) then
 		self.core:ToggleModuleActive(self, false)
 	end
 end
 
 function module:CheckPlague(msg)
-	local _,_, pplayer, ptype = string.find(msg, L["plaguetrigger"])
+	local _,_, pplayer, ptype = BigWigs:Reads(msg, L["plaguetrigger"])
 	if pplayer then
 		if self.db.profile.plagueyou and pplayer == L["plagueyou"] then
 			self:SendSay(L["plague_onme"] .. UnitName("player") .. "!")
@@ -176,7 +176,7 @@ end
 
 function module:Abilities(msg)
 	-- Arcane Reflect
-	if string.find(msg, L["arcreftrigger"]) then
+	if BigWigs:Reads(msg, L["arcreftrigger"]) then
 		self:Sync(syncName.arcref)
 	end
 
@@ -187,29 +187,29 @@ function module:Abilities(msg)
 end
 
 function module:Event(msg)
-	if string.find(msg, L["meteortrigger"]) then
+	if BigWigs:Reads(msg, L["meteortrigger"]) then
 		self:Sync(syncName.meteor)
 	end
 	if first == true then
-		if string.find(msg, L["thunderclaptrigger"]) then
+		if BigWigs:Reads(msg, L["thunderclaptrigger"]) then
 			self:Sync(syncName.thunderclap)
 			first = false
 		end
-		if string.find(msg, L["shadowstormtrigger"]) then
+		if BigWigs:Reads(msg, L["shadowstormtrigger"]) then
 			self:Sync(syncName.shadowstorm)
 			first=false
 		end
 	end
-	if string.find(msg, L["summonguardtrigger"]) then
+	if BigWigs:Reads(msg, L["summonguardtrigger"]) then
 		self:Sync(syncName.summonguard)
 	end
-	if  string.find(msg, L["summonwarriortrigger"]) then
+	if  BigWigs:Reads(msg, L["summonwarriortrigger"]) then
 		self:Sync(syncName.summonwarrior)
 	end
-	if msg == L["explodetrigger"] then
+	if BigWigs:Reads(msg, L["explodetrigger"]) then
 		self:Sync(syncName.explode)
 	end
-	if msg == L["enragetrigger"] then
+	if BigWigs:Reads(msg, L["enragetrigger"]) then
 		self:Sync(syncName.enrage)
 	end
 end

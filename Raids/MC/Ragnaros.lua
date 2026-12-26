@@ -44,16 +44,17 @@ L:RegisterTranslations("enUS", function() return {
 	lava_name = "Stand in lava alert",
 	lava_desc = "Shows a big icon when you are standing in the fire",	
 	
-	engage_trigger = "^NOW FOR YOU",
-	engage_soon_trigger1 = "Impudent whelps!",
-	engage_soon_trigger2 = "TOO SOON! YOU HAVE AWAKENED ME TOO SOON",
-	engage_soon_trigger3 = "YOU ALLOWED THESE INSECTS",
+	engage_trigger = "^now for you",
+	engage_soon_trigger1 = "impudent whelps",
+	engage_soon_trigger2 = "awakened me too soon",
+	engage_soon_trigger3 = "allowed these insects",
 	nomana_message = "No mana allowed near tanks or Melee",
 	FR_message = "Tanks, do you have 315FR?",
 	
-	hammer_trigger = "^BY FIRE BE PURGED!",
+	hammer_trigger = "by fire be purged",
 
-	knockback_trigger = "^TASTE",	
+	fight_trigger = "^Ragnaros hits/crits/misses/attacks",
+	knockback_trigger = "^taste",	
 	knockback_message = "Knockback!",
 	knockback_soon_message = "Melee OUT!",
 	knockback_bar = "AoE knockback",
@@ -62,8 +63,8 @@ L:RegisterTranslations("enUS", function() return {
 	emerge_message = "Ragnaros emerged, 3 minutes until submerge!",
 	emerge_bar = "Ragnaros emerge",
 
-	submerge_trigger = "^COME FORTH,",
-	submerge_trigger2 = "^YOU CANNOT DEFEAT THE LIVING FLAME,",	
+	submerge_trigger = "^come forth",
+	submerge_trigger2 = "cannot defeat * living flame",	
 	submerge_60sec_message = "60 sec to submerge!",
 	submerge_30sec_message = "30 sec to submerge!",
 	submerge_10sec_message = "10 sec to submerge!",
@@ -87,6 +88,10 @@ local timer = {
 	emerge = 90,
 	submerge = 180,
 	knockback = 25,
+	-- After he comes back his knockback timer goes on where it stopped when he submerged: 3 to 8 s after the emerge
+	-- for what was left of the 25 s (two logged ones: 7.1 and 7.5 s with nothing left).
+	afterEmergeMin = 3,
+	afterEmergeMax = 8,
 	lava = 1,
 }
 
@@ -107,8 +112,8 @@ local syncName = {
 	emerge = "RagnarosEmerge"..module.revision,
 }
 
-local firstKnockback = true
-local lastKnockback = nil
+local lastKnockback = nil -- time of the last real knockback
+local knockbackLeft = nil -- what was left of its 25 s when he submerged
 local sonsdead = 0
 local phase = nil
 module.wipemobs = { L["adds_name"] }
@@ -123,20 +128,35 @@ function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_COMBAT_HOSTILE_DEATH", "Event")
 
 	self:ThrottleSync(5, syncName.knockback)
+	self:ThrottleSync(5, syncName.emerge)
+	-- 19 Kronos V kills: 22.1 s is the shortest gap; he submerges and emerges every 270 s
+	self:CastSync(21.5, syncName.knockback)
+	self:CastSync(265, syncName.submerge)
+	self:CastSync(265, syncName.emerge)
+	self.nextCastBars = {[L["knockback_bar"]] = true}
+
+	-- his first melee line starts the first knockback bar, whoever has him targeted
+	self:RegisterEvent("CHAT_MSG_COMBAT_CREATURE_VS_SELF_HITS", "Melee")
+	self:RegisterEvent("CHAT_MSG_COMBAT_CREATURE_VS_SELF_MISSES", "Melee")
+	self:RegisterEvent("CHAT_MSG_COMBAT_CREATURE_VS_PARTY_HITS", "Melee")
+	self:RegisterEvent("CHAT_MSG_COMBAT_CREATURE_VS_PARTY_MISSES", "Melee")
+	self:RegisterEvent("CHAT_MSG_COMBAT_CREATURE_VS_CREATURE_HITS", "Melee")
+	self:RegisterEvent("CHAT_MSG_COMBAT_CREATURE_VS_CREATURE_MISSES", "Melee")
 end
 
 function module:OnSetup()
 	self.started = nil
 	lastKnockback = nil
+	knockbackLeft = nil
+	phase = nil
 	self.barstarted = false
-	firstKnockback = true
 	sonsdead = 0
 	self:RegisterEvent("CHAT_MSG_COMBAT_HOSTILE_DEATH", "Event")
 end
 
 function module:OnEngage()
-	self:ScheduleRepeatingEvent("bwragnarosemergecheck", self.EmergeCheck, 1, self)
-	self:EmergeCheck()
+	-- joined late: the bars start shortened by the time already fought
+	if not phase and (self.engageOffset or 0) > 10 then self:Emerge() end
 	sonsdead = 0
 	self:Proximity()
 	if UnitName("target") == "Ragnaros" and BigWigsK5Compat:IsRaidLeaderOrOfficer() then
@@ -149,30 +169,36 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["lava_trigger"]) and self.db.profile.lava and self.db.profile.bigicon then
+	if BigWigs:Reads(msg, L["lava_trigger"]) and self.db.profile.lava and self.db.profile.bigicon then
 		self:WarningSign(icon.lava, timer.lava)
 	end
 	BigWigs:CheckForBossDeath(msg, self)
-	if string.find(msg, L["sonDies"]) then
+	if BigWigs:Reads(msg, L["sonDies"]) then
 		self:Sync(syncName.sonDiesSync .. " " .. tostring(sonsdead + 1))
 	end
-	if string.find(msg, L["knockback_trigger"]) and self.db.profile.aoeknock then
+	if BigWigs:Reads(msg, L["knockback_trigger"]) and self.db.profile.aoeknock then
 		self:Sync(syncName.knockback)
-	elseif string.find(msg, L["submerge_trigger"]) or string.find(msg, L["submerge_trigger2"]) then
+	elseif BigWigs:Reads(msg, L["submerge_trigger"]) or BigWigs:Reads(msg, L["submerge_trigger2"]) then
 		self:Sync(syncName.submerge)
-	elseif string.find(msg, L["engage_trigger"]) then
+	elseif BigWigs:Reads(msg, L["engage_trigger"]) then
 		self:SendEngageSync()
-	elseif string.find(msg, L["engage_soon_trigger1"]) and self.db.profile.start then
+	elseif BigWigs:Reads(msg, L["engage_soon_trigger1"]) and self.db.profile.start then
 		self:Bar(L["Combat"], timer.emerge_soon1, icon.emerge_soon)
 		self.barstarted = true
-	elseif string.find(msg, L["engage_soon_trigger2"]) and self.db.profile.start and not self.barstarted then
+	elseif BigWigs:Reads(msg, L["engage_soon_trigger2"]) and self.db.profile.start and not self.barstarted then
 		self:Bar(L["Combat"], timer.emerge_soon2, icon.emerge_soon)
 		self.barstarted = true
 		self:Message(L["nomana_message"], "Attention")
 		self:Message(L["FR_message"], "Attention")
-	elseif string.find(msg, L["engage_soon_trigger3"]) and self.db.profile.start and not self.barstarted then
+	elseif BigWigs:Reads(msg, L["engage_soon_trigger3"]) and self.db.profile.start and not self.barstarted then
 		self:Bar(L["Combat"], timer.emerge_soon3, icon.emerge_soon)
-	elseif string.find(msg ,L["hammer_trigger"]) then
+	elseif BigWigs:Reads(msg, L["hammer_trigger"]) then
+	end
+end
+
+function module:Melee(msg)
+	if not phase and BigWigs:Reads(msg, L["fight_trigger"]) then
+		self:Sync(syncName.emerge)
 	end
 end
 
@@ -191,7 +217,7 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 		self:Knockback()
 	elseif sync == syncName.submerge then
 		self:Submerge()
-	elseif sync == syncName.emerge then
+	elseif sync == syncName.emerge and phase ~= "emerged" then
 		self:Emerge()
 	end
 end
@@ -199,12 +225,12 @@ end
 function module:Submerge()
 	phase = "submerged"
 	self:CancelScheduledEvent("bwragnarosaekbwarn")
-	_, _, lastKnockback = self:BarStatus(L["knockback_bar"])
+	knockbackLeft = lastKnockback and timer.knockback - (GetTime() - lastKnockback)
 	self:RemoveBar(L["knockback_bar"])
 	self:CancelDelayedMessage(L["knockback_soon_message"])
 	self:CancelDelayedWarningSign(icon.knockbackWarn)
+	self:CancelDelayedSound("meleeout")
 	self:RemoveWarningSign(icon.knockbackWarn, true)
-	self:ScheduleRepeatingEvent("bwragnarosemergecheck", self.EmergeCheck, 1, self)
 	self:DelayedSync(timer.emerge, syncName.emerge)
 	if self.db.profile.submerge then
 		self:Message(L["submerge_message"], "Important")
@@ -216,13 +242,17 @@ function module:Submerge()
 end
 
 function module:Emerge()
+	local again = phase == "submerged"
 	phase = "emerged"
-	firstKnockback = true
 	self:CancelDelayedSync(syncName.emerge)
-	self:CancelScheduledEvent("bwragnarosemergecheck")
 	self:CancelDelayedMessage(L["emerge_soon_message"])
 	self:RemoveBar(L["emerge_bar"])
-	self:Knockback()
+	self:BarCast(L["knockback_bar"], false)
+	if not again then
+		self:NextKnockback(timer.knockback, timer.knockback)
+	elseif knockbackLeft then
+		self:NextKnockback(math.max(knockbackLeft + timer.afterEmergeMin, 1), knockbackLeft + timer.afterEmergeMax)
+	end
 	if self.db.profile.emerge then
 		self:Message(L["emerge_message"], "Attention")
 	end
@@ -239,35 +269,29 @@ function module:Knockback()
 	if phase == "submerged" then
 		self:Emerge()
 	end
+	phase = "emerged"
+	lastKnockback = GetTime()
 	if self.db.profile.aoeknock then
-		if not firstKnockback then
-			self:Message(L["knockback_message"], "Important")
-			self:RemoveWarningSign(icon.knockbackWarn, true)
-		end
-		firstKnockback = false
-		self:Bar(L["knockback_bar"], timer.knockback, icon.knockback, true, "blue")
-		self:DelayedMessage(timer.knockback - 6, L["knockback_soon_message"], "Urgent")
-		if self.db.profile.sounds then
-			self:Sound("Info")
-			self:DelayedSound(timer.knockback - 6, "meleeout")
-		end
-		if self.db.profile.bigicon then
-			self:DelayedWarningSign(timer.knockback - 6, icon.knockbackWarn, 20)
-		end
+		self:Message(L["knockback_message"], "Important")
+		self:RemoveWarningSign(icon.knockbackWarn, true)
 	end
+	self:NextKnockback(timer.knockback, timer.knockback)
 end
 
-function module:EmergeCheck()
-	if UnitExists("target") and UnitName("target") == module.translatedName and UnitExists("targettarget") and UnitName("targettarget") ~= "Majordomo Executus" then
-		self:Sync(syncName.emerge)
-		return
+function module:NextKnockback(earliest, latest)
+	if not self.db.profile.aoeknock then return end
+	if latest > earliest then
+		self:IntervalBar(L["knockback_bar"], earliest, latest, icon.knockback, true, "blue")
+	else
+		self:Bar(L["knockback_bar"], earliest, icon.knockback, true, "blue")
 	end
-	local num = BigWigsK5Compat:GetRaidCount()
-	for i = 1, num do
-		local raidUnit = string.format("raid%starget", i)
-		if UnitExists(raidUnit) and UnitName(raidUnit) == module.translatedName and UnitExists(raidUnit .. "target") and UnitName(raidUnit .. "target") ~= "Majordomo Executus" then
-			self:Sync(syncName.emerge)
-			return
-		end
+	local warn = math.max(earliest - 6, 0.1)
+	self:DelayedMessage(warn, L["knockback_soon_message"], "Urgent")
+	if self.db.profile.sounds then
+		self:Sound("Info")
+		self:DelayedSound(warn, "meleeout")
+	end
+	if self.db.profile.bigicon then
+		self:DelayedWarningSign(warn, icon.knockbackWarn, 20)
 	end
 end

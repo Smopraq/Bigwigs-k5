@@ -43,8 +43,8 @@ local syncName = {
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Kazzak",
 
-	starttrigger1 = "All mortals will perish!",
-	starttrigger2 = "The Legion will conquer all!",
+	starttrigger1 = "all mortals * perish",
+	starttrigger2 = "legion * conquer all",
 	markofkazzakyou_trigger = "You are afflicted by Mark of Kazzak.",
 	markofkazzakother_trigger = "(.*) is afflicted by Mark of Kazzak.",
 	markofkazzakyouend_trigger = "Mark of Kazzak fades from you.",
@@ -61,8 +61,8 @@ L:RegisterTranslations("enUS", function() return {
 	attack_trigger3 = "Lord Kazzak hits",
 	attack_trigger4 = "Lord Kazzak crits",
 	enrage_trigger = "Lord Kazzak gains Berserk.",
-	enrageyell_trigger = "Kazzak is supreme!",
-	bosskill_trigger = "The Legion... will never... fall.",
+	enrageyell_trigger = "Kazzak is supreme",
+	bosskill_trigger = "legion * never * fall",
 
 	engagewarn = "Lord Kazzak engaged! 3mins until Supreme!",
 	enrage_warm = "Lord Kazzak is supreme!",
@@ -159,8 +159,8 @@ end
 
 function module:CHAT_MSG_COMBAT_FRIENDLY_DEATH(msg)
 	BigWigs:CheckForWipe(self)
-	local _,_,otherdeath,_ = string.find(msg, L["deathother_trigger"])
-	if string.find(msg, L["deathyou_trigger"]) then
+	local _,_,otherdeath,_ = BigWigs:Reads(msg, L["deathother_trigger"])
+	if BigWigs:Reads(msg, L["deathyou_trigger"]) then
 		if self.db.profile.markofkazzak then
 			self:RemoveBar(string.format(L["mark_bar"], UnitName("player")))
 		end
@@ -180,33 +180,33 @@ function module:CHAT_MSG_COMBAT_FRIENDLY_DEATH(msg)
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if self.db.profile.supreme and string.find(msg, L["starttrigger1"]) or  string.find(msg, L["starttrigger2"]) then
+	if self.db.profile.supreme and BigWigs:Reads(msg, L["starttrigger1"]) or  BigWigs:Reads(msg, L["starttrigger2"]) then
 		self:Message(L["engagewarn"], "Important")
 		self:DelayedMessage(timer.supreme - 60, L["supreme1min"], "Attention")
 		self:DelayedMessage(timer.supreme - 30, L["supreme30sec"], "Urgent")
 		self:DelayedMessage(timer.supreme - 10, L["supreme10sec"], "Important")
 		self:Bar(L["enrage_bar"], timer.supreme, "Interface\\Icons\\Spell_Shadow_ShadowWordPain", "Green", "Yellow", "Orange", "Red")
-	elseif self.db.profile.supreme and string.find(msg, L["enrageyell_trigger"]) then
+	elseif self.db.profile.supreme and BigWigs:Reads(msg, L["enrageyell_trigger"]) then
 		self:Message(L["enrage_warm"], "Important")
-	elseif string.find(msg, L["bosskill_trigger"]) then
+	elseif BigWigs:Reads(msg, L["bosskill_trigger"]) then
 		self:Sync(syncName.dead)
 	end
 end
 
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE(msg)
-	if string.find(msg, L["voidbolt_trigger"]) then
+	if BigWigs:Reads(msg, L["voidbolt_trigger"]) then
 		self:Sync(syncName.voidboltStart)
 	end
 end
 
 function module:CHAT_MSG_SPELL_PERIODIC_CREATURE_BUFFS(msg)
-	if string.find(msg, L["enrage_trigger"]) then
+	if BigWigs:Reads(msg, L["enrage_trigger"]) then
 		self:Sync(syncName.supreme)
 	end
 end
 
 function module:EventSelf(msg)
-	if string.find(msg, L["markofkazzakyou_trigger"]) then
+	if BigWigs:Reads(msg, L["markofkazzakyou_trigger"]) then
 		if self.db.profile.markofkazzak then
 			self:Message(L["mark_message_you"], "Attention", true, "Alert")
 			self:Bar(string.format(L["mark_bar"], UnitName("player")), timer.mark, icon.mark, true, "white")
@@ -215,7 +215,7 @@ function module:EventSelf(msg)
 			self:Icon(UnitName("player"))
 		end
 		self:Sync(syncName.markStart.." "..UnitName("player"))
-	elseif string.find(msg, L["markofkazzakyouend_trigger"]) then
+	elseif BigWigs:Reads(msg, L["markofkazzakyouend_trigger"]) then
 		if self.db.profile.markofkazzak then
 			self:RemoveBar(string.format(L["mark_bar"], UnitName("player")))
 		end
@@ -223,13 +223,13 @@ function module:EventSelf(msg)
 			self:RemoveIcon()
 		end
 		self:Sync(syncName.markStop.." "..UnitName("player"))
-	elseif string.find(msg, L["twistedreflectionyou_trigger"]) then
+	elseif BigWigs:Reads(msg, L["twistedreflectionyou_trigger"]) then
 		if self.db.profile.twistedreflection then
 			self:Message(L["reflection_message_you"], "Attention")
 			self:Bar(string.format(L["twisted_bar"], UnitName("player")), timer.twisted, icon.twisted, true, "magenta")
 		end
 		self:Sync(syncName.reflectionStart.." "..UnitName("player"))
-	elseif string.find(msg, L["twistedreflectionyouend_trigger"]) then
+	elseif BigWigs:Reads(msg, L["twistedreflectionyouend_trigger"]) then
 		if self.db.profile.twistedreflection then
 			self:RemoveBar(string.format(L["twisted_bar"], UnitName("player")))
 		end
@@ -238,10 +238,10 @@ function module:EventSelf(msg)
 end
 
 function module:Event(msg)
-	local _,_,markofkazzakother,_ = string.find(msg, L["markofkazzakother_trigger"])
-	local _,_,markofkazzakotherend,_ = string.find(msg, L["markofkazzakotherend_trigger"])
-	local _,_,twistedreflectionother,_ = string.find(msg, L["twistedreflectionother_trigger"])
-	local _,_,twistedreflectionotherend,_ = string.find(msg, L["twistedreflectionotherend_trigger"])
+	local _,_,markofkazzakother,_ = BigWigs:Reads(msg, L["markofkazzakother_trigger"])
+	local _,_,markofkazzakotherend,_ = BigWigs:Reads(msg, L["markofkazzakotherend_trigger"])
+	local _,_,twistedreflectionother,_ = BigWigs:Reads(msg, L["twistedreflectionother_trigger"])
+	local _,_,twistedreflectionotherend,_ = BigWigs:Reads(msg, L["twistedreflectionotherend_trigger"])
 	if markofkazzakother then
 		self:Sync(syncName.markStart.." "..markofkazzakother)
 	elseif markofkazzakotherend then
@@ -315,7 +315,7 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 end
 
 function module:Melee(msg)
-	if string.find(msg, L["attack_trigger1"]) or string.find(msg, L["attack_trigger2"]) or string.find(msg, L["attack_trigger3"]) or string.find(msg, L["attack_trigger4"]) then
+	if BigWigs:Reads(msg, L["attack_trigger1"]) or BigWigs:Reads(msg, L["attack_trigger2"]) or BigWigs:Reads(msg, L["attack_trigger3"]) or BigWigs:Reads(msg, L["attack_trigger4"]) then
 		if castingvoidbolt then
 			if (GetTime() - voidbolttime) < 1.5 then
 				self:Sync(syncName.voidboltStop)

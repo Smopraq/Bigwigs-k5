@@ -13,7 +13,7 @@ L:RegisterTranslations("enUS", function() return {
 	stoneskin_name = "Stoneskin Alert",
 	stoneskin_desc = "Warn for Stoneskin",
 
-	stoneskin_trigger = "emits a strange noise",
+	stoneskin_trigger = "strange noise",
 	stoneskin_msg = "Casting Stoneskin!",
 	stoneskin_bar = "Stoneskin",
 } end )
@@ -51,7 +51,7 @@ function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 end
 
 function module:Event(msg)
-	if string.find(msg, L["stoneskin_trigger"]) then
+	if BigWigs:Reads(msg, L["stoneskin_trigger"]) then
 		self:Sync(syncName.stoneskin)
 	end
 end

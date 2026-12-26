@@ -18,9 +18,8 @@ L:RegisterTranslations("enUS", function() return {
 
 	firenova_cmd = "firenova",
 	firenova_name = "Fire Nova",
-	firenova_desc = "Shows a bar with the Fire Nova cooldown after each cast (log data, about 9.5 s, varies).",
-	firenova_trigger = "Flamegor's Fire Nova",
-	firenova_bar = "Fire Nova CD",
+	firenova_desc = "Shows a bar for the Fire Nova that comes 2 s after he goes into a Frenzy, unless the Frenzy is removed first.",
+	firenova_bar = "Fire Nova",
 
 	frenzy_cmd = "frenzy",
 	frenzy_name = "Frenzy alert",
@@ -59,9 +58,12 @@ local timer = {
 	earliestShadowflame = 10.5,
 	latestShadowflame = 14.5,
 	shadowflameCast = 2,
-	firstFrenzy = 3,
 	frenzy = 10,
-	firenova = 9.5,
+	-- Kronos V logs of 13 and 20 December 2026: first Frenzy 9.4 and 9.8 s after the pull, then one every
+	-- 10.5 to 15.0 s. Fire Nova hits 2.0 s after a Frenzy that is still up (5 of 5), never without one.
+	firstFrenzy = {9, 10},
+	nextFrenzy = {10.5, 15},
+	firenova = 2,
 }
 
 local icon = {
@@ -81,7 +83,6 @@ local syncName = {
 }
 
 local lastFrenzy = 0
-local lastFireNova = 0
 local _, playerClass = UnitClass("player")
 
 function module:OnEnable()
@@ -96,11 +97,15 @@ function module:OnEnable()
 	self:ThrottleSync(10, syncName.wingbuffet)
 	self:ThrottleSync(10, syncName.shadowflame)
 	self:ThrottleSync(5, syncName.frenzy)
+	self:CastSync(28, syncName.wingbuffet)
+	self:CastSync(10, syncName.shadowflame)
+	self:CastSync(10, syncName.frenzy)
+	self:CastSync(8.5, syncName.frenzyOver)
+	self.nextCastBars = {[L["wingbuffet_bar"]] = true, [L["wingbuffet1_bar"]] = L["wingbuffet_bar"], [L["shadowflame_Nextbar"]] = true, [L["frenzy_Nextbar"]] = true}
 end
 
 function module:OnSetup()
 	lastFrenzy = 0
-	lastFireNova = 0
 end
 
 function module:OnEngage()
@@ -115,7 +120,7 @@ function module:OnEngage()
 		self:IntervalBar(L["shadowflame_Nextbar"], timer.earliestShadowflame, timer.latestShadowflame, icon.shadowflame, true, "red")
 	end
 	if self.db.profile.frenzy then
-		self:Bar(L["frenzy_Nextbar"], timer.firstFrenzy, icon.frenzy, true, "white")
+		self:IntervalBar(L["frenzy_Nextbar"], timer.firstFrenzy[1], timer.firstFrenzy[2], icon.frenzy, true, "white")
 	end
 end
 
@@ -123,25 +128,19 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if msg == L["frenzygain_trigger"] or msg == L["frenzygain_trigger2"] then
+	if BigWigs:Reads(msg, L["frenzygain_trigger"]) or BigWigs:Reads(msg, L["frenzygain_trigger2"]) then
 		self:Sync(syncName.frenzy)
 	end
-	if msg == L["frenzyend_trigger"] then
+	if BigWigs:Reads(msg, L["frenzyend_trigger"]) then
 		self:Sync(syncName.frenzyOver)
 	end
-	if string.find(msg, L["taunt_trigger"]) then
+	if BigWigs:Reads(msg, L["taunt_trigger"]) then
 		self:RemoveWarningSign(icon.taunt)
 	end
-	if string.find(msg, L["firenova_trigger"]) and self.db.profile.firenova then
-		if GetTime() - lastFireNova > 3 then
-			self:Bar(L["firenova_bar"], timer.firenova, icon.firenova, true, "Orange")
-		end
-		lastFireNova = GetTime()
-	end
-	if msg == L["wingbuffet_trigger"] then
+	if BigWigs:Reads(msg, L["wingbuffet_trigger"]) then
 		self:Sync(syncName.wingbuffet)
 	end
-	if msg == L["shadowflame_trigger"] then
+	if BigWigs:Reads(msg, L["shadowflame_trigger"]) then
 		self:Sync(syncName.shadowflame)
 	end
 end
@@ -151,10 +150,14 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 		self:WingBuffet()
 	elseif sync == syncName.shadowflame and self.db.profile.shadowflame then
 		self:ShadowFlame()
-	elseif sync == syncName.frenzy and self.db.profile.frenzy then
-		self:Frenzy()
-	elseif sync == syncName.frenzyOver and self.db.profile.frenzy then
-		self:FrenzyOver()
+	elseif sync == syncName.frenzy then
+		if self.db.profile.firenova then
+			self:Bar(L["firenova_bar"], timer.firenova, icon.firenova, true, "Orange")
+		end
+		if self.db.profile.frenzy then self:Frenzy() end
+	elseif sync == syncName.frenzyOver then
+		self:RemoveBar(L["firenova_bar"])
+		if self.db.profile.frenzy then self:FrenzyOver() end
 	end
 end
 
@@ -189,7 +192,10 @@ function module:FrenzyOver()
 	self:RemoveBar(L["frenzy_bar"])
 	self:RemoveWarningSign(icon.tranquil, true)
 	if lastFrenzy ~= 0 then
-		local NextTime = (lastFrenzy + timer.frenzy) - GetTime()
-		self:Bar(L["frenzy_Nextbar"], NextTime, icon.frenzy, true, "White")
+		local passed = GetTime() - lastFrenzy
+		if passed < timer.nextFrenzy[2] then
+			self:BarCast(L["frenzy_Nextbar"], lastFrenzy)
+			self:IntervalBar(L["frenzy_Nextbar"], math.max(timer.nextFrenzy[1] - passed, 0.1), timer.nextFrenzy[2] - passed, icon.frenzy, true, "White")
+		end
 	end
 end

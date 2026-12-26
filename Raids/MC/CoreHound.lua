@@ -15,7 +15,7 @@ L:RegisterTranslations("enUS", function() return {
 
 	debuff_bar = "Debuff",
 	trigger_afflicted = "afflicted by %s",
-	trigger_immune = "%s fail(.+) immune",
+	trigger_immune = "%s fail* * immune",
 	trigger_resisted = "%s was resisted",
 } end )
 
@@ -72,9 +72,9 @@ end
 
 function module:Event(msg)
 	for _, spell in ipairs(debuffs) do
-		if string.find(msg, string.format(L["trigger_afflicted"], spell))
-			or string.find(msg, string.format(L["trigger_immune"], spell))
-			or string.find(msg, string.format(L["trigger_resisted"], spell)) then
+		if BigWigs:Reads(msg, string.format(L["trigger_afflicted"], spell))
+			or BigWigs:Reads(msg, string.format(L["trigger_immune"], spell))
+			or BigWigs:Reads(msg, string.format(L["trigger_resisted"], spell)) then
 			self:Sync(syncName.debuff)
 			return
 		end

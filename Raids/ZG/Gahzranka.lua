@@ -85,13 +85,13 @@ function module:OnDisengage()
 end
 
 function module:Event(msg)
-	if string.find(msg, L["frost_trigger"]) then
+	if BigWigs:Reads(msg, L["frost_trigger"]) then
 		self:Sync(syncName.frost)
 	end
-	if string.find(msg, L["geyser_trigger"]) then
+	if BigWigs:Reads(msg, L["geyser_trigger"]) then
 		self:Sync(syncName.geyser)
 	end
-	if string.find(msg, L["slam_trigger"]) then
+	if BigWigs:Reads(msg, L["slam_trigger"]) then
 		self:Sync(syncName.slam)
 	end
 end

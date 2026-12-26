@@ -50,7 +50,7 @@ L:RegisterTranslations("enUS", function() return {
 	enrage_trigger = "High Priest Venoxis gains Enrage\.",
 	enrage_warn = "Boss is enraged! Spam heals!",
 	
-	phase2_trigger = "Let the coils of hate unfurl!",
+	phase2_trigger = "coils * hate unfurl",
 	phase2_warn = "Snake Phase",
 	
 	holyfire_trigger = "High Priest Venoxis begins to cast Holy Fire\.",
@@ -135,32 +135,32 @@ function module:OnDisengage()
 end
 
 function module:CHAT_MSG_MONSTER_YELL(msg)
-	if string.find(msg, L["phase2_trigger"]) then
+	if BigWigs:Reads(msg, L["phase2_trigger"]) then
 		self:Sync(syncName.phase2)
 	end
 end
 
 function module:Event(msg)
 	BigWigs:CheckForBossDeath(msg, self)
-	if string.find(msg, L["adddead_trigger"]) then
+	if BigWigs:Reads(msg, L["adddead_trigger"]) then
 		self:Sync(syncName.adddead .. " " .. tostring(self.cobra + 1))
 	end
-	if string.find(msg, L["renew_trigger"]) then
+	if BigWigs:Reads(msg, L["renew_trigger"]) then
 		self:Sync(syncName.renew)
 	end
-	if string.find(msg, L["renewend_trigger"]) then
+	if BigWigs:Reads(msg, L["renewend_trigger"]) then
 		self:Sync(syncName.renewover)
 	end
-	if string.find(msg, L["holyfire_trigger"]) then
+	if BigWigs:Reads(msg, L["holyfire_trigger"]) then
 		self:Sync(syncName.holyfire)
 	end
-	if string.find(msg, L["holyfireend_trigger"]) then
+	if BigWigs:Reads(msg, L["holyfireend_trigger"]) then
 		self:Sync(syncName.holyfireover)
 	end
-	if string.find(msg, L["enrage_trigger"]) then
+	if BigWigs:Reads(msg, L["enrage_trigger"]) then
 		self:Sync(syncName.enrage)
 	end
-	if string.find(msg, L["poison_trigger"]) and self.db.profile.poison then
+	if BigWigs:Reads(msg, L["poison_trigger"]) and self.db.profile.poison then
 		self:Poison()
 	end
 end

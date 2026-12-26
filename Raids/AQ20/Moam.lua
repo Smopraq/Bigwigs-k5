@@ -17,10 +17,10 @@ L:RegisterTranslations("enUS", function() return {
 	paralyze_name = "Paralyze Alert",
 	paralyze_desc = "Warn for Paralyze",
 
-	starttrigger = "%s senses your fear.",
+	starttrigger = "senses * fear",
 	startwarn = "Moam Engaged! 90 Seconds until adds!",
 
-	addstrigger = "drains your mana and turns to stone.",
+	addstrigger = "drains * mana * stone",
 	addswarn = "Mana Fiends spawned! Moam Paralyzed for 90 seconds!",
 	addsincoming = "Mana Fiends incoming in %s seconds!",
 	addsbar = "Adds",
@@ -82,13 +82,13 @@ end
 
 function module:Emote(msg)
 	self:DebugMessage("moam raid boss emote: " .. msg)
-	if string.find(msg, L["addstrigger"]) then
+	if BigWigs:Reads(msg, L["addstrigger"]) then
 		self:Sync(syncName.paralyze)
 	end
 end
 
 function module:CHAT_MSG_SPELL_AURA_GONE_OTHER(msg)
-	if string.find( msg, L["returntrigger"]) then
+	if BigWigs:Reads(msg, L["returntrigger"]) then
 		self:Sync(syncName.unparalyze)
 	end
 end

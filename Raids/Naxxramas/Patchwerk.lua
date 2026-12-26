@@ -23,15 +23,15 @@ L:RegisterTranslations("enUS", function() return {
 	hatefultrigger = "Hateful Strike",
 	hatefulbar = "Hateful Strike",
 	
-	enragetrigger = "%s goes into a berserker rage!",
+	enragetrigger = "berserker rage",
 	enragewarn = "Enrage!",
 	enragebartext = "Enrage",
 	warn60 = "Enrage in 60 seconds",
 	warn30 = "Enrage in 30 seconds",
 	warn10 = "Enrage in 10 seconds",
 	
-	starttrigger1 = "Patchwerk want to play!",
-	starttrigger2 = "Kel'Thuzad make Patchwerk his Avatar of War!",
+	starttrigger1 = "Patchwerk want to play",
+	starttrigger2 = "Patchwerk * avatar of war",
 } end )
 
 local timer = {
@@ -102,7 +102,7 @@ function module:UNIT_HEALTH(arg1)
 end
 
 function module:HatefulStrike(msg)
-	if string.find(msg, L["hatefultrigger"]) then
+	if BigWigs:Reads(msg, L["hatefultrigger"]) then
 		self:Bar(L["hatefulbar"], timer.hateful, icon.hateful, true, "Red")
 	end
 end

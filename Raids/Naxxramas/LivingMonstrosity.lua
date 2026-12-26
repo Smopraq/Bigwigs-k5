@@ -46,14 +46,14 @@ function module:OnDisengage()
 end
 
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE(msg)
-	if string.find(msg, L["lightningtotem_trigger"]) and self.db.profile.lightningtotem then
+	if BigWigs:Reads(msg, L["lightningtotem_trigger"]) and self.db.profile.lightningtotem then
 		self:Message(L["lightningtotem_message"], "Urgent")
 		self:IntervalBar(L["lightningtotem_bar"], timer.lightningTotem[1], timer.lightningTotem[2], icon.lightningTotem, true, "blue")
 	end
 end
 
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_BUFF(msg)
-	if string.find(msg, L["lightningtotem_trigger2"]) and self.db.profile.lightningtotem then
+	if BigWigs:Reads(msg, L["lightningtotem_trigger2"]) and self.db.profile.lightningtotem then
 		self:Message(L["lightningtotem_message"], "Urgent")
 		self:WarningSign(icon.lightningTotem, 1)
 	end
@@ -61,7 +61,7 @@ end
 
 function module:CHAT_MSG_COMBAT_HOSTILE_DEATH(msg)
 	BigWigs:CheckForBossDeath(msg, self)
-	if (msg == string.format(UNITDIESOTHER, "Lightning Totem")) then
+	if (BigWigs:ReadsDeath(msg, "Lightning Totem")) then
 		self:RemoveWarningSign(icon.lightningTotem)
 	end
 end

@@ -56,7 +56,7 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 end
 
 function module:Event(msg)
-	local _,_,consumeother, mcverb = string.find(msg, L["consumeother_trigger"])
+	local _,_,consumeother, mcverb = BigWigs:Reads(msg, L["consumeother_trigger"])
 	if consumeother then
 		self:Sync(syncName.consume .. " " .. consumeother)
 	end

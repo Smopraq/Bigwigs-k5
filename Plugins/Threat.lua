@@ -31,7 +31,7 @@ T.defaultDB = {
 	countdown = false, -- "Aggro in 4s": when you pull aggro at the current rates of gain (new key, starts off)
 	tauntFail = false, -- a failed Taunt or Growl: yours, and a group member's on your target (new key, starts off)
 	salvation = false, -- ready check, Alliance with a paladin: Salvation on tanks, and who has none (new key, starts off)
-	log = false, -- record a threat log in the saved variables (for comparing meters)
+	log = false, -- record every raid boss fight (Plugins\ThreatLog.lua)
 	warnSound = true,
 	allMobs = false, -- one row per player and mob, for every mob (OmenClassic Overview)
 	scale = 1.0, -- section scale (mouse wheel in config mode), times the global scale
@@ -73,8 +73,6 @@ local pollAt = 0
 local tank = {} -- your target and the player it attacked, a quarter second ago at most
 local lastHolder
 local lastMob -- the target the holder belongs to
-local lastLog = 0
-local LOGMAX = 1500
 local SYNC_AGE = 60 -- seconds a sent number stays valid (KTMClassic sends only changes)
 local HEARD_AGE = 600 -- a player who sent a number this recently has a threat meter
 local resetAt = -100 -- time of the last threat reset of the whole group
@@ -161,9 +159,13 @@ T.consoleOptions = {
 		log = {
 			type = "toggle", order = 7.5,
 			name = "Record threat log",
-			desc = "Records every second: mob, its target and every player's number with its source. Saved on reload or logout.",
+			desc = "Records every raid boss fight: who had aggro, who took it and when, every target switch, threat resets and big jumps, with the top 5 and your own threat. Whole raids are kept; when it is full, the oldest raid goes first. Saved on reload or logout.",
 			get = function() return T.db.profile.log end,
-			set = function(v) T.db.profile.log = v if v then T.db.profile.logdata = {} end end,
+			set = function(v)
+				T.db.profile.log = v
+				if v then T.db.profile.logdata = nil -- the once-a-second list of 3.0.8 and older
+				elseif BigWigsK5ThreatLog then BigWigsK5ThreatLog:Off() end
+			end,
 		},
 		allMobs = {
 			type = "toggle", order = 8,
@@ -696,6 +698,7 @@ local function RaidCommand(msg, mob, sender, now)
 	BuildRoster()
 	if msg == "clear" then
 		if not Officer(sender) then return end
+		if BigWigsK5ThreatLog then BigWigsK5ThreatLog:Wiped() end
 		Wipe(sync)
 		Wipe(shared)
 		W:WipeAll()
@@ -1147,6 +1150,24 @@ local function Forget(now)
 	end
 end
 
+-- For the threat log (Plugins\ThreatLog.lua): is it on, and every living player's number on this unit's mob.
+-- list[name] = threat (0 without a number), est[name] = true for an estimate. Returns your own threat right now.
+function T:Recording()
+	return C.active and self.db.profile.log
+end
+function T:LogRead(list, est, unit)
+	local mob, now = KeyOf(unit), GetTime()
+	local name, member
+	for name, member in pairs(roster) do
+		if not UnitIsDeadOrGhost(member) then
+			local v, s = Known(name, mob, now, unit)
+			list[name] = v and math.floor(v) or 0
+			if s == "est" then est[name] = true end
+		end
+	end
+	return Live(mob) or 0
+end
+
 -- A player who left combat (end of the fight, death, Vanish) has no threat. Everyone can see that, so every panel
 -- drops the number, also for players whose own meter never sends a zero.
 local function Left(now)
@@ -1222,6 +1243,7 @@ end
 
 -- Threat reset (Kel'Thuzad Chains, phase 2): every player's count starts again.
 function T:Reset()
+	if BigWigsK5ThreatLog then BigWigsK5ThreatLog:Wiped() end
 	Wipe(hurt)
 	Wipe(sync)
 	Wipe(shared)
@@ -2368,15 +2390,6 @@ function T:Refresh()
 	elseif cdMob then
 		CountdownReset()
 	end
-	-- optional log, once a second
-	local d = self.db.profile.logdata
-	if self.db.profile.log and d and now - lastLog >= 1 and table.getn(d) < LOGMAX then
-		lastLog = now
-		local t = date("%H:%M:%S") .. ";" .. (mobKey or "?") .. ";" .. (holder or "-")
-		local name, v
-		for name, v in pairs(list) do t = t .. ";" .. name .. "=" .. math.floor(v) .. src[name] end
-		table.insert(d, t)
-	end
 end
 
 ------------------------------
@@ -2555,6 +2568,7 @@ C.OwnPart = function(mob)
 end
 C.Roster = roster
 C.AllReset = function(mult)
+	if BigWigsK5ThreatLog then BigWigsK5ThreatLog:Wiped(mult) end
 	W:WipeAll(mult)
 	if mult then return end
 	Wipe(shared)
