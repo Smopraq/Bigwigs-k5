@@ -727,7 +727,7 @@ function BigWigsProximity:SetupFrames()
 	end
 	rb:SetScript("OnEnter", function() rb.Paint(true) end)
 	rb:SetScript("OnLeave", function() rb.Paint(false) end)
-	-- The box: Enter saves, Escape or a click elsewhere leaves the distance as it was.
+	-- The box: Enter saves, Escape leaves the distance as it was.
 	local eb = CreateFrame("EditBox", "BigWigsK5ProximityEdit", rb, "BigWigsK5EditBoxTemplate")
 	eb:SetWidth(36)
 	eb:SetHeight(16)
