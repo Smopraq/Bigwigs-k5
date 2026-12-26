@@ -66,11 +66,8 @@ M.consoleOptions = {
 			get = function() return M.db.profile.enabled end,
 			set = function(v) M.db.profile.enabled = v M:Toggled() end,
 		},
-		-- a line of text in the options window; the command line does not list it. 1.14.2: is the proxy patch active
-		selector = Compat:ExactTargetingLine(2) or {
-			type = "description", order = 2, cmdHidden = true,
-			name = "Selector: not on 1.12.1. It needs 1.14.2 and the optional proxy patch.",
-		},
+		-- a line of text in the options window; the command line does not list it. 1.14.2 only: is the proxy patch active
+		selector = Compat:ExactTargetingLine(2),
 	},
 }
 

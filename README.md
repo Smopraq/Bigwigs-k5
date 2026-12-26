@@ -70,11 +70,13 @@ This is a port of [BigWigs-Kronos](https://github.com/madScripting/BigWigs-Krono
 
 Settings are saved under their own names (`BigWigsK5DB` and others), separate from the original BigWigs.
 
-## Optional: exact targeting (1.14.2)
+## Optional: exact targeting (1.14.2 only)
 
-Big Wigs K5 works without this. The [proxy patch](proxy-patch) is a small Windows installer that puts a patched version of jimsproxy 5.2.5-beta.1 in your game folder. It is made for Enemy Frames, and Big Wigs K5 uses the same patch. You don't need Enemy Frames for it.
+**Only for the 1.14.2 client. On 1.12.1 you don't need it:** there a click on the raid target bar already works in combat without a patch. Boss adds are marked there when you or a raid member target them or they are under your mouse; the patch is not for that client.
 
-| | With the patch | Without it |
+Big Wigs K5 also works without it on 1.14.2. The [proxy patch](proxy-patch) is a small Windows installer that puts a patched version of jimsproxy 5.2.5-beta.1 in your game folder. It is made for Enemy Frames, and Big Wigs K5 uses the same patch. You don't need Enemy Frames for it.
+
+| On 1.14.2 | With the patch | Without it |
 |---|---|---|
 | **Raid target bar** | A left-click targets the exact mob that has the icon, also in combat and among mobs with the same name. | Out of combat a click targets the exact mob if a group member has it targeted. Otherwise, and in combat, it targets the nearest mob with that name. |
 | **Mark boss adds automatically** (the enemy selector) | Also marks adds that nobody targets, if they have a nameplate or show up in the combat log. | Marks adds that you or a raid member target, or that are under your mouse. |
