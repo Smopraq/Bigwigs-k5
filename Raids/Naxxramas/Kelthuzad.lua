@@ -182,6 +182,11 @@ function module:OnRegister()
 	end
 end
 
+-- Turning a module off drops its events, and leaving Naxxramas turns it off: keep watching for his chamber.
+function module:OnDisable()
+	if self.core:IsActive() then self:OnRegister() end
+end
+
 function module:OnEnable()
 	self:RegisterEvent("UNIT_HEALTH")
 	self:RegisterEvent("CHAT_MSG_MONSTER_YELL")

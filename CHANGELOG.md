@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Bars stop when the thing they track is gone: boss, debuff, battleground, resurrection, crowd control, Tranq and portal bars stop when you leave their zone. World buffs, the queue pop, pull and custom timers and the Fear Ward cooldown keep running.
+- Boss modules only run in their own zone, so a fight you left no longer restarts its bars or its log from outside. Ignite, crowd control, Tranq, tank cooldown and portal bars only start for raid members in your zone.
+- Bars with a time range ("Fear" between 20 and 30 seconds) now stop with the other boss bars on a wipe or a kill.
 - Every bar and alert that listens to a yell, emote, system or combat text now reads the words that carry the meaning ("under attack" + the tower name) instead of an exact copy of the text. Capitals, punctuation and extra spaces no longer stop a trigger.
 - Sulfuron: the Flame Spear bar works (its trigger never read the text).
 - Threat meter: a bear with Feral Instinct counts 1.45 times its damage, not 1.495. The talent adds to the Bear Form bonus.

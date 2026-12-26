@@ -1,6 +1,7 @@
 
 BigWigsSewageSlime = BigWigs:NewModule("SewageSlime")
 BigWigsSewageSlime.revision = 20050
+BigWigsSewageSlime.zoneBars = true
 BigWigsSewageSlime.external = true
 BigWigsSewageSlime.consoleCmd = "SewageSlime"
 
@@ -78,7 +79,7 @@ function BigWigsSewageSlime:Event(msg)
 end
 
 function BigWigsSewageSlime:BigWigs_RecvSync(sync, rest, nick)
-	if sync == "sewageSlime" then
+	if sync == "sewageSlime" and BigWigs:InMyZone(nick) then
 		self:TriggerEvent("BigWigs_SewageSlime")
 	end
 end

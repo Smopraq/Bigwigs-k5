@@ -17,6 +17,7 @@ L:RegisterTranslations("enUS", function() return {
 
 BigWigsTranq = BigWigs:NewModule(L["Tranq"])
 BigWigsTranq.revision = 20046
+BigWigsTranq.zoneBars = true
 BigWigsTranq.defaultDB = {
 	bars = true,
 }
@@ -65,6 +66,8 @@ function BigWigsTranq:CHAT_MSG_SPELL_SELF_DAMAGE(msg)
 end
 
 function BigWigsTranq:BigWigs_RecvSync(sync, details, sender)
+	if sync ~= "TranqShotFired" and sync ~= "TranqShotFail" then return end
+	if not BigWigs:InMyZone(sender) then return end
 	if sync == "TranqShotFired" then self:TriggerEvent("BigWigs_TranqFired", details)
 	elseif sync == "TranqShotFail" then self:TriggerEvent("BigWigs_TranqFail", details) end
 end

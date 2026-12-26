@@ -1,6 +1,8 @@
 
 BigWigsBattlegrounds = BigWigs:NewModule("Battlegrounds")
 BigWigsBattlegrounds.revision = 20057
+BigWigsBattlegrounds.zoneBars = true -- Core.lua ZoneCheck stops them when you leave the battleground
+BigWigsBattlegrounds.keepBars = {} -- the queue invitation bars: an invitation stays open in every zone
 BigWigsBattlegrounds.external = true
 BigWigsBattlegrounds.consoleCmd = "Battlegrounds"
 
@@ -282,7 +284,6 @@ local PaintChips = AceLibrary("PaintChips-2.0")
 -- Battleground state. All of it belongs to one battleground and is cleared when the player
 -- leaves it (BigWigsBattlegrounds:ZoneCheck below).
 local currentBg -- GetRealZoneText() of the battleground the state belongs to, nil outside one
-local bgBars = {} -- texts of the bars started for that battleground (the queue bars are not in it)
 local hordeFc, allianceFc -- current flag carriers in Warsong Gulch
 -- Resurrection wave syncs: 1 once this client sends the wave sync itself, then syncs from
 -- others are ignored.
@@ -445,7 +446,7 @@ end
 
 function BigWigsBattlegrounds:PvPBar(kind, text, time, icon, otherc, c1)
 	if not PvPBarOn(kind) then return end
-	if kind ~= "queuePop" then bgBars[text] = true end
+	if kind == "queuePop" then self.keepBars[text] = true end
 	-- The flag carrier bars pass the faction color as 4th argument; Plugins/Bars.lua only uses a
 	-- color when the 4th argument is true, so move it to c1.
 	if otherc == color.hordeColor or otherc == color.allianceColor then
@@ -743,16 +744,11 @@ function BigWigsBattlegrounds:PowerUpDisable()
 	if powerUpFrame then powerUpFrame:UnregisterEvent("COMBAT_LOG_EVENT_UNFILTERED") end
 end
 
--- Stops every timer, bar and flag of the battleground. The queue invitation bars stay: an
--- invitation is still open after leaving a battleground (BattlefieldStatus keeps those).
+-- Stops every timer and flag of the battleground. Its bars are stopped by Core.lua ZoneCheck.
 function BigWigsBattlegrounds:ResetBattleground()
 	for _, id in ipairs(bgEvents) do
 		self:CancelScheduledEvent(id)
 	end
-	for text in pairs(bgBars) do
-		self:RemoveBar(text)
-	end
-	bgBars = {}
 	hordeFc, allianceFc = nil, nil
 	wsgResTimerScheduled = 0
 	abFarmResTimerScheduled, abBlacksmithResTimerScheduled, abGoldMineResTimerScheduled = 0, 0, 0
@@ -767,7 +763,7 @@ end
 -- after the loading screen. A logout clears everything anyway.
 function BigWigsBattlegrounds:ZoneCheck()
 	local zone = BigWigs:InBattleground() and GetRealZoneText() or nil
-	if zone ~= currentBg then
+	if not zone or zone ~= currentBg then
 		self:ResetBattleground()
 		currentBg = zone
 	end

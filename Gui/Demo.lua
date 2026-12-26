@@ -51,8 +51,7 @@ local function ShowAnchors()
 end
 
 local function StopIntervalBar()
-	-- Interval bars are started by the Bars plugin itself (Plugins\Bars.lua BigWigs_StartIntervalBar).
-	if BigWigsBars then Demo:TriggerEvent("BigWigs_StopBar", BigWigsBars, INTERVAL_BAR) end
+	Demo:RemoveBar(INTERVAL_BAR)
 end
 
 function Demo:StartBar(i)

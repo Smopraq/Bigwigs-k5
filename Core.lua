@@ -252,6 +252,8 @@ BigWigs.modulePrototype.proximityCheck = nil -- function(unit) return CheckInter
 BigWigs.modulePrototype.proximitySilent = nil -- false
 BigWigs.modulePrototype.trashMod = nil --change to true for trash/special boss mods
 BigWigs.modulePrototype.persistBars = nil --true: bars survive Disengage (out of combat), e.g. respawn timers
+BigWigs.modulePrototype.zoneBars = nil --true: a plugin whose bars stop when you leave the zone they were started in (boss modules always do)
+BigWigs.modulePrototype.keepBars = nil --{[text] = true}: bars of a zoneBars plugin that keep running in every zone
 
 -- do not override
 function BigWigs.modulePrototype:IsBossModule()
@@ -294,8 +296,8 @@ function BigWigs.modulePrototype:Engage(elapsed)
 	elapsed = tonumber(elapsed) or 0
 	if elapsed < 0 then elapsed = 0 end
 
-	-- never start a boss module inside a battleground
-	if BigWigs:InBattleground() then return end
+	-- a boss module only runs in its own zone: an engage sync also reaches raid members outside
+	if not BigWigs:ZoneIsTrigger(self, GetRealZoneText()) then return end
 
 	if not BigWigs:IsModuleActive(self) then
 		BigWigs:EnableModule(self:ToString())
@@ -318,7 +320,8 @@ function BigWigs.modulePrototype:Engage(elapsed)
 		self.engageOffset = nil
 	end
 end
-function BigWigs.modulePrototype:Disengage()
+-- leftZone: you left the zone; the raid may still be fighting
+function BigWigs.modulePrototype:Disengage(leftZone)
 	if BigWigs:IsModuleActive(self) then
 		if BigWigsK5TimerLog then
 			BigWigsK5TimerLog:Stop(self, "wipe")
@@ -328,7 +331,8 @@ function BigWigs.modulePrototype:Disengage()
 
 		self:CancelAllScheduledEvents()
 
-		self:KTM_ClearTarget()
+		-- the master target is raid-wide, so leaving the zone must not clear it for those still fighting
+		if not leftZone then self:KTM_ClearTarget() end
 
 		self:RemoveIcon()
 		self:RemoveWarningSign("", true)
@@ -960,7 +964,8 @@ function BigWigs:AceEvent_FullyInitialized()
 		self:RegisterEvent("BigWigs_RebootModule")
 
 		self:RegisterEvent("BigWigs_RecvSync")
-		self:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+		self:RegisterEvent("ZONE_CHANGED_NEW_AREA", "ZoneCheck")
+		self:RegisterEvent("PLAYER_ENTERING_WORLD", "ZoneCheck")
 		self:TriggerEvent("BigWigs_ThrottleSync", "RebootModule", 0)
 		--self:RegisterEvent("AceEvent_FullyInitialized", function() self:TriggerEvent("BigWigs_ThrottleSync", "BossEngaged", 5) end )
 
@@ -1187,8 +1192,8 @@ end
 function BigWigs:EnableModule(moduleName, nosync)
 	--local name = BB:HasTranslation(moduleName) and BB[moduleName] or moduleName
 	local m = self:GetModule(moduleName)
-	-- never start a boss module inside a battleground
-	if m and m:IsBossModule() and self:InBattleground() then return end
+	-- a boss module only runs in its own zone
+	if m and m:IsBossModule() and not self:ZoneIsTrigger(m, GetRealZoneText()) then return end
 	if m and not self:IsModuleActive(moduleName) then
 		self:ToggleModuleActive(moduleName, true)
 		if m:IsBossModule() then
@@ -1236,12 +1241,12 @@ function BigWigs:SetupModule(moduleName)
 	end
 end
 
-function BigWigs:DisableModule(moduleName)
+function BigWigs:DisableModule(moduleName, leftZone)
 	--local name = BB:HasTranslation(moduleName) and BB[moduleName] or moduleName
 	local m = self:GetModule(moduleName)
 	if m then
 		if m:IsBossModule() then
-			m:Disengage()
+			m:Disengage(leftZone)
 		end
 		self:ToggleModuleActive(m, false)
 	end
@@ -1377,7 +1382,6 @@ end
 --      	Utility		     --
 -------------------------------
 
--- battlegrounds: boss modules never run here
 local battlegroundZones = { BZ["Warsong Gulch"], BZ["Arathi Basin"], BZ["Alterac Valley"] }
 function BigWigs:InBattleground()
 	local zone = GetRealZoneText()
@@ -1387,14 +1391,42 @@ function BigWigs:InBattleground()
 	return false
 end
 
--- entering a battleground turns off every active boss module
-function BigWigs:ZONE_CHANGED_NEW_AREA()
-	if not self:InBattleground() then return end
+-- A bar stops when the thing it tracks is gone. Leaving a zone turns off the boss modules that belong to it (their
+-- bars, repeating timers and sync handlers with them) and stops the zone-bound bars of the plugins (zoneBars).
+function BigWigs:ZoneCheck()
+	local zone = GetRealZoneText()
+	if not zone or zone == "" then return end -- not known yet during the loading screen
 	for name, module in self:IterateModules() do
-		if module:IsBossModule() and self:IsModuleActive(module) then
-			self:DisableModule(name)
+		if module:IsBossModule() then
+			if not self:ZoneIsTrigger(module, zone) then
+				if self:IsModuleActive(module) then
+					module.leftFight = module.engaged
+					self:DisableModule(name, true)
+				end
+			elseif module.leftFight then
+				-- back in the zone of a fight you left: the wipe check ends it if the raid is out of combat
+				module.leftFight = nil
+				self:EnableModule(name, true)
+				module:CheckForWipe()
+			end
+		elseif module.zoneBars and BigWigsBars:StopZoneBars(module, zone) then
+			module:CancelAllScheduledEvents() -- what would start those bars again, or announce them
 		end
 	end
+end
+
+-- true when this raid member is in your zone. Syncs reach the whole raid, so a bar about a fight or portal in another
+-- zone must not start here. GetRaidRosterInfo: 1 name, 7 zone. Not in the roster or no zone known = true.
+function BigWigs:InMyZone(nick)
+	local player = UnitName("player")
+	if not nick or nick == player then return true end
+	nick = string.gsub(nick, "%-.*$", "")
+	local mine, theirs
+	for i = 1, BigWigsK5Compat:GetRaidCount() do
+		local name, _, _, _, _, _, zone = GetRaidRosterInfo(i)
+		if name == player then mine = zone elseif name == nick then theirs = zone end
+	end
+	return not theirs or theirs == "" or theirs == mine or theirs == GetRealZoneText()
 end
 
 function BigWigs:ZoneIsTrigger(module, zone)

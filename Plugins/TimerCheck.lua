@@ -226,9 +226,6 @@ local function Track(module, text, min, max)
 end
 
 function TC:BigWigs_StartBar(module, text, time)
-	-- The Bars plugin starts the bar of an interval bar itself (Plugins\Bars.lua:668); that one is
-	-- handled in BigWigs_StartIntervalBar.
-	if module == BigWigsBars then return end
 	Track(module, text, time, time)
 end
 

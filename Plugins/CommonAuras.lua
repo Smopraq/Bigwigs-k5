@@ -187,6 +187,8 @@ BigWigsCommonAuras.consoleOptions = {
 	}
 }
 BigWigsCommonAuras.revision = 20005
+BigWigsCommonAuras.zoneBars = true -- portals and tank cooldowns belong to the zone you saw them in
+BigWigsCommonAuras.keepBars = {} -- the Fear Ward cooldown runs on in every zone
 BigWigsCommonAuras.external = true
 
 ------------------------------
@@ -240,8 +242,11 @@ end
 
 function BigWigsCommonAuras:BigWigs_RecvSync( sync, rest, nick )
 	if not nick then nick = UnitName("player") end
+	-- tank cooldowns and portals of a raid member in another zone; the Fear Ward cooldown counts everywhere
+	if string.find(sync, "^BWCA") and sync ~= "BWCAFW" and not BigWigs:InMyZone(nick) then return end
 	if self.db.profile.fearward and sync == "BWCAFW" and rest then
 		self:TriggerEvent("BigWigs_Message", string.format(L["fw_cast"], nick, rest), "Blue", not self.db.profile.broadcast, false)
+		self.keepBars[string.format(L["fw_bar"], nick)] = true
 		self:TriggerEvent("BigWigs_StartBar", self, string.format(L["fw_bar"], nick), 30, BS:GetSpellIcon("Fear Ward"), "Blue")
 	elseif self.db.profile.shieldwall and sync == "BWCASW" then
 		local swTime = tonumber(rest)

@@ -1,6 +1,7 @@
 
 BigWigsIgnite = BigWigs:NewModule("Ignite")
 BigWigsIgnite.revision = 20047
+BigWigsIgnite.zoneBars = true
 BigWigsIgnite.external = true
 BigWigsIgnite.consoleCmd = "Ignite"
 
@@ -126,6 +127,8 @@ function BigWigsIgnite:Event(msg)
 end
 
 function BigWigsIgnite:BigWigs_RecvSync(sync, rest, nick)
+	if sync ~= "ignite" and sync ~= "igniteFade" and sync ~= "refreshDamage" then return end
+	if not BigWigs:InMyZone(nick) then return end
 	if sync == "ignite" then
 		self:TriggerEvent("BigWigs_Ignite",rest)
 	elseif sync == "igniteFade" then
