@@ -4,7 +4,7 @@ Click a raid icon in Big Wigs K5 and get that exact mob, even in combat and amon
 
 **Playing on 1.12.1? You don't need this.** Clicking the raid target bar already works in combat there.
 
-It is only for jimsproxy 5.2.5-beta.1. See the [main README](../README.md#optional-exact-targeting-1142-only) for what it changes and how to install, check and remove it.
+It adds a patched jimsproxy 5.2.5-beta.1. In the launcher that is its own entry, "Enemy Frames Proxy Patch", and it must be the selected one. See the [main README](../README.md#optional-exact-targeting-1142-only) for what it changes and how to install, check and remove it.
 
 | File | What it is |
 |---|---|

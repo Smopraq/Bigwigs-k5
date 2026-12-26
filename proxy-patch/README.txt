@@ -29,9 +29,9 @@ and click OK. Your original proxy is put back.
 
 AFTER A JIMSPROXY UPDATE
 ------------------------
-An update removes the patch. Don't install this version
-again over a newer jimsproxy. Get the latest one from
-the Enemy Frames page first.
+With the launcher, an update doesn't replace the patched
+proxy. It stays on 5.2.5-beta.1. If there is a newer
+patch, it is on the Enemy Frames page.
 
 
 CREDITS AND LICENSE

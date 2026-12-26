@@ -76,7 +76,7 @@ Click a raid icon and get that exact mob, even in combat and among mobs with the
 
 **Playing on 1.12.1? Skip this.** Clicking the raid target bar already works in combat there.
 
-On 1.14.2, Big Wigs K5 works without it too. Exact targeting needs the [proxy patch](proxy-patch), a small Windows installer for jimsproxy 5.2.5-beta.1. It was made for Enemy Frames, but you don't need Enemy Frames to use it.
+On 1.14.2, Big Wigs K5 works without it too. Exact targeting needs the [proxy patch](proxy-patch), a small Windows installer that adds a patched jimsproxy 5.2.5-beta.1 to your game. It was made for Enemy Frames, but you don't need Enemy Frames to use it.
 
 | On 1.14.2 | With the patch | Without the patch |
 |---|---|---|
@@ -87,12 +87,15 @@ On 1.14.2, Big Wigs K5 works without it too. Exact targeting needs the [proxy pa
 1. Download [EnemyFrames-ProxyPatch-5.2.5-beta.1.zip](../../raw/main/proxy-patch/EnemyFrames-ProxyPatch-5.2.5-beta.1.zip) and unzip it. It is not part of `Bigwigs-k5.zip`.
 2. Close the game, the launcher and the proxy.
 3. Run `Enemy Frames Proxy Patch.exe` and click OK.
+4. If you use the launcher, open its proxy list. "Enemy Frames Proxy Patch" is a new entry next to your other proxies, and it must be the selected one. The installer selects it for you.
 
-**Check:** type `/bw` and open Raid marks. It says "Exact targeting: active" in green.
+**Check:** type `/bw` in the game and open Raid marks. It says "Exact targeting: active" in green. If it says "not active", select "Enemy Frames Proxy Patch" in the launcher and restart the game.
+
+**Turn off:** select another proxy in the launcher.
 
 **Remove:** close the game, the launcher and the proxy, run the installer again and click OK. Your original proxy is put back.
 
-**After a jimsproxy update** the patch is gone. Don't install this version over a newer jimsproxy.
+**After a jimsproxy update:** the launcher keeps the patched proxy, and it stays on 5.2.5-beta.1. To play on the newer jimsproxy, select that one instead; exact targeting is then off.
 
 jimsproxy is made by Jimothy and based on HermesProxy. This is an unofficial patched version. The license (GPL v3) and source changes are in the [proxy-patch](proxy-patch) folder.
 
