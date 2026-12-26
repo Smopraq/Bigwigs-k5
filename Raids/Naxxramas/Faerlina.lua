@@ -14,11 +14,11 @@ L:RegisterTranslations("enUS", function() return {
 	silence_desc = "Warns when the boss is Silenced",
 	
 	bigicon_cmd = "bigicon",
-	bigicon_name = "Mind Control and Enrage big icon alert",
+	bigicon_name = "Big icon alerts",
 	bigicon_desc = "Shows a big icon when priest must MC and when the boss goes Enraged",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Mind Control and Enrage sound alert",
+	sounds_name = "Sound alerts",
 	sounds_desc = "Sound alert when priest must MC and when the boss goes Enraged",
 
 	mc_cmd = "mc",

@@ -81,7 +81,7 @@ On 1.14.2, Big Wigs K5 works without it too. Exact targeting needs the [proxy pa
 | On 1.14.2 | With the patch | Without the patch |
 |---|---|---|
 | **Raid target bar** | A left-click targets the exact mob with that icon, in and out of combat. | In combat, a left-click targets the nearest mob with that name. Out of combat, it targets the exact mob only if a group member has it targeted. |
-| **Mark boss adds and trash automatically** (the enemy selector) | Also marks mobs nobody targets, if they have a nameplate or show up in the combat log. | Marks mobs that you or a raid member target, or that are under your mouse. |
+| **Mark adds and trash** (the enemy selector) | Also marks mobs nobody targets, if they have a nameplate or show up in the combat log. | Marks mobs that you or a raid member target, or that are under your mouse. |
 
 **Install**
 1. Download [EnemyFrames-ProxyPatch-5.2.5-beta.1.zip](../../raw/main/proxy-patch/EnemyFrames-ProxyPatch-5.2.5-beta.1.zip) and unzip it. It is not part of `Bigwigs-k5.zip`.

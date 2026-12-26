@@ -24,11 +24,11 @@ L:RegisterTranslations("enUS", function() return {
 	dmg_desc = "Warn for Damage Shield",
 	
 	bigicon_cmd = "bigicon",
-	bigicon_name = "Magic Shield big icon alert",
+	bigicon_name = "Big icon alerts",
 	bigicon_desc = "Shows a big icon when magic shield is up",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Magic and Damage Shield sound alert",
+	sounds_name = "Sound alerts",
 	sounds_desc = "Sound effect when magic and damage shields are up",
 
 	disabletrigger = "stay your attack",

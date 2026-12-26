@@ -33,7 +33,7 @@ L:RegisterTranslations("enUS", function() return {
 	swarm_desc = "Warn for Bat swarms",
 
 	bigicon_cmd = "bigicon",
-	bigicon_name = "Stand in fire, interrupt, decurse big icon alert",
+	bigicon_name = "Big icon alerts",
 	bigicon_desc = "Shows a big icon when you are standing in the fire, need to interrupt or need to decurse",
 	
 	silence_cmd = "silence",

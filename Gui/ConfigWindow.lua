@@ -11,10 +11,16 @@ local WIDTH, HEIGHT = 800, 540
 local HEADER_H = 58
 local BOTTOM_PAD = 10 -- free space under the rows of a page
 local NAV_W = 220
-local ROW_H = 30
+local ROW_H = 26
 local NAV_ROW_H = 24
 local PAD = 16
 local CONTROL_W = 200
+-- The rows of a page stand in two columns; a section that needs the full width goes under them.
+local LIST_W = WIDTH - NAV_W - 2 * PAD - 8
+local COL_GAP = 12
+local COL_W = (LIST_W - COL_GAP) / 2
+local COL_CONTROL_W = 116 -- width of a slider, choice list or edit box in a column
+local WIDE_TEXT = 80      -- a text line with more characters than this needs the full width
 
 local COLOR = {
 	bg = {0.050, 0.054, 0.070, 0.97},
@@ -1088,7 +1094,7 @@ end
 
 local frame            -- the window
 local navSlots = {}    -- nav row widgets
-local rowSlots = {}    -- content row widgets
+local rowSlots = {}    -- content row widgets, two for each line: left (or full width) and right
 local navEntries = {}  -- current nav list
 local rows = {}        -- current content rows (nodes)
 local navOffset, rowOffset = 0, 0
@@ -1215,7 +1221,7 @@ local function TimerOptions()
 		opt.set = tc.consoleOptions.set
 		for k, v in pairs(tc.consoleOptions.args) do opt.args[k] = v end
 	end
-	opt.args.zzlogheader = {type = "header", order = 500, name = "Bars per raid (newest first)"}
+	opt.args.zzlogheader = {type = "header", order = 500, name = "Bars per raid (newest first)", guiWide = true}
 	local lines = tc and tc.GetLogLines and tc:GetLogLines(60) or {}
 	if table.getn(lines) == 0 then
 		opt.args.zzlog0 = {type = "description", order = 501, name = "Nothing recorded yet."}
@@ -1224,7 +1230,7 @@ local function TimerOptions()
 		opt.args["zzlog" .. i] = {type = "description", order = 500 + i, name = lines[i]}
 	end
 	local attempts = tc and tc.GetAttemptLines and tc:GetAttemptLines() or {}
-	opt.args.zzattheader = {type = "header", order = 800, name = "Logged boss attempts (timer logger)"}
+	opt.args.zzattheader = {type = "header", order = 800, name = "Logged boss attempts (timer logger)", guiWide = true}
 	if table.getn(attempts) == 0 then
 		opt.args.zzatt0 = {type = "description", order = 801, name = "No attempts logged yet."}
 	end
@@ -1681,7 +1687,6 @@ local function CreateRow(parent, i)
 
 	row.label = Text(row, GameFontHighlight)
 	row.label:SetPoint("LEFT", row, "LEFT", 10, 0)
-	row.label:SetPoint("RIGHT", row, "RIGHT", -(CONTROL_W + 24), 0)
 	row.label:SetHeight(ROW_H)
 
 	row.line = Tex(row, "ARTWORK", COLOR.line, 0.12)
@@ -1699,8 +1704,7 @@ local function CreateRow(parent, i)
 	row.switch = sw
 
 	-- execute button
-	row.button = FlatButton(row, 230, 22, "", "accent")
-	row.button:SetPoint("LEFT", row, "LEFT", 8, 0)
+	row.button = FlatButton(row, 80, 22, "", "accent")
 	row.button:SetScript("OnClick", function()
 		if row.disabled or not row.node then return end
 		NodeExec(row.node)
@@ -1710,8 +1714,8 @@ local function CreateRow(parent, i)
 	-- slider
 	local sl = CreateFrame("Slider", nil, row)
 	sl:SetOrientation("HORIZONTAL")
-	sl:SetWidth(CONTROL_W - 50) sl:SetHeight(16)
-	sl:SetPoint("RIGHT", row, "RIGHT", -60, 0)
+	sl:SetHeight(16)
+	sl:SetPoint("RIGHT", row, "RIGHT", -54, 0)
 	sl:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
 	sl:EnableMouse(true)
 	sl.track = Tex(sl, "BACKGROUND", COLOR.off)
@@ -1723,7 +1727,7 @@ local function CreateRow(parent, i)
 	sl.fill:SetPoint("LEFT", sl, "LEFT", 0, 0)
 	sl.value = Text(row, GameFontHighlightSmall)
 	sl.value:SetPoint("LEFT", sl, "RIGHT", 8, 0)
-	sl.value:SetWidth(48)
+	sl.value:SetWidth(42)
 	sl:SetScript("OnValueChanged", function()
 		if row.updating or not row.node then return end
 		local opt = row.node.opt
@@ -1823,7 +1827,7 @@ function C:UpdateSliderFill(row, v)
 	local p = 0
 	if max > min then p = (v - min) / (max - min) end
 	if p < 0 then p = 0 elseif p > 1 then p = 1 end
-	local w = (CONTROL_W - 50) * p
+	local w = row.slider:GetWidth() * p
 	if w < 1 then w = 1 end
 	row.slider.fill:SetWidth(w)
 end
@@ -1831,17 +1835,37 @@ end
 local function HideControls(row)
 	row.switch:Hide() row.button:Hide() row.slider:Hide() row.slider.value:Hide()
 	row.swatch:Hide() row.choice:Hide() row.edit:Hide() row.arrow:Hide() row.line:Hide() row.icons:Hide()
-	row.label:SetPoint("RIGHT", row, "RIGHT", -(CONTROL_W + 24), 0)
 	row.label:SetFontObject(GameFontHighlight)
 	SetColor(row.label, COLOR.text)
 	row:SetAlpha(1)
 end
 
-local function RenderRow(row, node)
+-- The width of the control on the right side of a row. The label gets the rest.
+local function ControlWidth(row, opt)
+	local t = opt.type
+	if t == "header" or t == "description" then return -10 end
+	if t == "toggle" or t == "color" then return 38 end
+	if t == "group" then return 10 end
+	if t == "execute" then return opt.button and 80 or 0 end
+	if opt.icons or row.wide then return CONTROL_W end
+	return COL_CONTROL_W
+end
+
+local function RenderRow(row, node, wide)
 	row.node = node
 	HideControls(row)
 	if not node then row:Hide() return end
 	row:Show()
+	row.wide = wide
+	row:SetWidth(wide and LIST_W or COL_W)
+	local w = ControlWidth(row, node.opt)
+	row.label:SetPoint("RIGHT", row, "RIGHT", -(w + 20), 0)
+	if node.opt.type == "range" then
+		row.slider:SetWidth(w - 42)
+	elseif node.opt.type == "text" then
+		row.choice:SetWidth(w)
+		row.edit:SetWidth(w)
+	end
 	local opt = node.opt
 	local t = opt.type
 	local name = NodeName(node)
@@ -1855,7 +1879,6 @@ local function RenderRow(row, node)
 		row.tipTitle, row.tipText = nil, nil
 		row.label:SetFontObject(GameFontNormalSmall)
 		SetColor(row.label, COLOR.accent)
-		row.label:SetPoint("RIGHT", row, "RIGHT", -10, 0)
 		row.line:ClearAllPoints()
 		if name ~= "" and opt.name then
 			row.label:SetText(string.upper(name))
@@ -1872,7 +1895,6 @@ local function RenderRow(row, node)
 		row.tipTitle, row.tipText = nil, nil
 		row.label:SetFontObject(GameFontHighlightSmall)
 		SetColor(row.label, COLOR.muted, 1)
-		row.label:SetPoint("RIGHT", row, "RIGHT", -10, 0)
 		if opt.color then row.label:SetTextColor(opt.color[1], opt.color[2], opt.color[3]) end
 		return
 	end
@@ -1897,8 +1919,8 @@ local function RenderRow(row, node)
 			row.button:SetPoint("RIGHT", row, "RIGHT", -12, 0)
 		else
 			row.label:SetText("")
-			row.button:SetWidth(230)
-			row.button:SetPoint("LEFT", row, "LEFT", 8, 0)
+			row.button:SetWidth(COL_W - 22)
+			row.button:SetPoint("LEFT", row, "LEFT", 10, 0)
 		end
 		row.button.text:SetText(opt.button or name)
 		row.button.tipTitle, row.button.tipText = name, opt.desc
@@ -2071,8 +2093,8 @@ OpenChoices = function(node, anchor)
 		if popup.list[i][1] == popup.value and i > POPUP_ROWS then popup.offset = i - POPUP_ROWS end
 	end
 	popup:ClearAllPoints()
-	popup:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
-	popup:SetWidth(anchor:GetWidth())
+	popup:SetPoint("TOPRIGHT", anchor, "BOTTOMRIGHT", 0, -2)
+	popup:SetWidth(CONTROL_W)
 	RenderPopup()
 	popup:Show()
 end
@@ -2175,13 +2197,63 @@ local function RenderNav()
 	end
 end
 
-local function RenderRows()
-	local visible = table.getn(rowSlots)
+-- Puts the rows on lines: lines[i] = {left row, right row, wide}. The page reads down the left column and then down
+-- the right one. A new column starts at a section title where that makes the columns most even, and in the middle when
+-- there is no title or the column would not fit. A section with guiWide or a long text line has the full width.
+local function LayoutRows()
+	local lines = {}
+	local run = {}
+
+	local function Flush()
+		local n = table.getn(run)
+		if n == 0 then return end
+		local split, height
+		for i = 2, n do
+			if run[i].opt.type == "header" then
+				local h = math.max(i - 1, n - i + 1)
+				if not height or h < height then split, height = i - 1, h end
+			end
+		end
+		if not height or height > VisibleRows() then
+			split = math.ceil(n / 2)
+			if split > 1 and run[split].opt.type == "header" then split = split - 1 end
+		end
+		local start = table.getn(lines)
+		for i = 1, math.max(split, n - split) do
+			lines[start + i] = {i <= split and run[i] or nil, run[split + i]}
+		end
+		run = {}
+	end
+
 	local n = table.getn(rows)
+	local i = 1
+	while i <= n do
+		local last = i -- the section is rows i to last
+		while last < n and rows[last + 1].opt.type ~= "header" do last = last + 1 end
+		local wide = special == "profiles" or rows[i].opt.guiWide
+		for j = i, last do
+			if rows[j].opt.type == "description" and string.len(NodeName(rows[j])) > WIDE_TEXT then wide = true end
+		end
+		if wide then Flush() end
+		for j = i, last do
+			if wide then table.insert(lines, {rows[j], nil, true}) else table.insert(run, rows[j]) end
+		end
+		i = last + 1
+	end
+	Flush()
+	return lines
+end
+
+local function RenderRows()
+	local lines = LayoutRows()
+	local visible = VisibleRows()
+	local n = table.getn(lines)
 	if rowOffset > n - visible then rowOffset = n - visible end
 	if rowOffset < 0 then rowOffset = 0 end
 	for i = 1, visible do
-		RenderRow(rowSlots[i], rows[i + rowOffset])
+		local line = lines[i + rowOffset] or {}
+		RenderRow(rowSlots[2 * i - 1], line[1], line[3])
+		RenderRow(rowSlots[2 * i], line[2])
 	end
 	local track = frame.rowTrack
 	if n > visible then
@@ -2588,10 +2660,11 @@ local function CreateWindow()
 	list:EnableMouseWheel(true)
 	list:SetScript("OnMouseWheel", function(a1, a2) C:ScrollRows(a2 or arg1) end)
 	HookDrag(list)
-	for i = 1, VisibleRows() do
+	for i = 1, 2 * VisibleRows() do
 		local row = CreateRow(list, i)
-		row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -(i - 1) * ROW_H)
-		row:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, -(i - 1) * ROW_H)
+		local line = math.floor((i - 1) / 2)
+		local right = i - 1 - 2 * line -- 0: left column, 1: right column
+		row:SetPoint("TOPLEFT", list, "TOPLEFT", right * (COL_W + COL_GAP), -line * ROW_H)
 		HookDrag(row, DRAG_SLOP)
 		rowSlots[i] = row
 	end

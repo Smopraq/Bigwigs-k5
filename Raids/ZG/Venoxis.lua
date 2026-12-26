@@ -11,7 +11,7 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Venoxis",
 
 	bigicon_cmd = "bigicon",
-	bigicon_name = "Renew, Holy Fire, poison and Last Stand big icon alert",
+	bigicon_name = "Big icon alerts",
 	bigicon_desc = "Shows a big icon when the boss has renew, someone has Holy Fire, you are in the poison, boss is enraged and you should last stand",
 
 	poison_cmd = "poison",
@@ -19,7 +19,7 @@ L:RegisterTranslations("enUS", function() return {
 	poison_desc = "Alerts you when you stand in the poison",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Renew, Holy Fire, poison and Last Stand sound alert",
+	sounds_name = "Sound alerts",
 	sounds_desc = "Sound effect when the boss has renew, someone has Holy Fire, you are in the poison, boss is enraged and you should last stand",
 	
 	adds_cmd = "adds",

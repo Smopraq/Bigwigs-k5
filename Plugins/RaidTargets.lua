@@ -64,7 +64,7 @@ M.consoleOptions = {
 		},
 		showall = {
 			type = "toggle", order = 2,
-			name = "Show all 8 icons (leader and assistants)",
+			name = "Show all 8 icons",
 			desc = "As raid leader or assistant you see all 8 icons, so you can set marks from the bar. Everybody else sees only the icons that are on a mob.",
 			get = function() return M.db.profile.showall end,
 			set = function(v) M.db.profile.showall = v M:Refresh() end,
@@ -80,7 +80,7 @@ M.consoleOptions = {
 		},
 		mousekey = {
 			type = "text", order = 4,
-			name = "Mark under the mouse only while held",
+			name = "Hold key to mark",
 			desc = "Enemies under the mouse are marked only while you hold this key. None: always.",
 			get = function() return M.db.profile.mousekey end,
 			set = function(v) M.db.profile.mousekey = v end,
@@ -422,7 +422,7 @@ function M:Mark(k)
 	SetRaidTarget("target", icon)
 end
 
--- The key of the option "Mark under the mouse only while held" is held, or there is none.
+-- The key of the option "Hold key to mark" is held, or there is none.
 local function KeyHeld()
 	local key = M.db.profile.mousekey
 	if key == "Ctrl" then return IsControlKeyDown() end

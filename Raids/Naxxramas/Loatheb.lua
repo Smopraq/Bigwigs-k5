@@ -56,7 +56,7 @@ L:RegisterTranslations("enUS", function() return {
 	sound_desc = "When checked plays sound effects",
 
 	consumable_cmd = "consumable",
-	consumable_name = "Do not tell the raid to use consumables",
+	consumable_name = "No consumable calls",
 	consumable_desc = "On: the raid is not told which consumable to use. Off: it is told in the raid warning and /say.\n\n(Requires assistant or higher)",
 
 	shadowpot = "-- Drink Shadow Protection Potion ! --",

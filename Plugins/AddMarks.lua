@@ -1,6 +1,6 @@
 -- Bigwigs-k5: the adds of a boss get their raid icons automatically, with the selector of EnemyFramesKronos.
 --
--- Option "Mark boss adds and trash automatically", off by default. While it is off this file registers, sends and
+-- Option "Mark adds and trash", off by default. While it is off this file registers, sends and
 -- sets nothing. While it is on and a boss module with an add list runs (module.markmobs, Core.lua), every add of
 -- that boss gets its own raid icon: skull first, then cross, square, moon, triangle, diamond, circle, star (8 down
 -- to 1, the order of the game's own menu, 1.14.2 unitpopup.lua:231). An add that has an icon keeps it, and an icon
@@ -165,7 +165,7 @@ M.consoleOptions = {
 	args = {
 		enabled = {
 			type = "toggle", order = 1,
-			name = "Mark boss adds and trash automatically",
+			name = "Mark adds and trash",
 			desc = "Puts a raid icon on every add of a boss, for the bosses with adds from Molten Core to Naxxramas, and on the trash mobs on your list. You must be raid leader or assistant. When several players have this on, one of them marks. On 1.14.2 with the optional proxy patch the selector also marks adds that nobody targets.",
 			get = function() return M.db.profile.enabled end,
 			set = function(v) M.db.profile.enabled = v M:Toggled() end,
@@ -188,7 +188,7 @@ M.consoleOptions = {
 		},
 		icons = {
 			type = "text", order = 4, cmdHidden = true,
-			name = "Icons: drag to sort, click to turn off",
+			name = "Icons",
 			desc = "The first free icon from the left is used. Drag an icon to another place to change the order. Click one to stop using it, and again to use it. Counts for boss adds, trash and enemies under the mouse.",
 			usage = "",
 			icons = M.ReadIcons, -- options window: a row with the eight icons
