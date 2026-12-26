@@ -1,5 +1,5 @@
 -- Bigwigs-k5 config mode (was demo mode; the global and file names stay BigWigsK5Demo and Demo.lua).
--- Shows every anchor (bars, emphasized bars, messages, warning sign, the proximity panel with its Frost Blast rows, the threat meter) and keeps
+-- Shows every anchor (bars, emphasized bars, messages, warning sign, the proximity panel with its Frost Blast rows, the threat meter, the raid target bar) and keeps
 -- every test bar on screen: each bar restarts just before it runs out, so bars still count down, move
 -- to the emphasized anchor and flash, but never disappear. Messages, warning signs and sounds play in
 -- a loop. Every display setting can be changed and seen live outside a raid. The anchors keep their own
@@ -96,6 +96,7 @@ function Demo:Start()
 	BigWigs:Proximity()
 	if BigWigsThreat and BigWigsThreat.SetDemo then BigWigsThreat:SetDemo(true) end
 	if BigWigsRes and BigWigsRes.SetDemo then BigWigsRes:SetDemo(true) end
+	if BigWigsRaidTargets and BigWigsRaidTargets.SetDemo then BigWigsRaidTargets:SetDemo(true) end
 	for i = 1, table.getn(BARS) do
 		self:StartBar(i)
 		self:ScheduleRepeatingEvent("BigWigsK5ConfigBar" .. i, self.StartBar, BARS[i][2] - RESTART_EARLY, self, i)
@@ -127,6 +128,7 @@ function Demo:Stop()
 	BigWigs:RemoveProximity()
 	if BigWigsThreat and BigWigsThreat.SetDemo then BigWigsThreat:SetDemo(false) end
 	if BigWigsRes and BigWigsRes.SetDemo then BigWigsRes:SetDemo(false) end
+	if BigWigsRaidTargets and BigWigsRaidTargets.SetDemo then BigWigsRaidTargets:SetDemo(false) end
 	if BigWigsFrostBlast and BigWigsFrostBlast.FBClose then BigWigsFrostBlast:FBClose() end
 	self:TriggerEvent("BigWigs_HideAnchors")
 	if BigWigsWarningSign and BigWigsWarningSign.HideAnchor then BigWigsWarningSign:HideAnchor() end

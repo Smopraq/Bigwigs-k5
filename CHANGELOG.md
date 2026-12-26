@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- New raid target bar (Raid tools, off by default): the raid icons that are on mobs, with the number of raid or party members targeting each. Left-click targets that mob, right-click puts that icon on your target. Raid leader and assistants can show all 8 icons to set marks; everybody else sees only the icons in use.
+- Raid target bar: "Mark enemies under the mouse" (off by default) gives an unmarked enemy under your mouse the next free icon. Raid leader and assistants only.
 - Threat meter: a bear with Feral Instinct counts 1.45 times its damage, not 1.495. The talent adds to the Bear Form bonus.
 - Threat meter: a druid's form is read from the rage or energy bar, so Cat Form is right for a druid without Aquatic Form.
 - Threat meter: Righteous Fury now also raises the threat of a paladin's own heals.

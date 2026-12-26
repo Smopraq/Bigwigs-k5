@@ -17,6 +17,7 @@ Everything on top of BigWigs-Kronos:
 - **One folder, two clients.** 1.12.1 and 1.14.2 from a single `Bigwigs-k5` folder with two TOC files.
 - **New options window.** A sleek standalone window (minimap click or `/bw`) replaces the dropdown menu, with config mode: all bars visible, scale per anchor and globally.
 - **Better bars.** WeakAuras-style bars with smooth emphasize, warning sign, messages at the screen edge, Proximity panel with Frost Blast merged in.
+- **Raid target bar.** Optional: the raid icons in use and how many raiders target each mob. Left-click targets it, right-click sets the mark. Can also mark enemies under your mouse.
 - **PvP and world timers.** Battleground timers (WSG flags and power-ups, AV capture, AB end, queue pop), world buff timers and a PvP bars section.
 - **timerlog.py.** An offline tool (in `tools/`) that turns your WoWCombatLog into per-boss cast and interval stats, so timers can be corrected from real fights. Just drop a log in a GitHub issue to submit data.
 
