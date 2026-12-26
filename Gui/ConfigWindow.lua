@@ -211,7 +211,7 @@ end
 ----------------------------------------------------------------
 --      Oldskool skin
 ----------------------------------------------------------------
--- Core profile key oldskool (nil = off; the "Oldskool skin" toggle on the General page). While it is on, the
+-- Core profile key oldskool (nil = off; the "Oldskool skin" toggle on the Bars & colors page). While it is on, the
 -- timer bars, the anchor boxes, the warning sign, the Proximity panel with its Frost Blast rows and the Loatheb
 -- consumable icons are drawn as the original BigWigs-Kronos drew them. The saved look settings (bar style and
 -- texture, sign style and size) are not changed, so the K5 look comes back as it was when the skin is switched off.
@@ -1159,13 +1159,6 @@ local function GeneralOptions()
 				get = function() return C.GlobalScale() end,
 				set = function(v) C.SetGlobalScale(v) end,
 			},
-			oldskool = {
-				type = "toggle", order = 5,
-				name = "Oldskool skin",
-				desc = "Shows the timer bars, the anchors, the warning sign and the proximity panel in the look of the original Big Wigs. Your own look settings are kept and come back when you switch this off.",
-				get = function() return C.Oldskool() end,
-				set = function(v) C.SetOldskool(v) end,
-			},
 			header1 ={type = "header", order = 10, name = "Running boss modules"},
 			running = {
 				type = "description", order = 11,
@@ -1261,8 +1254,21 @@ end
 -- Each member is the global name of a plugin module (Plugins\*.lua) and the header shown above its
 -- options. The page shows that plugin's own option table, so options added to a plugin appear by
 -- themselves. A plugin in the Plugins section that is in no list here goes to the "Other" page.
+-- top: options of this window itself, shown under their own header above the plugins of the page.
 local PLUGIN_PAGES = {
-	{id = "barscolors", label = "Bars & colors", desc = "Timer bars and the colors of bars and messages.", members = {
+	{id = "barscolors", label = "Bars & colors", desc = "The skin, the timer bars and the colors of bars and messages.", top = {
+		type = "group",
+		name = "Skin",
+		args = {
+			oldskool = {
+				type = "toggle", order = 1,
+				name = "Oldskool skin",
+				desc = "Shows the timer bars, the anchors, the warning sign and the proximity panel in the look of the original Big Wigs. Your own look settings are kept and come back when you switch this off.",
+				get = function() return C.Oldskool() end,
+				set = function(v) C.SetOldskool(v) end,
+			},
+		},
+	}, members = {
 		{"BigWigsBars", "Bars"},
 		{"BigWigsCustomBar", "Custom bars"},
 		{"BigWigsColors", "Colors"},
@@ -1416,7 +1422,14 @@ local ROOT_SKIP = {standby = true, hide = true, debug = true, about = true}
 local function PageRows(node)
 	if node.pluginPage then
 		local list = {}
-		local members = PageMembers(FindPluginPage(node.pluginPage), PluginSections())
+		local page = FindPluginPage(node.pluginPage)
+		if page.top then
+			local top = MakeNode(page.top, "top", node)
+			table.insert(list, MakeNode({type = "header", name = NodeName(top)}, "header-top", node))
+			local kids = Children(top)
+			for i = 1, table.getn(kids) do table.insert(list, kids[i]) end
+		end
+		local members = PageMembers(page, PluginSections())
 		local G = getfenv(0)
 		local skip = {}
 		-- Local test does what config mode does; only Sync test stays (Plugins\Test.lua).
