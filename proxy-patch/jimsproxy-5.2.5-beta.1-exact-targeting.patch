@@ -1,0 +1,491 @@
+Exact targeting for JimsProxy. "Exact Targeting.exe" contains JimsProxy with the changes below.
+
+Official source: https://github.com/jameopotato/jimsproxy/tree/v5.2.5-beta.1
+                 (commit 8df3ac1d71e40bac36cfde90cca61e5672a4aeca)
+Changed:         22 December 2026
+License:         GNU GPL version 3, see LICENSE.txt
+
+Build it with the .NET 10 SDK:
+
+  git clone https://github.com/jameopotato/jimsproxy.git
+  cd jimsproxy
+  git switch -c exact-targeting v5.2.5-beta.1
+  git apply <path to>/exact-targeting.patch
+  dotnet publish HermesProxy -c Release -r win-x64 -p:UsePublishBuildSettings=true
+
+diff --git a/HermesProxy.Tests/World/BossSlotsTests.cs b/HermesProxy.Tests/World/BossSlotsTests.cs
+new file mode 100644
+index 0000000..7646de5
+--- /dev/null
++++ b/HermesProxy.Tests/World/BossSlotsTests.cs
+@@ -0,0 +1,249 @@
++using System;
++using System.Collections.Generic;
++using System.Linq;
++using System.Net.Sockets;
++using System.Reflection;
++using System.Runtime.CompilerServices;
++using System.Text;
++using Framework.Constants;
++using HermesProxy.World;
++using HermesProxy.World.Client;
++using HermesProxy.World.Enums;
++using HermesProxy.World.Server;
++using HermesProxy.World.Server.Packets;
++using Xunit;
++
++namespace HermesProxy.Tests.World;
++
++public class BossSlotsTests
++{
++    // Two spawns of entry 12099, written out by hand so the expected bytes below are independent.
++    private static readonly WowGuid128 MobA = new(0x000000000001A2B3, 0x20000400000BD0C0);
++    private const string TextA = "Creature-0-1-0-0-12099-000001A2B3";
++    private const string TextB = "Creature-0-1-0-0-12099-000001A2B4";
++    private const string EngageA = "07" + "A7" + "B3A201" + "C0D00B0420" + "01";
++    private const string EngageB = "07" + "A7" + "B4A201" + "C0D00B0420" + "01";
++    private const string EngageAIn2 = "07" + "A7" + "B3A201" + "C0D00B0420" + "02";
++    private const string DisengageA = "07" + "A7" + "B3A201" + "C0D00B0420";
++    private const string DisengageB = "07" + "A7" + "B4A201" + "C0D00B0420";
++
++    private sealed class Harness : IDisposable
++    {
++        private readonly Socket _socket = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
++        public readonly WorldClient Legacy = new();
++        private readonly WorldSocket _worldSocket;
++        public readonly List<ServerPacket> Sent = new();
++
++        public Harness()
++        {
++            Legacy.EnterConnectPendingForTest(_socket);
++            Legacy.MarkAuthenticatedForTest();
++            Legacy.ClientSendSpyForTest = Sent.Add;
++            var session = (GlobalSessionData)RuntimeHelpers.GetUninitializedObject(typeof(GlobalSessionData));
++            session.GameState = GameSessionData.CreateForTesting();
++            session.GameState.CurrentPlayerGuid = WowGuid128.Create(HighGuidType703.Player, 7);
++            session.WorldClient = Legacy;
++            _worldSocket = WorldSocket.CreateForTest(session);
++        }
++
++        // What C_ChatInfo.SendAddonMessage("JP", body, "WHISPER", name) puts on the wire.
++        public void Command(string body)
++        {
++            const Opcode opcode = Opcode.CMSG_CHAT_ADDON_MESSAGE_TARGETED;
++            var w = new WorldPacket(ModernVersion.GetCurrentOpcode(opcode));
++            w.WriteBits(5, 9);
++            w.FlushBits();
++            w.WriteBits(2, 5);
++            w.WriteBits(body.Length, 8);
++            w.WriteBit(false);
++            w.FlushBits();
++            w.WriteInt32((int)ChatMessageTypeModern.Whisper);
++            w.WriteBytes(Encoding.ASCII.GetBytes("JP" + body));
++            w.WritePackedGuid128(WowGuid128.Empty);
++            w.WriteBytes(Encoding.ASCII.GetBytes("Tests"));
++            var packet = new WorldPacket(w.GetOpcode(), w.GetData());
++            var method = typeof(WorldSocket).GetMethods(BindingFlags.Instance | BindingFlags.NonPublic)
++                .Single(m => m.GetCustomAttributes<PacketHandlerAttribute>().Any(a => a.Opcode == opcode));
++            new WorldSocket.PacketHandler(method, method.GetParameters()[0].ParameterType).Invoke(_worldSocket, packet);
++        }
++
++        // The packets since the last call: opcode and bytes.
++        public List<string> Take()
++        {
++            var taken = Sent.Select(p =>
++            {
++                p.WritePacketData();
++                return $"{p.GetOpcode():X4} {Convert.ToHexString(p.GetData()!)}";
++            }).ToList();
++            Sent.Clear();
++            return taken;
++        }
++
++        public void Dispose() => _socket.Dispose();
++    }
++
++    [Theory]
++    [InlineData(1)]
++    [InlineData(2)]
++    [InlineData(3)]
++    [InlineData(4)]
++    [InlineData(5)]
++    public void Set_SwapRepeatAndClear_WritesTheExactBytes_AndNothingToTheServer(int slot)
++    {
++        using var h = new Harness();
++        string engageA = DisengageA + "0" + slot;
++        string engageB = DisengageB + "0" + slot;
++
++        h.Command($"BOSS\tCLEAR\t{slot}");
++        Assert.Empty(h.Take());
++
++        h.Command($"BOSS\tSET\t{slot}\t{TextA}");
++        Assert.All(h.Sent, p => Assert.Equal(ConnectionType.Instance, p.GetConnection()));
++        Assert.Equal(new[] { "27A8 " + engageA }, h.Take());
++
++        h.Command($"BOSS\tSET\t{slot}\t{TextB}");
++        Assert.All(h.Sent, p => Assert.Equal(ConnectionType.Instance, p.GetConnection()));
++        Assert.Equal(new[] { "27A9 " + DisengageA, "27A8 " + engageB }, h.Take());
++
++        h.Command($"BOSS\tSET\t{slot}\t{TextB}");
++        Assert.Equal(new[] { "27A9 " + DisengageB, "27A8 " + engageB }, h.Take());
++
++        h.Command($"BOSS\tCLEAR\t{slot}");
++        Assert.Equal(new[] { "27A9 " + DisengageB }, h.Take());
++        h.Command($"BOSS\tCLEAR\t{slot}");
++        Assert.Empty(h.Take());
++
++        Assert.Equal(0, h.Legacy.WriteAttemptsForTest);
++    }
++
++    [Fact]
++    public void Slots_AreSetAndClearedOnTheirOwn()
++    {
++        using var h = new Harness();
++        h.Command("BOSS\tSET\t1\t" + TextA);
++        h.Command("BOSS\tSET\t5\t" + TextB);
++        Assert.Equal(new[] { "27A8 " + EngageA, "27A8 " + DisengageB + "05" }, h.Take());
++
++        h.Command("BOSS\tCLEAR\t1");
++        Assert.Equal(new[] { "27A9 " + DisengageA }, h.Take());
++
++        h.Command("BOSS\tCLEAR\t5");
++        Assert.Equal(new[] { "27A9 " + DisengageB }, h.Take());
++    }
++
++    [Fact]
++    public void SameMobInTwoSlots_LeavingOneKeepsTheOther()
++    {
++        using var h = new Harness();
++        h.Command("BOSS\tSET\t2\t" + TextA);
++        h.Command("BOSS\tSET\t1\t" + TextA);
++        Assert.Equal(new[] { "27A8 " + EngageAIn2, "27A8 " + EngageA }, h.Take());
++
++        h.Command("BOSS\tSET\t1\t" + TextB);
++        Assert.Equal(new[] { "27A9 " + DisengageA, "27A8 " + EngageAIn2, "27A8 " + EngageB }, h.Take());
++
++        h.Command("BOSS\tCLEAR\t1");
++        Assert.Equal(new[] { "27A9 " + DisengageB }, h.Take());
++        h.Command("BOSS\tCLEAR\t2");
++        Assert.Equal(new[] { "27A9 " + DisengageA }, h.Take());
++    }
++
++    [Theory]
++    [InlineData("Player-1-00000007")]
++    [InlineData("")]
++    public void Set_NotAMob_EmptiesOnlyThatSlot(string guid)
++    {
++        using var h = new Harness();
++        h.Command("BOSS\tSET\t1\t" + TextA);
++        h.Command("BOSS\tSET\t2\t" + TextB);
++        h.Take();
++
++        h.Command("BOSS\tSET\t1\t" + guid);
++
++        Assert.Equal(new[] { "27A9 " + DisengageA }, h.Take());
++    }
++
++    [Fact]
++    public void Hello_AnswersOnlyTheClient_AndChangesNoSlot()
++    {
++        using var h = new Harness();
++        h.Command("BOSS\tSET\t2\t" + TextA);
++        h.Sent.Clear();
++
++        h.Command("BOSS\tHELLO");
++
++        var answer = Assert.IsType<ChatPkt>(Assert.Single(h.Sent));
++        Assert.Equal("BOSS\tOK", answer.ChatText);
++        Assert.Equal("JP", answer.Prefix);
++        Assert.Equal((uint)Language.AddonBfA, (uint)answer._Language);
++        Assert.Equal(ChatMessageTypeModern.Whisper, answer.SlashCmd);
++        h.Sent.Clear();
++
++        h.Command("BOSS\tCLEAR\t2"); // still filled: this is what empties it
++        Assert.Equal(new[] { "27A9 " + DisengageA }, h.Take());
++        Assert.Equal(0, h.Legacy.WriteAttemptsForTest);
++    }
++
++    [Theory]
++    [InlineData("BOSS")]
++    [InlineData("BOSS\t")]
++    [InlineData("BOSS\tOTHER")]
++    [InlineData("BOSS\tSET")]
++    [InlineData("BOSS\tSET\t1")]
++    [InlineData("BOSS\tSET\t" + TextB)]
++    [InlineData("BOSS\tSET\t0\t" + TextB)]
++    [InlineData("BOSS\tSET\t6\t" + TextB)]
++    [InlineData("BOSS\tSET\t-1\t" + TextB)]
++    [InlineData("BOSS\tSET\t01\t" + TextB)]
++    [InlineData("BOSS\tSET\t\t" + TextB)]
++    [InlineData("BOSS\tSET\t1\t" + TextB + "\tmore")]
++    [InlineData("BOSS\tCLEAR")]
++    [InlineData("BOSS\tCLEAR\t")]
++    [InlineData("BOSS\tCLEAR\t0")]
++    [InlineData("BOSS\tCLEAR\t6")]
++    public void MalformedCommand_ChangesNothing(string command)
++    {
++        using var h = new Harness();
++        h.Command("BOSS\tSET\t1\t" + TextA);
++        h.Take();
++
++        h.Command(command);
++
++        Assert.Empty(h.Sent);
++        Assert.Equal(0, h.Legacy.WriteAttemptsForTest);
++    }
++
++    [Fact]
++    public void TryParseMob_ClientText_GivesTheProxysGuid()
++    {
++        Assert.True(BossSlots.TryParseMob(TextA, out var mob));
++        Assert.Equal(MobA, mob);
++
++        // As a real client wrote them in its combat log.
++        Assert.True(BossSlots.TryParseMob("Creature-0-1-0-0-11469-000001906C", out mob));
++        Assert.Equal(WowGuid128.Create(HighGuidType703.Creature, 0, 11469, 0x1906C), mob);
++        Assert.True(BossSlots.TryParseMob("Pet-0-1-0-0-10443-0000007A1B", out mob));
++        Assert.Equal(WowGuid128.Create(HighGuidType703.Pet, 0, 10443, 0x7A1B), mob);
++
++        // The map field holds the proxy's spawn counter: kept.
++        Assert.True(BossSlots.TryParseMob("Creature-0-1-3-0-12099-000001A2B3", out mob));
++        Assert.Equal(WowGuid128.Create(HighGuidType703.Creature, 3, 12099, 0x1A2B3), mob);
++    }
++
++    [Theory]
++    [InlineData("")]
++    [InlineData("Player-1-00000007")]
++    [InlineData("GameObject-0-1-0-0-12099-000001A2B3")]
++    [InlineData("Creature-0-2-0-0-12099-000001A2B3")]
++    [InlineData("Creature-0-1-0-5-12099-000001A2B3")]
++    [InlineData("Creature-0-1-0-0-99999999999-000001A2B3")]
++    [InlineData("Creature-0-1-0-0-9999999-000001A2B3")]
++    [InlineData("Creature-0-1-0-0-12099-00000001A2B3")]
++    [InlineData("Creature-0-1-0-0-12099-000001A2BZ")]
++    [InlineData("Creature-0-1-0-0--5-000001A2B3")]
++    public void TryParseMob_AnythingElse_IsRefused(string text)
++    {
++        Assert.False(BossSlots.TryParseMob(text, out var mob));
++        Assert.True(mob.IsEmpty());
++    }
++}
+diff --git a/HermesProxy/GlobalSessionData.cs b/HermesProxy/GlobalSessionData.cs
+index d70b462..eabe871 100644
+--- a/HermesProxy/GlobalSessionData.cs
++++ b/HermesProxy/GlobalSessionData.cs
+@@ -839,6 +839,7 @@ public sealed class GameSessionData
+     public long LastPetSpellsTick;
+     public readonly Lock PetBarLock = new();
+     public WowGuid128 CurrentSelection;
++    public readonly BossSlots BossSlots = new();   // the mobs addons put in the client's boss1 to boss5
+     public WowGuid64 CurrentAttackTarget;        // active CMSG_ATTACK_SWING victim, cleared on ATTACK_STOP/CANCEL_COMBAT
+     public bool WaitingForAttackStart;           // true between CMSG_ATTACK_SWING and SMSG_ATTACK_START
+     public bool DeferredAttackStop;              // CMSG_ATTACK_STOP received while waiting for SMSG_ATTACK_START
+diff --git a/HermesProxy/Server.cs b/HermesProxy/Server.cs
+index 24efb92..bfc6078 100644
+--- a/HermesProxy/Server.cs
++++ b/HermesProxy/Server.cs
+@@ -122,6 +122,9 @@ partial class Server
+             server_type = Settings.ServerType.ToString(),
+         });
+ 
++        Log.Print(LogType.Server, "*** EXACT TARGETING TEST BUILD *** (not your normal proxy)");
++        Log.Event("boss_slot.build");
++
+         GameData.LoadEverything();
+ 
+         var bindIp = NetworkUtils.ResolveOrDirectIPv64(Settings.ExternalAddress);
+diff --git a/HermesProxy/World/BossSlots.cs b/HermesProxy/World/BossSlots.cs
+new file mode 100644
+index 0000000..a6bc7ad
+--- /dev/null
++++ b/HermesProxy/World/BossSlots.cs
+@@ -0,0 +1,97 @@
++using System;
++using System.Globalization;
++using System.Threading;
++using Framework.Logging;
++using HermesProxy.World.Enums;
++using HermesProxy.World.Server.Packets;
++
++namespace HermesProxy.World;
++
++// The mobs in the client's boss1 to boss5 unit slots. Vanilla servers never fill the boss slots, so
++// they are free for addons to use (WorldSocket.HandleBossSlotSideband). Everything here goes to the
++// client only.
++public sealed class BossSlots
++{
++    public const int Count = 5;
++
++    private readonly Lock _lock = new();
++    private readonly WowGuid128[] _mobs = new WowGuid128[Count];
++
++    // Empties the slot (1 to Count), then puts mob in it (an empty guid: leaves it empty). The other
++    // slots keep their mobs. The same mob is sent again too: the client may have dropped it since.
++    public void Set(GlobalSessionData session, int slot, WowGuid128 mob)
++    {
++        ArgumentOutOfRangeException.ThrowIfLessThan(slot, 1);
++        ArgumentOutOfRangeException.ThrowIfGreaterThan(slot, Count);
++
++        lock (_lock)
++        {
++            var old = _mobs[slot - 1];
++            _mobs[slot - 1] = mob;
++
++            if (!old.IsEmpty())
++            {
++                session.WorldClient?.SendPacketToClient(new InstanceEncounterDisengageUnit { Unit = old });
++
++                // A disengage names the mob, not the slot: put it back in any other slot that has it.
++                for (int other = 1; other <= Count; other++)
++                    if (other != slot && _mobs[other - 1] == old)
++                        Engage(session, other, old);
++            }
++
++            if (!mob.IsEmpty())
++                Engage(session, slot, mob);
++
++            if (mob != old)
++                Log.Event("boss_slot.set", new { slot, mob = mob.IsEmpty() ? "" : mob.ToClientGuidString() });
++        }
++    }
++
++    // The priority picks the slot (seen in game on 1.14.2 for 1 and then 2).
++    private static void Engage(GlobalSessionData session, int slot, WowGuid128 mob)
++    {
++        session.WorldClient?.SendPacketToClient(new InstanceEncounterEngageUnit
++        {
++            Unit = mob,
++            TargetFramePriority = (byte)slot,
++        });
++    }
++
++    // "1" to "5", nothing else.
++    public static bool TryParseSlot(string text, out int slot)
++    {
++        slot = text.Length == 1 ? text[0] - '0' : 0;
++        return slot is >= 1 and <= Count;
++    }
++
++    // UnitGUID's text for a creature or a pet:
++    // "Creature-0-<realm>-<map>-<server>-<entry>-<counter, 10 hex digits>".
++    public static bool TryParseMob(string text, out WowGuid128 mob)
++    {
++        mob = WowGuid128.Empty;
++        string[] parts = text.Split('-');
++        if (parts.Length != 7)
++            return false;
++
++        HighGuidType703 type;
++        switch (parts[0])
++        {
++            case "Creature": type = HighGuidType703.Creature; break;
++            case "Pet": type = HighGuidType703.Pet; break;
++            default: return false;
++        }
++
++        if (!uint.TryParse(parts[3], NumberStyles.None, CultureInfo.InvariantCulture, out uint map) ||
++            !uint.TryParse(parts[5], NumberStyles.None, CultureInfo.InvariantCulture, out uint entry) ||
++            !ulong.TryParse(parts[6], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ulong counter))
++            return false;
++
++        // Only a guid this proxy made: written out again it must be the same text.
++        var guid = WowGuid128.Create(type, map, entry, counter);
++        if (text != $"{parts[0]}-0-{guid.GetRealmId()}-{guid.GetMapId()}-{guid.GetServerId()}-{guid.GetEntry()}-{guid.GetCounter():X10}")
++            return false;
++
++        mob = guid;
++        return true;
++    }
++}
+diff --git a/HermesProxy/World/Server/PacketHandlers/ChatHandler.cs b/HermesProxy/World/Server/PacketHandlers/ChatHandler.cs
+index e352c03..a59f67d 100644
+--- a/HermesProxy/World/Server/PacketHandlers/ChatHandler.cs
++++ b/HermesProxy/World/Server/PacketHandlers/ChatHandler.cs
+@@ -575,7 +575,7 @@ public partial class WorldSocket
+     // protocol no longer carries. Body grammar:
+     //   "1" / "0"          — handshake on/off (legacy castbar/HC interop)
+     //   "<cmd>\t<args>..." — structured command, e.g. "Z\tStormwind City", "P\tLOCK\t1",
+-    //                        "H\tAMOUNT\t1"
++    //                        "H\tAMOUNT\t1", "BOSS\tHELLO"
+     private void HandleJimsPlusSideband(string body)
+     {
+         if (string.IsNullOrEmpty(body)) return;
+@@ -609,6 +609,42 @@ public partial class WorldSocket
+             case "R":
+                 HandleReadyCheckSideband(args);
+                 break;
++            case "BOSS":
++                HandleBossSlotSideband(args);
++                break;
++        }
++    }
++
++    // Boss slot sideband: the client can target boss1 to boss5 exactly, also among mobs with the same
++    // name, so an addon can put a mob there and have a secure button target it.
++    //   "HELLO"               answers "BOSS\tOK" (hidden addon message, prefix "JP"); changes no slot
++    //   "SET\t<slot>\t<guid>" puts that mob (UnitGUID text) in the slot; anything but a mob empties it
++    //   "CLEAR\t<slot>"       empties the slot
++    // Client side only: nothing goes to the server.
++    private void HandleBossSlotSideband(string args)
++    {
++        string[] parts = args.Split('\t');
++        var session = GetSession();
++
++        switch (parts[0])
++        {
++            case "HELLO" when parts.Length == 1:
++                var player = session.GameState.CurrentPlayerGuid;
++                if (player.IsEmpty()) return;
++                session.WorldClient?.SendPacketToClient(new ChatPkt(session, ChatMessageTypeModern.Whisper,
++                    "BOSS\tOK", (uint)Language.AddonBfA,
++                    player, "", player, "", "", ChatFlags.None, "JP"));
++                break;
++            case "SET" when parts.Length == 3 && BossSlots.TryParseSlot(parts[1], out int slot):
++                BossSlots.TryParseMob(parts[2], out var mob);
++                session.GameState.BossSlots.Set(session, slot, mob);
++                break;
++            case "CLEAR" when parts.Length == 2 && BossSlots.TryParseSlot(parts[1], out int slot):
++                session.GameState.BossSlots.Set(session, slot, WowGuid128.Empty);
++                break;
++            default:
++                Log.Event("chat.boss_slot_sideband.unknown", new { args });
++                break;
+         }
+     }
+ 
+diff --git a/HermesProxy/World/Server/Packets/InstancePackets.cs b/HermesProxy/World/Server/Packets/InstancePackets.cs
+index 644c7d7..67d8164 100644
+--- a/HermesProxy/World/Server/Packets/InstancePackets.cs
++++ b/HermesProxy/World/Server/Packets/InstancePackets.cs
+@@ -276,3 +276,31 @@ class RaidInstanceMessage : ServerPacket, ISpanWritable
+     public bool Locked;
+     public bool Extended;
+ }
++
++// Fills and empties the client's boss unit slots (BossSlots.cs). Layout as in TrinityCore wotlk_classic InstancePackets.cpp and
++// WowPacketParser V6_0_2 InstanceHandler: packed guid, then uint8 priority (engage only).
++public class InstanceEncounterEngageUnit : ServerPacket
++{
++    public InstanceEncounterEngageUnit() : base(Opcode.SMSG_INSTANCE_ENCOUNTER_ENGAGE_UNIT, ConnectionType.Instance) { }
++
++    public override void Write()
++    {
++        _worldPacket.WritePackedGuid128(Unit);
++        _worldPacket.WriteUInt8(TargetFramePriority);
++    }
++
++    public WowGuid128 Unit;
++    public byte TargetFramePriority;
++}
++
++public class InstanceEncounterDisengageUnit : ServerPacket
++{
++    public InstanceEncounterDisengageUnit() : base(Opcode.SMSG_INSTANCE_ENCOUNTER_DISENGAGE_UNIT, ConnectionType.Instance) { }
++
++    public override void Write()
++    {
++        _worldPacket.WritePackedGuid128(Unit);
++    }
++
++    public WowGuid128 Unit;
++}

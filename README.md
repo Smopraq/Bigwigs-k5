@@ -70,6 +70,35 @@ This is a port of [BigWigs-Kronos](https://github.com/madScripting/BigWigs-Krono
 
 Settings are saved under their own names (`BigWigsK5DB` and others), separate from the original BigWigs.
 
+## Optional: exact targeting (1.14.2 only)
+
+Click a raid icon and get that exact mob, even in combat and among mobs with the same name.
+
+**Playing on 1.12.1? Skip this.** Clicking the raid target bar already works in combat there.
+
+On 1.14.2, Big Wigs K5 works without it too. Exact targeting needs the [proxy patch](proxy-patch), a small Windows installer that adds a patched jimsproxy 5.2.5-beta.1 to your game. It was made for Enemy Frames, but you don't need Enemy Frames to use it.
+
+| On 1.14.2 | With the patch | Without the patch |
+|---|---|---|
+| **Raid target bar** | A left-click targets the exact mob with that icon, in and out of combat. | In combat, a left-click targets the nearest mob with that name. Out of combat, it targets the exact mob only if a group member has it targeted. |
+| **Mark boss adds automatically** (the enemy selector) | Also marks adds nobody targets, if they have a nameplate or show up in the combat log. | Marks adds that you or a raid member target, or that are under your mouse. |
+
+**Install**
+1. Download [EnemyFrames-ProxyPatch-5.2.5-beta.1.zip](../../raw/main/proxy-patch/EnemyFrames-ProxyPatch-5.2.5-beta.1.zip) and unzip it. It is not part of `Bigwigs-k5.zip`.
+2. Close the game, the launcher and the proxy.
+3. Run `Enemy Frames Proxy Patch.exe` and click OK.
+4. If you use the launcher, open its proxy list. "Enemy Frames Proxy Patch" is a new entry next to your other proxies, and it must be the selected one. The installer selects it for you.
+
+**Check:** type `/bw` in the game and open Raid marks. It says "Exact targeting: active" in green. If it says "not active", select "Enemy Frames Proxy Patch" in the launcher and restart the game.
+
+**Turn off:** select another proxy in the launcher.
+
+**Remove:** close the game, the launcher and the proxy, run the installer again and click OK. Your original proxy is put back.
+
+**After a jimsproxy update:** the launcher keeps the patched proxy, and it stays on 5.2.5-beta.1. To play on the newer jimsproxy, select that one instead; exact targeting is then off.
+
+jimsproxy is made by Jimothy and based on HermesProxy. This is an unofficial patched version. The license (GPL v3) and source changes are in the [proxy-patch](proxy-patch) folder.
+
 ## Threat panel
 
 Plugins > Threat shows every group member's threat on your target and warns before you pull aggro.

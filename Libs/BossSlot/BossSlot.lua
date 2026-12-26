@@ -9,8 +9,9 @@
 -- The newest copy wins, and the slots are shared: the last Set wins. EnemyFramesKronos uses slot 1.
 --
 -- EnemyFramesKronos starts its copy when it loads. This copy is the same code, but it starts only when Big Wigs
--- asks for it: BigWigsK5Compat:BossSlot(), called by Plugins\AddMarks.lua while its option is on. Before that
--- nothing is created, registered or sent, and on 1.12.1 never (no C_ChatInfo and no boss slots there).
+-- asks for it: BigWigsK5Compat:BossSlot(), called by Plugins\AddMarks.lua and Plugins\RaidTargets.lua while their
+-- option is on, and by CheckExactTargeting below when the options window opens. Before that nothing is created,
+-- registered or sent, and on 1.12.1 never (no C_ChatInfo and no boss slots there).
 -- Lua 5.0 syntax only.
 
 local VERSION = 1
@@ -72,4 +73,63 @@ function BigWigsK5Compat:BossSlot()
 	if not (C_ChatInfo and C_ChatInfo.SendAddonMessage and C_ChatInfo.RegisterAddonMessagePrefix) then return nil end
 	if not (BossSlot and (BossSlot.version or 0) >= VERSION) then Start() end
 	return BossSlot
+end
+
+-- The patch status in the options window, 1.14.2 only: a line of text at the raid target bar and at the boss adds.
+-- "HELLO" shows it: only a proxy with the patch answers "BOSS\tOK". jimsproxy 5.2.5-beta.1 without the patch keeps
+-- the message and answers nothing (its ChatHandler.cs HandleJimsPlusSideband has no case "BOSS"). The proxy
+-- answers itself, without the server, so no answer in ANSWER_TIME seconds shows as not active. An answer that comes
+-- later still turns the line green.
+local ANSWER_TIME = 3
+local GREEN = {0.25, 0.82, 0.38}
+local UNKNOWN = "Exact targeting: not known yet"
+local ACTIVE = "Exact targeting: active"
+local INACTIVE = "Exact targeting: not active. It needs the optional proxy patch."
+
+local lines = {}
+local text = UNKNOWN
+local watch, waiting
+
+local function ShowStatus(new)
+	if text == new then return end
+	text = new
+	local i
+	for i = 1, table.getn(lines) do
+		lines[i].name = new
+		lines[i].color = new == ACTIVE and GREEN or nil -- no color: the grey of a text line
+	end
+	if BigWigsK5Config and BigWigsK5Config.Refresh then BigWigsK5Config:Refresh() end
+end
+
+-- The option with the status, nil on 1.12.1. The command line does not list it.
+function BigWigsK5Compat:ExactTargetingLine(order)
+	if self.isVanilla then return nil end
+	local line = {type = "description", order = order, cmdHidden = true, name = text}
+	table.insert(lines, line)
+	return line
+end
+
+-- Asks the proxy. Called when the options window opens (Gui\ConfigWindow.lua).
+function BigWigsK5Compat:CheckExactTargeting()
+	local lib = self:BossSlot()
+	if not lib or text == ACTIVE then return end
+	if lib.IsReady() then
+		ShowStatus(ACTIVE)
+		return
+	end
+	if waiting then return end
+	if not watch then
+		watch = CreateFrame("Frame")
+		watch:RegisterEvent("CHAT_MSG_ADDON")
+		watch:SetScript("OnEvent", function(_, _, prefix, message)
+			if prefix == PREFIX and message == "BOSS\tOK" then ShowStatus(ACTIVE) end
+		end)
+	end
+	-- not sent: nothing is known
+	if not C_ChatInfo.SendAddonMessage(PREFIX, "BOSS\tHELLO", "WHISPER", UnitName("player")) then return end
+	waiting = true
+	C_Timer.After(ANSWER_TIME, function()
+		waiting = false
+		if text ~= ACTIVE then ShowStatus(INACTIVE) end
+	end)
 end

@@ -75,6 +75,8 @@ M.consoleOptions = {
 			set = function(v) M.db.profile.mouseover = v end,
 			disabled = function() return not M.db.profile.enabled end,
 		},
+		-- 1.14.2: is the optional proxy patch active (Libs\BossSlot\BossSlot.lua)
+		exact = Compat:ExactTargetingLine(4),
 	},
 }
 

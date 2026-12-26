@@ -2522,6 +2522,7 @@ function C:Open()
 	if not frame then CreateWindow() end
 	C:UpdateVersion()
 	BigWigsVersionQuery:AskVersion()
+	BigWigsK5Compat:CheckExactTargeting()
 	C:FixMinimapButton()
 	frame:Show()
 	if special == "profiles" then
