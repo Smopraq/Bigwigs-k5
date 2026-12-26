@@ -10,7 +10,7 @@ Big Wigs K5 is a boss mod for Kronos V on the 1.12.1 and 1.14.2 clients. Kronos 
 
 Everything on top of BigWigs-Kronos:
 
-- **Self-adjusting timers.** Bars re-sync to every real cast, TimerCheck flags early or late timers and sums them up per raid, TimerLog records every cast per attempt. Boss timers are tuned for Kronos, and now also from real combat logs.
+- **Self-adjusting timers.** Bars re-sync to every real cast, TimerCheck flags early or late timers and sums them up per raid, TimerLog saves one summary per boss fight: casts, average, shortest and longest gap, and the outliers of every boss spell. Boss timers are tuned for Kronos, and now also from real combat logs.
 - **Late joiners get the right time.** Join or reload mid-fight and the boss bars start at the time actually left, not at full length: engaged raid members tell you how long the fight has run.
 - **Trash timers.** Ancient Core Hound (MC), Gurubashi Berserker (ZG) and Stoneskin Gargoyle (Naxx), plus Blackwing Lair Suppression Room Hatcher and Taskmaster 10 minute respawn bars and a whisper to your rogues when a Suppression Device is armed.
 - **Bars outside raids.** Portal, battleground, world buff, PvP and queue-pop bars now show solo and in a party, not only in raids.

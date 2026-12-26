@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Boss timer log: saves one summary per fight instead of every cast: boss, date, attempt, length, kill or wipe, and for every boss spell the number of casts, the time of the first cast, the average, shortest and longest gap and the outliers with their time in the fight. Fights already saved are turned into summaries once. Whole raids are kept; when it is full, the oldest raid goes first.
 - Threat log (Plugins > Threat > Record threat log, off by default): records every raid boss fight, with boss, date and attempt. A line is written when the boss switches target, someone takes aggro, threat is reset or a number jumps, with the top 5 and your own threat. Each fight ends with a summary. Whole raids are kept; when it is full, the oldest raid goes first. No trash, no dungeons.
 - Threat log on Ragnaros: his target is read on every frame after his "By fire be purged" yell, and saved next to the players his knockback hit.
 - Synced boss bars: the real cast governs the bar. When your own client sees the cast, the bar restarts from it and no earlier sync can block that. When it does not, the syncs of two or more raid members that arrive together move the bar. One stray sync, or syncs that come sooner than the shortest real gap in the logs, never move it.

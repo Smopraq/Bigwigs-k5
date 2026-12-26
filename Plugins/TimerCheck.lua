@@ -299,18 +299,20 @@ end
 function TC:GetAttemptLines()
 	local out = {}
 	local db = BigWigsK5TimerLogDB
-	if type(db) ~= "table" or type(db.attempts) ~= "table" then return out end
+	if type(db) ~= "table" or type(db.raids) ~= "table" then return out end
 	local counts, kills, order = {}, {}, {}
-	for i = 1, table.getn(db.attempts) do
-		local a = db.attempts[i]
-		local b = a.boss or "?"
-		if not counts[b] then
-			counts[b] = 0
-			kills[b] = 0
-			table.insert(order, b)
+	for i = 1, table.getn(db.raids) do
+		local fights = db.raids[i].fights
+		for k = 1, table.getn(fights) do
+			local b = fights[k].boss
+			if not counts[b] then
+				counts[b] = 0
+				kills[b] = 0
+				table.insert(order, b)
+			end
+			counts[b] = counts[b] + 1
+			if fights[k].result == "kill" then kills[b] = kills[b] + 1 end
 		end
-		counts[b] = counts[b] + 1
-		if a.result == "kill" then kills[b] = kills[b] + 1 end
 	end
 	table.sort(order)
 	for i = 1, table.getn(order) do
