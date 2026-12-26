@@ -10,18 +10,18 @@ L:RegisterTranslations("enUS", function() return {
 
 	flamebuffet_cmd = "flamebuffet",
 	flamebuffet_name = "Flame Buffet alert",
-	flamebuffet_desc = "Warn when Flamegor casts Flame Buffet.",
+	flamebuffet_desc = "Warn when Firemaw casts Flame Buffet.",
 
 	wingbuffet_cmd = "wingbuffet",
 	wingbuffet_name = "Wing Buffet alert",
-	wingbuffet_desc = "Warn when Flamegor casts Wing Buffet.",
+	wingbuffet_desc = "Warn when Firemaw casts Wing Buffet.",
 
 	shadowflame_cmd = "shadowflame",
 	shadowflame_name = "Shadow Flame alert",
-	shadowflame_desc = "Warn when Flamegor casts Shadow Flame.",
+	shadowflame_desc = "Warn when Firemaw casts Shadow Flame.",
 	
 	bigicon_cmd = "bigicon",
-	bigicon_name = "Taunt big icon alert",
+	bigicon_name = "Stacks big icon alert",
 	bigicon_desc = "Shows a big icon when you have too many stacks",
 	
 	sounds_cmd = "sounds",

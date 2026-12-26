@@ -161,11 +161,12 @@ TC.consoleOptions = {
 			set = function(r, g, b) TC.db.profile.colorR, TC.db.profile.colorG, TC.db.profile.colorB = r, g, b end,
 			disabled = function() return not TC.db.profile.recolor end,
 		},
-		header2 = {type = "header", order = 20},
+		header2 = {type = "header", order = 20, name = "Deviation log"},
 		clear = {
 			type = "execute", order = 21,
 			name = "Clear the deviation log",
 			desc = "Delete every summary line.",
+			danger = true,
 			func = function()
 				DB().barSummary = {}
 				DB().deviations = nil -- the list of single flags that older versions kept

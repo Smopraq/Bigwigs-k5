@@ -4,7 +4,7 @@ local module, L = BigWigs:ModuleDeclaration("Kel'Thuzad", "Naxxramas")
 module.revision = 20051
 module.enabletrigger = module.translatedName
 module.markmobs = {"Guardian of Icecrown"}
-module.toggleoptions = {"frostbolt", -1, "frostblast", "icon", "proximity", "fissure", "mindControl", -1, "detonate", "detonateicon", -1 ,"guardians", -1, "addcount", "phase", "bosskill"}
+module.toggleoptions = {"frostbolt", -1, "frostblast", "icon", "proximity", "fissure", "mindControl", -1, "detonate", -1 ,"guardians", -1, "addcount", "phase", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Kelthuzad",
@@ -16,7 +16,7 @@ L:RegisterTranslations("enUS", function() return {
 	phase_desc = "Warn for phases.",
 	
 	icon_cmd = "icon",
-	icon_name = "Place Raid Icon",
+	icon_name = "Raid Icon on Detonate",
 	icon_desc = "Place Raid Icon on the Detonate Mana target.",
 
 	mindControl_cmd = "mindControl",
@@ -39,9 +39,6 @@ L:RegisterTranslations("enUS", function() return {
 	detonate_name = "Detonate Mana Warning",
 	detonate_desc = "Warns about Detonate Mana soon.",
 
-	detonateicon_cmd = "detonateicon",
-	detonateicon_name = "Raid Icon on Detonate",
-	detonateicon_desc = "Place a raid icon on people with Detonate Mana.",
 
 	guardians_cmd = "guardians",
 	guardians_name = "Guardian Spawns",

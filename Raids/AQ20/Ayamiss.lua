@@ -3,7 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Ayamiss the Hunter", "Ruins of Ahn'
 
 module.revision = 20042
 module.enabletrigger = module.translatedName
-module.toggleoptions = {"bigicon", "sounds", "icon", "sacrifice", "bosskill"}
+module.toggleoptions = {"bigicon", "sounds", "sacrifice", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Ayamiss",
@@ -12,10 +12,6 @@ L:RegisterTranslations("enUS", function() return {
 	sacrifice_name = "Sacrifice Alert",
 	sacrifice_desc = "Warn for Sacrifice",
 
-	icon_cmd = "icon",
-	icon_name = "Place icon",
-	icon_desc = "Place raid icon on larva (requires promoted or higher)",
-	
 	bigicon_cmd = "bigicons",
 	bigicon_name = "Kill the larva icon alert",
 	bigicon_desc = "Shows a big icon when a larva spawns",
@@ -118,11 +114,15 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 	if sync == syncName.sacrifice then
 	self:Bar(L["nextlarva_bar"], timer.larvacd, icon.larva)
 		if rest ==	UnitName("player") then
-			self:Message(L["sacrificemsg_you"], "Attention")
-			self:Bar(rest..L["sacrifice_bar"], timer.sacrifice, icon.sacrifice)
+			if self.db.profile.sacrifice then
+				self:Message(L["sacrificemsg_you"], "Attention")
+				self:Bar(rest..L["sacrifice_bar"], timer.sacrifice, icon.sacrifice)
+			end
 		else
-			self:Message(rest..L["sacrificemsg_other"], "Attention")
-			self:Bar(rest..L["sacrifice_bar"], timer.sacrifice, icon.sacrifice)
+			if self.db.profile.sacrifice then
+				self:Message(rest..L["sacrificemsg_other"], "Attention")
+				self:Bar(rest..L["sacrifice_bar"], timer.sacrifice, icon.sacrifice)
+			end
 			self:Bar(L["larva_bar"], timer.larva, icon.larva)
 			self:SetCandyBarOnClick("BigWigsBar "..L["larva_bar"], function(name, button, extra) BigWigsK5Compat:TargetByName(extra) end, "Hive'Zara Larva")
 			self:Message("Kill the larva!", "Urgent")

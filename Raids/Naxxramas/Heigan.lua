@@ -3,7 +3,7 @@ local module, L = BigWigs:ModuleDeclaration("Heigan the Unclean", "Naxxramas")
 
 module.revision = 20048
 module.enabletrigger = module.translatedName
-module.toggleoptions = {"engage", "teleport", "disease", "erruption", "manaburn", "bosskill"}
+module.toggleoptions = {"teleport", "disease", "erruption", "manaburn", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Heigan",
@@ -12,9 +12,6 @@ L:RegisterTranslations("enUS", function() return {
 	teleport_name = "Teleport Alert",
 	teleport_desc = "Warn for Teleports.",
 
-	engage_cmd = "engage",
-	engage_name = "Engage Alert",
-	engage_desc = "Warn when Heigan is engaged.",
 
 	disease_cmd = "disease",
 	disease_name = "Decrepit Fever Alert",
@@ -38,7 +35,6 @@ L:RegisterTranslations("enUS", function() return {
 	dtrigger = "afflicted by Decrepit Fever.",
 	manaburn_trigger = "Heigan the Unclean's Mana Burn hits/crits you",
 
-	engage_message = "Heigan the Unclean engaged!",
 
 	dwarn = "Decrepit Fever",
 

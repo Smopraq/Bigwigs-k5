@@ -139,60 +139,69 @@ end
 function module:OnDisengage()
 end
 
+-- the "Abilities Alert" switch: marks and syncs go on for the raid, your own bars and messages stop
+function module:AbilityBar(text, min, max, icon, otherColor, color)
+	if self.db.profile.abilities then self:IntervalBar(text, min, max, icon, otherColor, color) end
+end
+
+function module:AbilityMessage(text, color)
+	if self.db.profile.abilities then self:Message(text, color) end
+end
+
 function module:BigWigs_RecvSync(sync, rest, nick)
 	if sync == syncName.manaburn then
 		if firstmanaburn == true then
-			self:IntervalBar(string.format(rest .. L["manaburnwarn"]), timer.manaburn, timer.manaburn, icon.manaburn, true, color.manaburn)
-			self:Message("Pull " .. rest .. " Away!", "Attention")
+			self:AbilityBar(string.format(rest .. L["manaburnwarn"]), timer.manaburn, timer.manaburn, icon.manaburn, true, color.manaburn)
+			self:AbilityMessage("Pull " .. rest .. " Away!", "Attention")
 			firstmanaburn = false
 		end
 		
 	elseif sync == syncName.thunderclap then
 		if firstthunderclap == true then
-			self:IntervalBar(string.format(rest .. L["thunderclapwarn"]), timer.thunderclap, timer.thunderclap, icon.thunderclap, true, color.thunderclap)
+			self:AbilityBar(string.format(rest .. L["thunderclapwarn"]), timer.thunderclap, timer.thunderclap, icon.thunderclap, true, color.thunderclap)
 			firstthunderclap = false
 		end
 		
 	elseif sync == syncName.thorns then
 		if firstthorns == true then
-			self:IntervalBar(string.format(rest .. L["thornswarn"]), timer.thorns, timer.thorns, icon.thorns, true, color.thorns)
+			self:AbilityBar(string.format(rest .. L["thornswarn"]), timer.thorns, timer.thorns, icon.thorns, true, color.thorns)
 			firstthorns = false
 		end
 		
 	elseif sync == syncName.knockback then
 		if firstknockback == true then
-			self:IntervalBar(string.format(rest .. L["knockbackwarn"]), timer.knockback, timer.knockback, icon.knockback, true, color.knockback)
+			self:AbilityBar(string.format(rest .. L["knockbackwarn"]), timer.knockback, timer.knockback, icon.knockback, true, color.knockback)
 			firstknockback = false
 		end
 		
 	elseif sync == syncName.mortalstrike then
 		if firstmortalstrike == true then
-			self:IntervalBar(string.format(rest .. L["mortalstrikewarn"]), timer.mortalstrike, timer.mortalstrike, icon.mortalstrike, true, color.mortalstrike)
+			self:AbilityBar(string.format(rest .. L["mortalstrikewarn"]), timer.mortalstrike, timer.mortalstrike, icon.mortalstrike, true, color.mortalstrike)
 			firstmortalstrike = false
 		end
 		
 	elseif sync == syncName.shadowstorm then
 		if firstshadowstorm == true then
-			self:IntervalBar(string.format(rest .. L["shadowstormwarn"]), timer.shadowstorm, timer.shadowstorm, icon.shadowstorm, true, color.shadowstorm)
-			self:Message("Stack ".. rest .. " on Casters!", "Attention")
+			self:AbilityBar(string.format(rest .. L["shadowstormwarn"]), timer.shadowstorm, timer.shadowstorm, icon.shadowstorm, true, color.shadowstorm)
+			self:AbilityMessage("Stack ".. rest .. " on Casters!", "Attention")
 			firstshadowstorm = false
 		end
 		
 	elseif sync == syncName.arcref then
 		if firstarcref == true then
-			self:IntervalBar(string.format(rest .. L["arcrefwarn"]), timer.arcref, timer.arcref, icon.arcref, true, color.arcref)
+			self:AbilityBar(string.format(rest .. L["arcrefwarn"]), timer.arcref, timer.arcref, icon.arcref, true, color.arcref)
 			firstarcref = false
 		end
 		
 	elseif sync == syncName.sharef then
 		if firstsharef == true then
-			self:IntervalBar(string.format(rest .. L["sharefwarn"]), timer.sharef, timer.sharef, icon.sharef, true, color.sharef)
+			self:AbilityBar(string.format(rest .. L["sharefwarn"]), timer.sharef, timer.sharef, icon.sharef, true, color.sharef)
 			firstsharef = false
 		end
 		
 	elseif sync == syncName.mend then
 		if firstmend == true then
-			self:IntervalBar(string.format(rest .. L["mendwarn"]), timer.mend, timer.mend, icon.mend, true, color.mend)
+			self:AbilityBar(string.format(rest .. L["mendwarn"]), timer.mend, timer.mend, icon.mend, true, color.mend)
 			firstmend = false
 		end
 		
@@ -252,7 +261,7 @@ function module:Abilities(msg)
 				if GetRaidTargetIndex("target")==7 then manaburnicon = "Cross"; end
 				if GetRaidTargetIndex("target")==8 then manaburnicon = "Skull"; end
 				self:Sync(syncName.manaburn .. " "..manaburnicon)
-				self:IntervalBar(string.format(manaburnicon .. L["manaburnwarn"]), timer.manaburn, timer.manaburn, icon.manaburn, true, color.manaburn)
+				self:AbilityBar(string.format(manaburnicon .. L["manaburnwarn"]), timer.manaburn, timer.manaburn, icon.manaburn, true, color.manaburn)
 				firstmanaburn = false
 			else
 				SetRaidTarget("target", manaburnraidicon)
@@ -273,7 +282,7 @@ function module:Abilities(msg)
 				if GetRaidTargetIndex("target")==7 then thunderclapicon = "Cross"; end
 				if GetRaidTargetIndex("target")==8 then thunderclapicon = "Skull"; end
 				self:Sync(syncName.thunderclap .. " "..thunderclapicon)
-				self:IntervalBar(string.format(thunderclapicon .. L["thunderclapwarn"]), timer.thunderclap, timer.thunderclap, icon.thunderclap, true, color.thunderclap)
+				self:AbilityBar(string.format(thunderclapicon .. L["thunderclapwarn"]), timer.thunderclap, timer.thunderclap, icon.thunderclap, true, color.thunderclap)
 				firstthunderclap = false
 			else
 				SetRaidTarget("target", thunderclapraidicon)
@@ -294,7 +303,7 @@ function module:Abilities(msg)
 				if GetRaidTargetIndex("target")==7 then thornsicon = "Cross"; end
 				if GetRaidTargetIndex("target")==8 then thornsicon = "Skull"; end
 				self:Sync(syncName.thorns .. " "..thornsicon)
-				self:IntervalBar(string.format(thornsicon .. L["thornswarn"]), timer.thorns, timer.thorns, icon.thorns, true, color.thorns)
+				self:AbilityBar(string.format(thornsicon .. L["thornswarn"]), timer.thorns, timer.thorns, icon.thorns, true, color.thorns)
 				firstthorns = false
 			else
 				SetRaidTarget("target", thornsraidicon)
@@ -315,7 +324,7 @@ function module:Abilities(msg)
 				if GetRaidTargetIndex("target")==7 then knockbackicon = "Cross"; end
 				if GetRaidTargetIndex("target")==8 then knockbackicon = "Skull"; end
 				self:Sync(syncName.knockback .. " "..knockbackicon)
-				self:IntervalBar(string.format(knockbackicon .. L["knockbackwarn"]), timer.knockback, timer.knockback, icon.knockback, true, color.knockback)
+				self:AbilityBar(string.format(knockbackicon .. L["knockbackwarn"]), timer.knockback, timer.knockback, icon.knockback, true, color.knockback)
 				firstknockback = false
 			else
 				SetRaidTarget("target", knockbackraidicon)
@@ -336,7 +345,7 @@ function module:Abilities(msg)
 				if GetRaidTargetIndex("target")==7 then mortalstrikeicon = "Cross"; end
 				if GetRaidTargetIndex("target")==8 then mortalstrikeicon = "Skull"; end
 				self:Sync(syncName.mortalstrike .. " "..mortalstrikeicon)
-				self:IntervalBar(string.format(mortalstrikeicon .. L["mortalstrikewarn"]), timer.mortalstrike, timer.mortalstrike, icon.mortalstrike, true, color.mortalstrike)
+				self:AbilityBar(string.format(mortalstrikeicon .. L["mortalstrikewarn"]), timer.mortalstrike, timer.mortalstrike, icon.mortalstrike, true, color.mortalstrike)
 				firstmortalstrike = false
 			else
 				SetRaidTarget("target", mortalstrikeraidicon)
@@ -357,7 +366,7 @@ function module:Abilities(msg)
 				if GetRaidTargetIndex("target")==7 then shadowstormicon = "Cross"; end
 				if GetRaidTargetIndex("target")==8 then shadowstormicon = "Skull"; end
 				self:Sync(syncName.shadowstorm .. " "..shadowstormicon)
-				self:IntervalBar(string.format(shadowstormicon .. L["shadowstormwarn"]), timer.shadowstorm, timer.shadowstorm, icon.shadowstorm, true, color.shadowstorm)
+				self:AbilityBar(string.format(shadowstormicon .. L["shadowstormwarn"]), timer.shadowstorm, timer.shadowstorm, icon.shadowstorm, true, color.shadowstorm)
 				firstshadowstorm = false
 			else
 				SetRaidTarget("target", shadowstormraidicon)
@@ -378,7 +387,7 @@ function module:Abilities(msg)
 			if GetRaidTargetIndex("target")==7 then arcreficon = "Cross"; end
 			if GetRaidTargetIndex("target")==8 then arcreficon = "Skull"; end
 			self:Sync(syncName.arcref .. " "..arcreficon)
-			self:IntervalBar(string.format(arcreficon .. L["arcrefwarn"]), timer.arcref, timer.arcref, icon.arcref, true, color.arcref)
+			self:AbilityBar(string.format(arcreficon .. L["arcrefwarn"]), timer.arcref, timer.arcref, icon.arcref, true, color.arcref)
 			firstarcref = false
 		end
 	end
@@ -396,7 +405,7 @@ function module:Abilities(msg)
 				if GetRaidTargetIndex("target")==7 then shareficon = "Cross"; end
 				if GetRaidTargetIndex("target")==8 then shareficon = "Skull"; end
 				self:Sync(syncName.sharef .. " "..shareficon)
-				self:IntervalBar(string.format(shareficon .. L["sharefwarn"]), timer.sharef, timer.sharef, icon.sharef, true, color.sharef)
+				self:AbilityBar(string.format(shareficon .. L["sharefwarn"]), timer.sharef, timer.sharef, icon.sharef, true, color.sharef)
 				firstsharef = false
 			else
 				SetRaidTarget("target", sharefraidicon)
@@ -417,7 +426,7 @@ function module:Abilities(msg)
 				if GetRaidTargetIndex("target")==7 then mendicon = "Cross"; end
 				if GetRaidTargetIndex("target")==8 then mendicon = "Skull"; end
 				self:Sync(syncName.mend .. " "..mendicon)
-				self:IntervalBar(string.format(mendicon .. L["mendwarn"]), timer.mend, timer.mend, icon.mend, true, color.mend)
+				self:AbilityBar(string.format(mendicon .. L["mendwarn"]), timer.mend, timer.mend, icon.mend, true, color.mend)
 				firstmend = false
 			else
 				SetRaidTarget("target", mendraidicon)

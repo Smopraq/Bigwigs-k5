@@ -288,6 +288,7 @@ BigWigsColors.consoleOptions = {
 		[L["Messages"]] = {
 			type = "group",
 			name = L["Messages"],
+			guiName = "Message colors",
 			desc = L["Colors of messages."],
 			order = 1,
 			args = {
@@ -360,14 +361,17 @@ BigWigsColors.consoleOptions = {
 		[L["Bars"]] = {
 			type = "group",
 			name = L["Bars"],
+			guiName = "Bar colors",
 			desc = L["Colors of bars."],
 			order = 2,
 			args = {
 				[L["Shortbar"]] = {
 					type = "group",
 					name = L["Shortbar"],
+					guiName = "Short bars",
+					guiInline = true,
 					desc = L["Colors for short bars (< 1 minute)."],
-					order = 1,
+					order = 3,
 					args = {
 						[string.format(L["Color%s"], 1)] = {
 							name = string.format(L["Color %s"], 1),
@@ -420,8 +424,10 @@ BigWigsColors.consoleOptions = {
 				[L["Longbar"]] = {
 					type = "group",
 					name = L["Longbar"],
+					guiName = "Long bars (over 1 minute)",
+					guiInline = true,
 					desc = L["Colors for long bars (> 1 minute)."],
-					order = 2,
+					order = 4,
 					args = {
 						[string.format(L["Color%s"], 1)] = {
 							name = string.format(L["Color %s"], 1),
@@ -478,7 +484,7 @@ BigWigsColors.consoleOptions = {
 					hasAlpha = true,
 					get = function() if BigWigsColors.db.profile.bgc then local _, r, g, b = PaintChips:GetRGBPercent(BigWigsColors.db.profile.bgc); return r, g, b, BigWigsColors.db.profile.bga else return  0, .5, .5, .5 end end,
 					set = function(r, g, b, a) local hex = BigWigsColors:RGBToHex(r, g, b); PaintChips:RegisterHex(hex); BigWigsColors.db.profile.bgc = hex; BigWigsColors.db.profile.bga = a end,
-					order = 3,
+					order = 1,
 				},
 				[L["Text"]] = {
 					name = L["Text"],
@@ -486,14 +492,16 @@ BigWigsColors.consoleOptions = {
 					desc = L["Change the text color."],
 					get = function() if BigWigsColors.db.profile.txtc then local _, r, g, b = PaintChips:GetRGBPercent(BigWigsColors.db.profile.txtc); return r, g, b else return 1, 1, 1 end end,
 					set = function(r, g, b) local hex = BigWigsColors:RGBToHex(r, g, b); PaintChips:RegisterHex(hex); BigWigsColors.db.profile.txtc = hex end,
-					order = 4,
+					order = 2,
 				},
 			}
 		},
 		[L["Reset"]] = {
 			name = L["Reset"],
+			guiName = "Reset colors",
+			danger = true,
 			type = "execute",
-			desc = L["Resets all ranges to defaults."],
+			desc = "Set every color back to its default.",
 			func = function() BigWigsColors:ResetDB() end,
 		},
 	}

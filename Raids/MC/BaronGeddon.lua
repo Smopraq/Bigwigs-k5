@@ -163,7 +163,7 @@ function module:Event(msg)
 			if self.db.profile.sounds then
 				self:Sound("RunAway")
 			end
-			if self.db.profile.icon then
+			if self.db.profile.bigicon then
 				self:WarningSign("Spell_Shadow_MindBomb", timer.bomb)
 			end
 			self:SendSay(L["bomb_onme"] .. UnitName("player") .. "!")

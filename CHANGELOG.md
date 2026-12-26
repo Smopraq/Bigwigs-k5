@@ -1,12 +1,21 @@
 # Changelog
 
 ## Unreleased
+- Options window: "Raid tools" is split into Raid marks, Panels, Raid timers and Group checks. World buffs and Bombard Slime moved to Raid timers. The Plugins pages now stand above the bosses, and the menu text is larger.
+- Options window: all timer bar colors are on one page, the threat options are grouped into Panel, Warnings and Log, and choosing a profile is on the Profiles page with export and import.
+- Options window: the General page no longer shows the same switch twice, and Config mode is only the button at the top. Debugging and About are still there in chat: `/bw debug` and `/bw about`.
+- Options window: buttons that reset, delete or switch off are dark red, buttons that can't do anything are greyed out, and empty title rows are gone.
+- Options window: clearer names. "Disabled" on the warning sign and the proximity panel is now a "Show" switch, and "Transparency" is "Opacity". Your settings stay as they are.
+- Switches that did nothing now work: Ayamiss (Sacrifice), Qiraji Champion (Intimidating Shout), Anubisath Sentinel (Abilities), Captain Kromcrush (Retaliation, Adds, Fear), Baron Geddon (big icon), Patchwerk (Hateful Strike), Razuvious (Unbalancing Strike), Drakkisath (big icon), Mar'li (Poison Bolt Volley), Thekal (Force Punch, Tigers), Venoxis (Dead adds), Pull timer, Bombard Slime messages and World buff bars. If you had one of these off, it is really off now.
+- Removed switches that had nothing behind them: Ayamiss "Place icon", Heigan "Engage Alert", C'Thun "Dark Glare Group Warning", and Kel'Thuzad's second Detonate icon switch.
+- Combat log range: the sliders show the range that is set. They always showed 195.
+- Firemaw: his options no longer name Flamegor, and the two "Taunt big icon alert" switches have their own names.
 - Options window: shows the version number next to the title, and whether it is outdated. Players with Big Wigs K5 tell each other their version in the guild and in the group; a newer one is remembered until you update.
 - The version number is also printed in chat when the addon loads. When it is outdated, chat and the options window say so in red: "Update now!"
-- Proximity: set the distance yourself, from 10 to 30 yards. Click the distance on the panel and type it, or use the Distance bar on the options page (Raid tools). `/bwp` still opens and closes the panel.
+- Proximity: set the distance yourself, from 10 to 30 yards. Click the distance on the panel and type it, or use the Distance bar on the options page (Panels). `/bwp` still opens and closes the panel.
 - Proximity: during Ragnaros (20 yards), Sapphiron and Kel'Thuzad (11) the distance cannot be lower than that. A higher one is kept, and your own distance comes back after the fight.
 - Proximity: more distances can be measured. 1.12.1 with SuperWoW measures every yard, 1.14.2 also 18, 23 and 28. Any other distance is checked at the next one up.
-- New raid target bar (Raid tools, off by default): the raid icons that are on mobs, with the number of raid or party members targeting each. Left-click targets that mob, right-click puts that icon on your target. Raid leader and assistants can show all 8 icons to set marks; everybody else sees only the icons in use.
+- New raid target bar (Raid marks, off by default): the raid icons that are on mobs, with the number of raid or party members targeting each. Left-click targets that mob, right-click puts that icon on your target. Raid leader and assistants can show all 8 icons to set marks; everybody else sees only the icons in use.
 - Raid target bar: "Mark enemies under the mouse" (off by default) gives an unmarked enemy under your mouse the next free icon. Raid leader and assistants only.
 - Boss timer log: saves one summary per fight instead of every cast: boss, date, attempt, length, kill or wipe, and for every boss spell the number of casts, the time of the first cast, the average, shortest and longest gap and the outliers with their time in the fight. Fights already saved are turned into summaries once. Whole raids are kept; when it is full, the oldest raid goes first.
 - Threat log (Plugins > Threat > Record threat log, off by default): records every raid boss fight, with boss, date and attempt. A line is written when the boss switches target, someone takes aggro, threat is reset or a number jumps, with the top 5 and your own threat. Each fight ends with a summary. Whole raids are kept; when it is full, the oldest raid goes first. No trash, no dungeons.

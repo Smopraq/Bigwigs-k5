@@ -131,7 +131,7 @@ function module:Event(msg)
 	if BigWigs:Reads(msg, L["shieldwalltrigger"]) then
 		self:Sync(syncName.shieldwall)
 	end
-	if BigWigs:Reads(msg, L["unbalance_trigger"]) then
+	if self.db.profile.unbalance and BigWigs:Reads(msg, L["unbalance_trigger"]) then
 		self:Bar(L["unbalancebar"], timer.unbalance, icon.unbalance, true, "blue")
 	end
 	if BigWigs:Reads(msg, L["shouttrigger2"]) then

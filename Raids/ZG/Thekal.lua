@@ -409,7 +409,7 @@ function module:Event(msg)
 	local _,_,disarmother_triggerword = BigWigs:Reads(msg, L["disarmother_trigger"])
 	local _,_,mortalcleaveother_triggerword = BigWigs:Reads(msg, L["mortalcleaveother_trigger"])
 	if BigWigs:Reads(msg, L["tigers_trigger"]) then
-		self:Message(L["tigers_message"], "Important")
+		if self.db.profile.tigers then self:Message(L["tigers_message"], "Important") end
 	elseif BigWigs:Reads(msg, L["heal_trigger"]) then
 		self:Sync(syncName.heal)
 	elseif BigWigs:Reads(msg, L["silenceself_trigger"]) then
@@ -449,7 +449,7 @@ function module:CHAT_MSG_MONSTER_EMOTE(msg, sender)
 end
 
 function module:CHAT_MSG_SPELL_CREATURE_VS_CREATURE_DAMAGE(msg)
-	if BigWigs:Reads(msg, L["forcepunch_trigger"]) then
+	if self.db.profile.punch and BigWigs:Reads(msg, L["forcepunch_trigger"]) then
 		self:Bar(L["forcepunch_bar"], timer.forcePunch, icon.forcePunch)
 		self:DelayedBar(timer.forcePunch, L["forcepunchCD_bar"], timer.nextForcePunch-timer.forcePunch, icon.forcePunch)
 	end

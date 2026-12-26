@@ -102,7 +102,7 @@ function module:UNIT_HEALTH(arg1)
 end
 
 function module:HatefulStrike(msg)
-	if BigWigs:Reads(msg, L["hatefultrigger"]) then
+	if self.db.profile.hateful and BigWigs:Reads(msg, L["hatefultrigger"]) then
 		self:Bar(L["hatefulbar"], timer.hateful, icon.hateful, true, "Red")
 	end
 end

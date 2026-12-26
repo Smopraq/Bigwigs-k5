@@ -262,6 +262,7 @@ BigWigsBars.consoleOptions = {
 		reset = {
 			type = "execute",
 			name = L["Reset position"],
+			danger = true,
 			desc = L["Reset the anchor position, moving it to the center of your screen."],
 			order = 2,
 			func = function() BigWigsBars:ResetAnchor() end,
@@ -274,7 +275,8 @@ BigWigsBars.consoleOptions = {
 		intervalbar = {
 			type = "toggle",
 			name = L["Enable IntervalBars"],
-			desc = L["Keep timers visible untill the timed event happens"],
+			guiName = "Keep range bars",
+			desc = "Bars with a from-to time stay on screen until the latest moment of the cast.",
 			order = 12,
 			get = function() return BigWigsBars.db.profile.intervalbar end,
 			set = function(v) BigWigsBars.db.profile.intervalbar = v end,

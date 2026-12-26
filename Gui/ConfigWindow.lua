@@ -26,6 +26,7 @@ local COLOR = {
 	text = {0.92, 0.93, 0.96},
 	muted = {0.55, 0.58, 0.66},
 	off = {0.20, 0.21, 0.26},
+	danger = {0.48, 0.14, 0.16},   -- buttons that reset, delete or switch off
 	control = {0.11, 0.12, 0.15},
 }
 
@@ -1114,6 +1115,10 @@ local function RunningBossModules()
 	return list
 end
 
+local function NoneRunning()
+	return table.getn(RunningBossModules()) == 0
+end
+
 local function GeneralOptions()
 	local running = RunningBossModules()
 	table.sort(running)
@@ -1142,13 +1147,6 @@ local function GeneralOptions()
 					C:FixMinimapButton()
 				end,
 			},
-			demo = {
-				type = "toggle", order = 3,
-				name = "Config mode",
-				desc = "Shows every anchor and keeps every test bar on screen (bars restart before they run out), plus test messages, the warning sign, the proximity frame and sounds in a loop. Drag the anchors to move them; scroll the mouse wheel over an anchor to scale it (Shift for 1 percent steps, Ctrl for its opacity). Nothing is sent to the raid.",
-				get = function() return BigWigsK5Demo and BigWigsK5Demo:IsRunning() or false end,
-				set = function(v) if BigWigsK5Demo then BigWigsK5Demo:Toggle(v) end end,
-			},
 			globalscale = {
 				type = "range", order = 4,
 				name = "Global scale",
@@ -1173,6 +1171,7 @@ local function GeneralOptions()
 				type = "execute", order = 12,
 				name = "Reset running modules",
 				desc = "Reset every running boss module.",
+				disabled = NoneRunning,
 				func = function()
 					local list = RunningBossModules()
 					for i = 1, table.getn(list) do BigWigs:BigWigs_RebootModule(list[i]) end
@@ -1183,7 +1182,7 @@ local function GeneralOptions()
 				type = "execute", order = 13,
 				name = "Reboot for the raid",
 				desc = "Reboot every running boss module for all raid members. Requires assistant or raid leader.",
-				disabled = function() return not BigWigsK5Compat:IsRaidLeaderOrOfficer() end,
+				disabled = function() return NoneRunning() or not BigWigsK5Compat:IsRaidLeaderOrOfficer() end,
 				func = function()
 					for name, module in BigWigs:IterateModules() do
 						if module:IsBossModule() and BigWigs:IsModuleActive(module) then
@@ -1197,6 +1196,8 @@ local function GeneralOptions()
 				type = "execute", order = 14,
 				name = "Disable running modules",
 				desc = "Disable every running boss module.",
+				danger = true,
+				disabled = NoneRunning,
 				func = function()
 					for name, module in BigWigs:IterateModules() do
 						if module:IsBossModule() and BigWigs:IsModuleActive(module) then
@@ -1269,34 +1270,36 @@ local PLUGIN_PAGES = {
 		{"BigWigsWarningSign", "Warning sign"},
 		{"BigWigsBossBlock", "Chat filter"},
 	}},
-	{id = "raidtools", label = "Raid tools", desc = "Raid icons, the raid target bar, boss adds, pull timer, the proximity panel with its Frost Blast list, the res panel, the heal sender and raid checks.", members = {
+	{id = "raidmarks", label = "Raid marks", desc = "Raid icons on players, the raid target bar and the marks on boss adds.", members = {
 		{"BigWigsRaidIcon", "Raid icons"},
 		{"BigWigsRaidTargets", "Raid target bar"},
 		{"BigWigsAddMarks", "Boss adds"},
-		{"BigWigsPulltimer", "Pull timer"},
-		{"BigWigsProximity", "Proximity and Frost Blast"},
+	}},
+	{id = "panels", label = "Panels", desc = "The proximity panel with its Frost Blast list, and the res panel.", members = {
+		{"BigWigsProximity", "Proximity"},
 		{"BigWigsRes", "Res panel"},
-		{"BigWigsHealSender", "Heal sender"},
+	}},
+	{id = "raidtimers", label = "Raid timers", desc = "Bars and messages for the pull, cooldowns, crowd control, Bombard Slime and world buffs.", members = {
+		{"BigWigsPulltimer", "Pull timer"},
 		{"BigWigsCommonAuras", "Common auras"},
 		{"BigWigsCcMonitor", "Crowd control monitor"},
 		{"BigWigsTranq", "Tranquilizing Shot"},
 		{"BigWigsIgnite", "Ignite"},
+		{"BigWigsSewageSlime", "Bombard Slime (Grobbulus)"},
+		{"BigWigsWorldBuffs", "World buffs"},
+	}},
+	{id = "groupchecks", label = "Group checks", desc = "Version check, sync test and the heal sender.", members = {
 		{"BigWigsVersionQuery", "Version check"},
 		{"BigWigsTest", "Sync test"},
+		{"BigWigsHealSender", "Heal sender"},
 	}},
 	{id = "threat", label = "Threat", desc = "The threat meter, its warnings, the master target and the KTM threat reset.", members = {
 		{"BigWigsThreat", "Threat meter"},
 		{"BigWigsKtm", "KTM threat reset"},
 	}},
-	{id = "encounters", label = "Encounter helpers", desc = "Extra frames and timers for single boss abilities.", members = {
-		{"BigWigsSewageSlime", "Bombard Slime (Grobbulus)"},
-	}},
 	{id = "combatlog", label = "Combat log & records", desc = "Combat log range and boss kill records.", members = {
 		{"BigWigsRange", "Combat log range"},
 		{"BigWigsBossRecords", "Boss records"},
-	}},
-	{id = "misc", label = "World buffs", desc = "World buff timers.", members = {
-		{"BigWigsWorldBuffs", "World buffs"},
 	}},
 	{id = "pvp", label = "Battlegrounds", desc = "Battleground timer bars: battle start, Warsong Gulch and Arathi Basin.", members = {
 		{"BigWigsBattlegrounds", "Battlegrounds"},
@@ -1329,6 +1332,8 @@ local function PageMembers(page, secs)
 	local list = {}
 	if page.id == "other" then
 		local known = {}
+		-- has its own page: Timer deviations (TimerOptions)
+		if BigWigsTimerCheck and BigWigsTimerCheck.consoleOptions then known[BigWigsTimerCheck.consoleOptions] = true end
 		for i = 1, table.getn(PLUGIN_PAGES) do
 			local m = PLUGIN_PAGES[i].members
 			for j = 1, table.getn(m) do
@@ -1376,8 +1381,34 @@ local function PluginPageNode(id)
 	return node
 end
 
+-- Drops header rows without a title and header rows with nothing under them.
+local function CleanHeaders(list)
+	local out = {}
+	local n = table.getn(list)
+	for i = 1, n do
+		local opt = list[i].opt
+		local keep = true
+		if opt.type == "header" then
+			if not opt.name or string.find(opt.name, "^%s*$") then keep = false end
+		end
+		if keep then
+			local last = out[table.getn(out)]
+			if opt.type == "header" and last and last.opt.type == "header" then table.remove(out) end
+			table.insert(out, list[i])
+		end
+	end
+	local last = out[table.getn(out)]
+	if last and last.opt.type == "header" then table.remove(out) end
+	return out
+end
+
+-- Root options that the General page leaves out, by their key. "standby" (AceAddon-2.0) is the "Big Wigs enabled"
+-- switch, "hide" (FuBarPlugin-2.0) is the "Minimap icon" switch. "debug" and "about" stay in chat: /bw debug, /bw about.
+local ROOT_SKIP = {standby = true, hide = true, debug = true, about = true}
+
 -- Rows of a page. The General page also gets the options that sit directly in the root table
 -- (the minimap icon and tooltip options FuBarPlugin-2.0 adds, Options.lua:97-104).
+-- A sub group with guiInline is shown on the page itself, under a header with its name.
 local function PageRows(node)
 	if node.pluginPage then
 		local list = {}
@@ -1400,20 +1431,47 @@ local function PageRows(node)
 				end
 			end
 		end
-		return list
+		return CleanHeaders(list)
 	end
-	local list = Children(node)
+	local list = {}
+	local own = Children(node)
+	for i = 1, table.getn(own) do
+		if own[i].opt.type == "group" and own[i].opt.guiInline then
+			table.insert(list, MakeNode({type = "header", name = NodeName(own[i])}, "header-" .. tostring(own[i].key), node))
+			local kids = Children(own[i])
+			for j = 1, table.getn(kids) do table.insert(list, kids[j]) end
+		else
+			table.insert(list, own[i])
+		end
+	end
 	if node.isSpecial == "general" then
 		local extra = Children(RootNode())
 		local header = false
 		for i = 1, table.getn(extra) do
-			if extra[i].opt.type ~= "group" then
+			local skip = ROOT_SKIP[extra[i].key]
+			if extra[i].key == "hide" and IsAddOnLoaded("FuBar") then skip = false end -- there is no "Minimap icon" switch then
+			if extra[i].opt.type ~= "group" and not skip then
 				if not header then
 					table.insert(list, MakeNode({type = "header", name = "Icon and tooltip", order = 900}, "iconheader", node))
 					header = true
 				end
 				table.insert(list, extra[i])
 			end
+		end
+	end
+	return CleanHeaders(list)
+end
+
+-- Rows at the top of the Profiles page: the AceDB-2.0 profile options of the root table.
+local function ProfileRows()
+	local list = {}
+	local root = Children(RootNode())
+	for i = 1, table.getn(root) do
+		if root[i].key == "profile" then
+			table.insert(list, MakeNode({type = "header", name = "Settings profile"}, "profileheader", nil))
+			local kids = Children(root[i])
+			for j = 1, table.getn(kids) do table.insert(list, kids[j]) end
+			table.insert(list, MakeNode({type = "header", name = "Export and import"}, "exportheader", nil))
 		end
 	end
 	return list
@@ -1429,26 +1487,24 @@ local function BuildNav()
 	local secs = PluginSections()
 	local pluginOpt = {}
 	for i = 1, table.getn(secs) do pluginOpt[secs[i].opt] = true end
-	local pluginsShown = false
+	-- Plugins and Extras together: one section of merged pages, above the bosses
+	if table.getn(secs) > 0 then
+		local head = {kind = "section", id = "pluginsection", label = "Plugins"}
+		table.insert(navEntries, head)
+		for j = 1, table.getn(PLUGIN_PAGES) do
+			if table.getn(PageMembers(PLUGIN_PAGES[j], secs)) > 0 then
+				if not head.page then head.page = PLUGIN_PAGES[j].id end
+				table.insert(navEntries, {kind = "pluginpage", id = "pluginpage-" .. PLUGIN_PAGES[j].id, page = PLUGIN_PAGES[j].id, label = PLUGIN_PAGES[j].label, depth = 1})
+			end
+		end
+		if table.getn(PageMembers(OTHER_PAGE, secs)) > 0 then
+			table.insert(navEntries, {kind = "pluginpage", id = "pluginpage-other", page = "other", label = OTHER_PAGE.label, depth = 1})
+		end
+	end
 	for i = 1, table.getn(sections) do
 		local sec = sections[i]
-		if pluginOpt[sec.opt] then
-			-- Plugins and Extras together: one section of merged pages, shown once
-			if not pluginsShown then
-				pluginsShown = true
-				local head = {kind = "section", id = "pluginsection", label = "Plugins"}
-				table.insert(navEntries, head)
-				for j = 1, table.getn(PLUGIN_PAGES) do
-					if table.getn(PageMembers(PLUGIN_PAGES[j], secs)) > 0 then
-						if not head.page then head.page = PLUGIN_PAGES[j].id end
-						table.insert(navEntries, {kind = "pluginpage", id = "pluginpage-" .. PLUGIN_PAGES[j].id, page = PLUGIN_PAGES[j].id, label = PLUGIN_PAGES[j].label, depth = 1})
-					end
-				end
-				if table.getn(PageMembers(OTHER_PAGE, secs)) > 0 then
-					table.insert(navEntries, {kind = "pluginpage", id = "pluginpage-other", page = "other", label = OTHER_PAGE.label, depth = 1})
-				end
-			end
-		elseif sec.opt.type == "group" then
+		-- the "profile" options are on the Profiles page
+		if sec.opt.type == "group" and not pluginOpt[sec.opt] and sec.key ~= "profile" then
 			table.insert(navEntries, {kind = "section", id = sec.path, label = NodeName(sec), node = sec})
 			local kids = Children(sec)
 			for j = 1, table.getn(kids) do
@@ -1634,6 +1690,7 @@ local function CreateRow(parent, i)
 	row.arrow = Text(row, GameFontNormal)
 	row.arrow:SetPoint("RIGHT", row, "RIGHT", -14, 0)
 	row.arrow:SetText(">")
+	SetColor(row.arrow, COLOR.accent)
 
 	row:SetScript("OnClick", function() RowClick(row) end)
 	row:SetScript("OnEnter", function()
@@ -1722,11 +1779,17 @@ local function RenderRow(row, node)
 		row.label:SetText("")
 		row.button.text:SetText(name)
 		row.button.tipTitle, row.button.tipText = name, opt.desc
+		if opt.danger then -- resets, deletes or switches off
+			Solid(row.button.bg, COLOR.danger[1], COLOR.danger[2], COLOR.danger[3], 1)
+		else
+			Solid(row.button.bg, COLOR.accent[1] * 0.55, COLOR.accent[2] * 0.55, COLOR.accent[3] * 0.55, 1)
+		end
 		row.button:Show()
 	elseif t == "range" then
 		local v = NodeGet(node)
+		v = tonumber(v) -- GetCVar returns text (Plugins\Range.lua)
 		local min, max = opt.min or 0, opt.max or 1
-		if type(v) ~= "number" then v = min end
+		if not v then v = min end
 		row.updating = true
 		row.slider:SetMinMaxValues(min, max)
 		row.slider:SetValueStep(opt.step and opt.step > 0 and opt.step or (max - min) / 100)
@@ -1952,7 +2015,7 @@ local function RenderNav()
 				b.text:SetText(string.upper(e.label))
 				SetColor(b.text, COLOR.muted)
 			else
-				b.text:SetFontObject(GameFontHighlightSmall)
+				b.text:SetFontObject(GameFontHighlight)
 				local indent = 14 + (e.depth or 0) * 12
 				b.text:SetPoint("LEFT", b, "LEFT", indent, 0)
 				b.text:SetText(e.label)
@@ -2111,7 +2174,10 @@ function C:ShowPage(id)
 		BuildNav()
 		ShowList(false)
 		frame.back:Hide()
-		SetPageTitle("Profiles", "Export your changed settings as text, or import a string from someone else.")
+		SetPageTitle("Profiles", "Choose a settings profile, or share your settings as text.")
+		rows = ProfileRows()
+		RenderRows()
+		frame.profilePanel:SetPoint("TOPLEFT", frame.content, "TOPLEFT", 0, -48 - table.getn(rows) * ROW_H)
 		if BigWigsK5Profiles then BigWigsK5Profiles:Attach(frame.profilePanel) end
 		RenderNav()
 		return
@@ -2127,6 +2193,8 @@ end
 function C:Refresh()
 	if not frame or not frame:IsShown() then return end
 	if special == "profiles" then
+		rows = ProfileRows()
+		RenderRows()
 		BuildNav()
 		RenderNav()
 		return

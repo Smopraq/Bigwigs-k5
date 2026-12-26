@@ -126,6 +126,7 @@ BigWigsMessages.consoleOptions = {
 		[L["anchor"]] = {
 			type = "execute",
 			name = L["Anchor"],
+			guiName = "Show anchor",
 			desc = L["Show the message anchor frame."],
 			func = function() BigWigsMessages:BigWigs_ShowAnchors() end,
 			disabled = function() return (BigWigsMessages.db.profile.display ~= L["BigWigs frame"]) end,
@@ -133,7 +134,7 @@ BigWigsMessages.consoleOptions = {
 		[L["color"]] = {
 			type = "toggle",
 			name = L["Use colors"],
-			desc = L["Toggles white only messages ignoring coloring."],
+			desc = "Color messages by their type. Off: every message is white.",
 			get = function() return BigWigsMessages.db.profile.usecolors end,
 			set = function(v) BigWigsMessages.db.profile.usecolors = v end,
 			map = {[true] = L["|cffff0000Co|cffff00fflo|cff00ff00r|r"], [false] = L["White"]},

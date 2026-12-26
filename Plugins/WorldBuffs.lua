@@ -156,6 +156,10 @@ function BigWigsWorldBuffs:Event(msg)
 	end
 end
 
+function BigWigsWorldBuffs:BuffBar(text, time, icon, otherColor, color)
+	if self.db.profile.bars then self:Bar(text, time, icon, otherColor, color) end
+end
+
 function BigWigsWorldBuffs:AddonMsg(prefix,text,target,author)
 	if prefix == "BigWigs" then
 		if string.find(text, L["onyBuffAddonMsg"]) then
@@ -164,7 +168,7 @@ function BigWigsWorldBuffs:AddonMsg(prefix,text,target,author)
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," onyBuff", "RAID")
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," onyBuff", "GUILD")
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," onyBuff", "BATTLEGROUND")
-				self:Bar(L["onyBuffBar"], timer.onyBuffTimer, icon.onyBuffIcon, true, color.onyBuffColor)
+				self:BuffBar(L["onyBuffBar"], timer.onyBuffTimer, icon.onyBuffIcon, true, color.onyBuffColor)
 				onyBuffTime = GetTime()
 			end
 		end
@@ -175,7 +179,7 @@ function BigWigsWorldBuffs:AddonMsg(prefix,text,target,author)
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," allyOnyBuff", "RAID")
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," allyOnyBuff", "GUILD")
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," allyOnyBuff", "BATTLEGROUND")
-				self:Bar(L["onyBuffBar"], timer.allyOnyBuffTimer, icon.onyBuffIcon, true, color.onyBuffColor)
+				self:BuffBar(L["onyBuffBar"], timer.allyOnyBuffTimer, icon.onyBuffIcon, true, color.onyBuffColor)
 				onyBuffTime = GetTime()
 			end
 		end
@@ -185,7 +189,7 @@ function BigWigsWorldBuffs:AddonMsg(prefix,text,target,author)
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," allyNefBuff", "RAID")
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," allyNefBuff", "GUILD")
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," allyNefBuff", "BATTLEGROUND")
-				self:Bar(L["nefBuffBar"], timer.allyNefBuffTimer, icon.nefBuffIcon, true, color.nefBuffColor)
+				self:BuffBar(L["nefBuffBar"], timer.allyNefBuffTimer, icon.nefBuffIcon, true, color.nefBuffColor)
 				nefBuffTime = GetTime()
 			end
 		end
@@ -195,7 +199,7 @@ function BigWigsWorldBuffs:AddonMsg(prefix,text,target,author)
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," rendBuff", "RAID")
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," rendBuff", "GUILD")
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," rendBuff", "BATTLEGROUND")
-				self:Bar(L["rendBuffBar"], timer.rendBuffTimer, icon.rendBuffIcon, true, color.rendBuffColor)
+				self:BuffBar(L["rendBuffBar"], timer.rendBuffTimer, icon.rendBuffIcon, true, color.rendBuffColor)
 				rendBuffTime = GetTime()
 			end
 		end
@@ -205,7 +209,7 @@ function BigWigsWorldBuffs:AddonMsg(prefix,text,target,author)
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," nefBuff", "RAID")
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," nefBuff", "GUILD")
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," nefBuff", "BATTLEGROUND")
-				self:Bar(L["nefBuffBar"], timer.nefBuffTimer, icon.nefBuffIcon, true, color.nefBuffColor)
+				self:BuffBar(L["nefBuffBar"], timer.nefBuffTimer, icon.nefBuffIcon, true, color.nefBuffColor)
 				nefBuffTime = GetTime()
 			end
 		end
@@ -215,7 +219,7 @@ function BigWigsWorldBuffs:AddonMsg(prefix,text,target,author)
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," zgBuff", "RAID")
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," zgBuff", "GUILD")
 				BigWigsK5Compat:SendAddonMessage("BigWigs"," zgBuff", "BATTLEGROUND")
-				self:Bar(L["zgBuffBar"], timer.zgBuffTimer, icon.zgBuffIcon, true, color.zgBuffColor)
+				self:BuffBar(L["zgBuffBar"], timer.zgBuffTimer, icon.zgBuffIcon, true, color.zgBuffColor)
 				zgBuffTime = GetTime()
 			end
 		end
