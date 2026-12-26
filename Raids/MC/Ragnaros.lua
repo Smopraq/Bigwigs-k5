@@ -119,7 +119,9 @@ local phase = nil
 module.wipemobs = { L["adds_name"] }
 module.markmobs = { L["adds_name"] }
 -- The proximity frame is open for the whole fight (OnEngage; Core.lua Disengage closes it on a kill or wipe), at
--- the distance last set with /bwp or on the frame. Silent like Sapphiron and Kel'Thuzad: the melee stand together.
+-- 20 yards or more: his targeted knockback (Intense Heat 21155) hits everybody within 20 yards of its target
+-- (1.12.1 SpellRadius.dbc). Silent like Sapphiron and Kel'Thuzad: the melee stand together.
+module.proximityRange = 20 -- the lowest distance for this fight (Plugins/Proximity.lua)
 module.proximitySilent = true
 
 function module:OnEnable()

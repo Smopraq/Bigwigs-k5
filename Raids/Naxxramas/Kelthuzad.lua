@@ -116,7 +116,7 @@ L:RegisterTranslations("enUS", function() return {
 	detonate_possible_bar = "Detonate Mana",
 } end )
 
-module.proximityRange = 11 -- CheckInteractDistance index 2 (Plugins/Proximity.lua RANGES)
+module.proximityRange = 11 -- the lowest distance for this fight (Plugins/Proximity.lua)
 module.proximitySilent = true
 
 local timer = {
