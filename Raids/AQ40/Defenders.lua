@@ -14,7 +14,7 @@ L:RegisterTranslations("enUS", function() return {
 	plagueyou_desc = "Warn if you got the Plague",
 	
 	reflect_cmd = "reflect",
-	reflect_name = "Spell reflect alert",
+	reflect_name = "Spell Reflect alert",
 	reflect_desc = "Shows bars for which reflect the Defender has",
 
 	plagueother_cmd = "plagueother",
@@ -22,11 +22,11 @@ L:RegisterTranslations("enUS", function() return {
 	plagueother_desc = "Warn if others got the Plague",
 
 	explode_cmd = "explode",
-	explode_name = "Explode Alert",
+	explode_name = "Explosion alert",
 	explode_desc = "Warn for Explode",
 
 	enrage_cmd = "enrage",
-	enrage_name = "Enrage Alert",
+	enrage_name = "Enrage alert",
 	enrage_desc = "Warn for Enrage",
 
 	summon_cmd = "summon",
@@ -34,11 +34,11 @@ L:RegisterTranslations("enUS", function() return {
 	summon_desc = "Warn for add summons",
 
 	icon_cmd = "icon",
-	icon_name = "Place icon",
+	icon_name = "Raid icon on plagued player",
 	icon_desc = "Place raid icon on the last plagued person (requires promoted or higher)",
 	
 	thunderclap_cmd = "thunderclap",
-	thunderclap_name = "Thunderclap Alert",
+	thunderclap_name = "Thunderclap alert",
 	thunderclap_desc = "Warn for Thunderclap",
 	
 	thunderclaptrigger = "Anubisath Defender's Thunderclap hits/crits",

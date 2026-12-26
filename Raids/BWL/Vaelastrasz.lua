@@ -21,11 +21,11 @@ L:RegisterTranslations("enUS", function() return {
 	adrenaline_desc = "Announces who received Burning Adrenaline and starts a clickable bar for easier selection.",
 
 	whisper_cmd = "whisper",
-	whisper_name = "Whisper",
+	whisper_name = "Whisper the bomb",
 	whisper_desc = "Whispers the players that got Burning Adrenaline, telling them to move away.",
 
 	saychat_cmd = "saychat",
-	saychat_name = "Say Bomb",
+	saychat_name = "Say when you are the bomb",
 	saychat_desc = "When you get Burning Adrenaline, announces it yourself in /say so people nearby move away.",
 	adrenaline_say = "I'm the bomb (Burning Adrenaline)! Move away from me!",
 
@@ -52,11 +52,11 @@ L:RegisterTranslations("enUS", function() return {
 	firenova_bar = "Fire Nova CD",
 
 	icon_cmd = "icon",
-	icon_name = "Raid Icon",
-	icon_desc = "Marks the player with Burning Adrenaline for easier localization.\n\n(Requires assistant or higher)",
+	icon_name = "Raid icon on Burning Adrenaline",
+	icon_desc = "Marks the player with Burning Adrenaline for easier spotting.\n\n(Requires assistant or higher)",
 	
 	tankwarnings_cmd = "tankwarnings",
-	tankwarnings_name = "Tank big icon Warnings",
+	tankwarnings_name = "Tank big icon alert",
 	tankwarnings_desc = "Warns the tank getting Burning Adrenaline to pop Last Stand and Shield Wall.",
 	
 	adrenaline_trigger = "^(.+) (.+) afflicted by Burning Adrenaline\.",

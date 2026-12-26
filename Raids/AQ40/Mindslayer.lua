@@ -9,11 +9,11 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Mindslayer",
 
 	mc_cmd = "mc",
-	mc_name = "Mind Control Alert",
+	mc_name = "Mind Control alert",
 	mc_desc = "Warn for Mind Control",
 	
 	mindflay_cmd = "mindflay",
-	mindflay_name = "Mind Flay Alert",
+	mindflay_name = "Mind Flay alert",
 	mindflay_desc = "Warn for Mind Flay",
 
 	mcplayer = "You are afflicted by Cause Insanity",

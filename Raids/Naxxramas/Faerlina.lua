@@ -10,35 +10,35 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Faerlina",
 
 	silence_cmd = "silence",
-	silence_name = "Boss is Silenced Alert",
+	silence_name = "Boss silenced alert",
 	silence_desc = "Warns when the boss is Silenced",
 	
 	bigicon_cmd = "bigicon",
-	bigicon_name = "BigIcon MC and Enrage Alert",
-	bigicon_desc = "BigIcon alerts when priest must MC and when the boss goes Enraged",
+	bigicon_name = "Mind Control and Enrage big icon alert",
+	bigicon_desc = "Shows a big icon when priest must MC and when the boss goes Enraged",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Sound MC and Enrage Alert",
+	sounds_name = "Mind Control and Enrage sound alert",
 	sounds_desc = "Sound alert when priest must MC and when the boss goes Enraged",
 
 	mc_cmd = "mc",
-	mc_name = "MC timer bars",
+	mc_name = "Mind Control timer bars",
 	mc_desc = "Timer bars for Worshipper MindControls",
 	
 	enrage_cmd = "enrage",
-	enrage_name = "Enrage Alert",
+	enrage_name = "Enrage alert",
 	enrage_desc = "Warn for Enrage",
 	
 	rain_cmd = "rain",
-	rain_name = "Rain of Fire Alert",
+	rain_name = "Rain of Fire alert",
 	rain_desc = "Warn when you are standing in Rain of Fire",
 	
 	raidSilence_cmd = "raidSilence",
-	raidSilence_name = "Raid members Silenced Alert",
+	raidSilence_name = "Raid members silenced alert",
 	raidSilence_desc = "Warn when raid members are silenced",
 	
 	poison_cmd = "poison",
-	poison_name = "Poison Volley Alert",
+	poison_name = "Poison Volley alert",
 	poison_desc = "Warns shamans on Poison Volley",
 
 	start_trigger1 = "kneel before me * worm",

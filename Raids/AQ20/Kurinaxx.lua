@@ -13,15 +13,15 @@ L:RegisterTranslations("enUS", function() return {
 	bigicon_desc = "Shows a big icon when you are hit by a trap or have too many stacks",
 	
 	trap_cmd = "trap",
-	trap_name = "Trap alerts",
+	trap_name = "Trap alert",
 	trap_desc = "Timer bars for everyone hit by a trap",
 	
 	wound_cmd = "wound",
-	wound_name = "Wound 5 stacks alerts",
+	wound_name = "5 Wound stacks alert",
 	wound_desc = "Alert for 5 stacks of Wound",
 	
 	enrage_cmd = "enrage",
-	enrage_name = "enrage alerts",
+	enrage_name = "Enrage alert",
 	enrage_desc = "Alert for Enrage",
 	
 	sounds_cmd = "sounds",
@@ -29,7 +29,7 @@ L:RegisterTranslations("enUS", function() return {
 	sounds_desc = "Sound effect when you have too many stacks",
 	
 	taunt_cmd = "taunt",
-	taunt_name = "Big icon for taunt alert",
+	taunt_name = "Taunt big icon alert",
 	taunt_desc = "Shows a big icon when you should taunt.",
 	
 	trap_trigger = "Sand Trap hits/crits (.+) for",

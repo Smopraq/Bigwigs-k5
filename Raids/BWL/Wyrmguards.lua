@@ -12,7 +12,7 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = cmdName,
 	
 	warstomp_cmd = "warstomp",
-	warstomp_name = "War Stomp Alert",
+	warstomp_name = "War Stomp alert",
 	warstomp_desc = "Warn for War Stomp",
 	
 	vulnerability_cmd = "vulnerability",

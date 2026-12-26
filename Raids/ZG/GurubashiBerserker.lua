@@ -10,11 +10,11 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Berserker",
 
 	fear_cmd = "fear",
-	fear_name = "Intimidating Roar Timer",
+	fear_name = "Intimidating Roar timer",
 	fear_desc = "Show a timer for Intimidating Roar",
 
 	thunderclap_cmd = "thunderclap",
-	thunderclap_name = "Thunderclap Timer",
+	thunderclap_name = "Thunderclap timer",
 	thunderclap_desc = "Show a timer for the first Thunderclap",
 
 	fear_bar = "Intimidating Roar",

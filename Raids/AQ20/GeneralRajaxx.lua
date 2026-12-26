@@ -11,11 +11,11 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Rajaxx",
 
 	wave_cmd = "wave",
-	wave_name = "Wave Alert",
+	wave_name = "Wave alert",
 	wave_desc = "Warn for incoming waves",
 
 	thundercrash_cmd = "thundercrash",
-	thundercrash_name = "Thundercrash Alert",
+	thundercrash_name = "Thundercrash alert",
 	thundercrash_desc = "Warn for Thundercrash",
 	
 	trigger0 = "Rajaxx * kill you last",

@@ -10,27 +10,27 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Marli",
 
 	spiders_cmd = "spiders",
-	spiders_name = "Spider adds Alert",
+	spiders_name = "Spider adds alert",
 	spiders_desc = "Warn when spiders spawn",
 
 	volley_cmd = "volley",
-	volley_name = "Poison Bolt Volley Alert",
+	volley_name = "Poison Bolt Volley alert",
 	volley_desc = "Warn for Poison Bolt Volleys",
 
 	drain_cmd = "drain",
-	drain_name = "Drain Life Alert",
+	drain_name = "Drain Life alert",
 	drain_desc = "Warn for life drain",
 
 	phase_cmd = "phase",
-	phase_name = "Phase Notification",
+	phase_name = "Phase alert",
 	phase_desc = "Announces the boss' phase transition",
 	
 	charge_cmd = "charge",
-	charge_name = "Charge Alert",
+	charge_name = "Charge alert",
 	charge_desc = "Warn for Charge",
 
 	bigicon_cmd = "bigicon",
-	bigicon_name = "Big icons alerts",
+	bigicon_name = "Big icon alerts",
 	bigicon_desc = "Shows a big icon for adds, charge and drain life",
 	
 	drainlife_trigger = "afflicted by Drain Life",

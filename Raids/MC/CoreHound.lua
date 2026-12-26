@@ -10,7 +10,7 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "CoreHound",
 
 	debuff_cmd = "debuff",
-	debuff_name = "Debuff Timer",
+	debuff_name = "Debuff timer",
 	debuff_desc = "Show a timer for the hound's random debuff",
 
 	debuff_bar = "Debuff",

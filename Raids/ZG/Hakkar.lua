@@ -13,7 +13,7 @@ L:RegisterTranslations("enUS", function() return {
 	siphon_desc = "Shows bars, warnings and timers for Hakkar's Blood Siphon.",
 	
 	shieldwall_cmd = "shieldwall",
-	shieldwall_name = "ShieldWall alert on Hakkar Enrage",
+	shieldwall_name = "Shield Wall alert on Enrage",
 	shieldwall_desc = "Warns warriors to Shield Wall when Hakkar goes on low health enrage",
 
 	enrage_cmd = "enrage",
@@ -25,11 +25,11 @@ L:RegisterTranslations("enUS", function() return {
 	mc_desc = "Alerts on Mind Control (Cause Insanity and Will of Hakkar).",
 	
 	icon_cmd = "icon",
-	icon_name = "Raid icon on MCed players",
+	icon_name = "Raid icon on Mind Control",
 	icon_desc = "Place a raid icon on the player with Cause Insanity.\n\n(Requires assistant or higher)",
 	
 	bigicon_cmd = "bigicon",
-	bigicon_name = "BigIcon warnings",
+	bigicon_name = "Big icon alerts",
 	bigicon_desc = "Big icon warning to blow fears on engage, to kill the son, sheep on MC, dispel on MC end",
 	
 	sounds_cmd = "sounds",

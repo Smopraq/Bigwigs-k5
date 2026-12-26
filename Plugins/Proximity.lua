@@ -321,7 +321,7 @@ BigWigsProximity.consoleOptions = {
 			name = L["Reset position"],
 			desc = L["Reset the anchor position, moving it to the center of your screen."],
 			danger = true,
-			order = 102,
+			order = 105,
 			func = function() BigWigsProximity:ResetAnchor() end,
 		},
 		spacer = {

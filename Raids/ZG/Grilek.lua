@@ -27,16 +27,16 @@ L:RegisterTranslations("enUS", function() return {
 	avatar_desc = "Announce when the boss has Avatar (enrage phase).",
 
 	melee_cmd = "melee",
-	melee_name = "Warnings for melee",
+	melee_name = "Melee warning",
 	melee_desc = "Warn before Avatar is cast, so melee classes can get away from the boss in time.",
 
 	announce_cmd = "announce",
 	announce_name = "Whisper players",
-	announce_desc = "Lets players know that they are being targetted by Gri'lek so they run away.",
+	announce_desc = "Lets players know that they are being targeted by Gri'lek so they run away.",
 
 	puticon_cmd = "puticon",
-	puticon_name = "Place icon",
-	puticon_desc = "Place a raid icon on the targetted player.\n\n(Requires assistant or higher)",
+	puticon_name = "Raid icon on targeted player",
+	puticon_desc = "Place a raid icon on the targeted player.\n\n(Requires assistant or higher)",
 } end )
 
 L:RegisterTranslations("deDE", function() return {

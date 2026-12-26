@@ -25,15 +25,15 @@ L:RegisterTranslations("enUS", function() return {
 	berserk_desc = "Warn for berserk.",
 
 	icebolt_cmd = "icebolt",
-	icebolt_name = "Announce Ice Block",
+	icebolt_name = "Yell when you are an Ice Block",
 	icebolt_desc = "Yell when you become an Ice Block.",
 	
 	blizzard_cmd = "blizzard",
-	blizzard_name = "Icon for blizzard",
+	blizzard_name = "Blizzard big icon alert",
 	blizzard_desc = "Display an icon when you are standing in blizzard.",
 
 	proximity_cmd = "proximity",
-	proximity_name = "Proximity Warning",
+	proximity_name = "Proximity warning",
 	proximity_desc = "Show Proximity Warning Frame",
 	
 	berserk_bar = "Berserk",

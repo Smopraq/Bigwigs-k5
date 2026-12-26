@@ -10,19 +10,19 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Noth",
 
 	blink_cmd = "blink",
-	blink_name = "Blink Alert",
+	blink_name = "Blink alert",
 	blink_desc = "Warn for blink",
 
 	teleport_cmd = "teleport",
-	teleport_name = "Teleport Alert",
+	teleport_name = "Teleport alert",
 	teleport_desc = "Warn for teleport",
 
 	curse_cmd = "curse",
-	curse_name = "Curse Alert",
+	curse_name = "Curse alert",
 	curse_desc = "Warn for curse",
 
 	wave_cmd = "wave",
-	wave_name = "Wave Alert",
+	wave_name = "Wave alert",
 	wave_desc = "Warn for waves",
 
 	starttrigger1 = "die * trespasser",

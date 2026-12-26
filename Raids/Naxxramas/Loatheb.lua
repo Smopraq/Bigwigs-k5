@@ -9,19 +9,19 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Loatheb",
 
 	doom_cmd = "doom",
-	doom_name = "Inevitable Doom Alert",
+	doom_name = "Inevitable Doom alert",
 	doom_desc = "Warn for Inevitable Doom",
 
 	curse_cmd = "curse",
-	curse_name = "Remove Curse Alert",
+	curse_name = "Remove Curse alert",
 	curse_desc = "Warn when curses are removed from Loatheb",
 
 	spore_cmd = "spore",
-	spore_name = "Spore Alert",
+	spore_name = "Spore alert",
 	spore_desc = "Warn for Spores",
 
 	debuff_cmd = "debuff",
-	debuff_name = "Spore Debuff",
+	debuff_name = "Spore debuff",
 	debuff_desc = "Show icon when your spore debuff is running out",
 
 	doombar = "Inevitable Doom %d",
@@ -48,16 +48,16 @@ L:RegisterTranslations("enUS", function() return {
 	fungalBloom = "Fungal Bloom",
 
 	graphic_cmd = "graphic",
-	graphic_name = "Graphical Icons",
-	graphic_desc = "When checked shows graphical icons",
+	graphic_name = "Consumable icons",
+	graphic_desc = "Shows the icon of the consumable to use now",
 
 	sound_cmd = "sound",
-	sound_name = "Sound Effects",
+	sound_name = "Sound alerts",
 	sound_desc = "When checked plays sound effects",
 
 	consumable_cmd = "consumable",
-	consumable_name = "Do NOT warn raid to use consumables (A)",
-	consumable_desc = "When check does NOT warn raid to use consambles over raidwarn. Requires Assistance (A)",
+	consumable_name = "Do not tell the raid to use consumables",
+	consumable_desc = "On: the raid is not told which consumable to use. Off: it is told in the raid warning and /say.\n\n(Requires assistant or higher)",
 
 	shadowpot = "-- Drink Shadow Protection Potion ! --",
 	bandage = "-- Use your bandages ! --",

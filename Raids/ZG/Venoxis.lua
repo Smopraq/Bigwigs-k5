@@ -11,35 +11,35 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Venoxis",
 
 	bigicon_cmd = "bigicon",
-	bigicon_name = "BigIcons alert for Renew, Holyfire, Poison, LastStand",
-	bigicon_desc = "Shows a big icon when the boss has renew, someone has Holyfire, you are in the poison, boss is enraged and you should last stand",
+	bigicon_name = "Renew, Holy Fire, poison and Last Stand big icon alert",
+	bigicon_desc = "Shows a big icon when the boss has renew, someone has Holy Fire, you are in the poison, boss is enraged and you should last stand",
 
 	poison_cmd = "poison",
 	poison_name = "Poison Cloud alert",
 	poison_desc = "Alerts you when you stand in the poison",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Sound alert for Renew, Holyfire, Poison, LastStand",
-	sounds_desc = "Sound effect when the boss has renew, someone has Holyfire, you are in the poison, boss is enraged and you should last stand",
+	sounds_name = "Renew, Holy Fire, poison and Last Stand sound alert",
+	sounds_desc = "Sound effect when the boss has renew, someone has Holy Fire, you are in the poison, boss is enraged and you should last stand",
 	
 	adds_cmd = "adds",
 	adds_name = "Dead adds counter",
 	adds_desc = "Announces dead Razzashi Cobras",
 
 	renew_cmd = "renew",
-	renew_name = "Renew Alert",
+	renew_name = "Renew alert",
 	renew_desc = "Warn for Renew",
 
 	holyfire_cmd = "holyfire",
-	holyfire_name = "Holy Fire Alert",
+	holyfire_name = "Holy Fire alert",
 	holyfire_desc = "Warn for Holy Fire",
 
 	phase_cmd  = "phase",
-	phase_name = "Phase Notification",
+	phase_name = "Phase alert",
 	phase_desc = "Announces the boss' phase transition",
 
 	enrage_cmd = "enrage",
-	enrage_name = "Enrage Alert",
+	enrage_name = "Enrage alert",
 	enrage_desc = "Warn for Enrage",
 
 	renew_trigger = "High Priest Venoxis gains Renew\.",

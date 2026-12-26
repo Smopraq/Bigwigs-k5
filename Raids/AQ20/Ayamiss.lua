@@ -9,11 +9,11 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Ayamiss",
 
 	sacrifice_cmd = "sacrifice",
-	sacrifice_name = "Sacrifice Alert",
+	sacrifice_name = "Sacrifice alert",
 	sacrifice_desc = "Warn for Sacrifice",
 
 	bigicon_cmd = "bigicons",
-	bigicon_name = "Kill the larva icon alert",
+	bigicon_name = "Kill the larva big icon alert",
 	bigicon_desc = "Shows a big icon when a larva spawns",
 	
 	sounds_cmd = "sounds",

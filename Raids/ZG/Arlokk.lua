@@ -13,12 +13,12 @@ L:RegisterTranslations("enUS", function() return {
 	vanish_desc = "Shows a bar for the Vanish duration.",
 
 	bigicon_cmd = "bigicon",
-	bigicon_name = "BigIcon warnings",
-	bigicon_desc = "Big icon warning to Taunt on Gouge and runaway on Whirlwind",
+	bigicon_name = "Big icon alerts",
+	bigicon_desc = "Big icon warning to Taunt on Gouge and run away on Whirlwind",
 	
 	sounds_cmd = "sounds",
 	sounds_name = "Sound alerts",
-	sounds_desc = "Sound alert to Taunt on Gouge and runaway on Whirlwind",
+	sounds_desc = "Sound alert to Taunt on Gouge and run away on Whirlwind",
 
 	taunt_cmd = "taunt",
 	taunt_name = "Taunt warning on Gouge",
@@ -33,11 +33,11 @@ L:RegisterTranslations("enUS", function() return {
 	mark_desc = "Warns when people are marked.",
 
 	whirlwind_cmd = "whirlwind",
-	whirlwind_name = "Whirldind alert",
+	whirlwind_name = "Whirlwind alert",
 	whirlwind_desc = "Shows you when the boss has Whirlwind.",
 
 	phase_cmd = "phase",
-	phase_name = "Phase notification",
+	phase_name = "Phase alert",
 	phase_desc = "Announces the boss' phase transitions.",
 
 	icon_cmd = "puticon",

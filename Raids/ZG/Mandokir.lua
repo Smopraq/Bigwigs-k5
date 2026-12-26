@@ -27,11 +27,11 @@ L:RegisterTranslations("enUS", function() return {
 	gaze_desc = "Shows bars for Threatening Gaze",
 
 	whirlwind_cmd = "whirlwind",
-	whirlwind_name = "Whirlwind Alert",
+	whirlwind_name = "Whirlwind alert",
 	whirlwind_desc = "Shows Whirlwind bars",
 	
 	charge_cmd = "charge",
-	charge_name = "Charge Alert",
+	charge_name = "Charge alert",
 	charge_desc = "Shows Charge bars",
 
 	enrage_cmd = "enraged",
@@ -39,15 +39,15 @@ L:RegisterTranslations("enUS", function() return {
 	enrage_desc = "Announces the boss' Enrage",
 
 	bigicon_cmd = "bigicon",
-	bigicon_name = "WW and Gaze big icon alert",
+	bigicon_name = "Whirlwind and Gaze big icon alert",
 	bigicon_desc = "Shows a big icon when whirlwind is happening and Gaze is on you",
 
 	sunder_cmd = "sunder",
-	sunder_name = "5 sunder stacks on you alert",
+	sunder_name = "5 Sunder stacks on you alert",
 	sunder_desc = "Alerts Ohgan's tank to get help if he has 5 stacks of Sunder Armor on him.",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Gaze, 5Sunders and WW sound alert",
+	sounds_name = "Gaze, 5 Sunder stacks and Whirlwind sound alert",
 	sounds_desc = "Sound alert Gaze is on you, when you have 5 stacks of sunder on you, when whirlwind is happening.",
 	
 	engage_trigger = "feed * souls * Hakkar",

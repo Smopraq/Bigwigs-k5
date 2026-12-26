@@ -47,7 +47,7 @@ local L = AceLibrary("AceLocale-2.2"):new("BigWigsCcMonitor")
 L:RegisterTranslations("enUS", function() return {
 	["CcMonitor"] = true,
 	["Options for the CcMonitor module."] = true,
-	["Toggle CC bars on or off."] = true,
+	["Show bars for crowd control."] = true,
 	["Bars"] = true,
 
 	banish_trigger = "(.*) Banish (.*)",
@@ -71,7 +71,7 @@ BigWigsCcMonitor.consoleOptions = {
 		[L["Bars"]] = {
 			type = "toggle",
 			name = L["Bars"],
-			desc = L["Toggle CC bars on or off."],
+			desc = L["Show bars for crowd control."],
 			get = function() return BigWigsCcMonitor.db.profile.bars end,
 			set = function(v)
 				BigWigsCcMonitor.db.profile.bars = v

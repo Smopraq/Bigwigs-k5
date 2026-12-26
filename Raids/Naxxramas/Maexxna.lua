@@ -9,15 +9,15 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Maexxna",
 
 	webSpray_cmd = "webSpray",
-	webSpray_name = "Web Spray Alert",
+	webSpray_name = "Web Spray alert",
 	webSpray_desc = "Warn for Web Spray",
 	
 	spiderAdds_cmd = "spiderAdds",
-	spiderAdds_name = "Spider Adds Alert",
+	spiderAdds_name = "Spider adds alert",
 	spiderAdds_desc = "Warn for spider adds",
 
 	enrage_cmd = "enrage",
-	enrage_name = "Enrage Alert",
+	enrage_name = "Enrage alert",
 	enrage_desc = "Warn for enrage",
 	
 	cocoon_cmd = "cocoon",
@@ -29,7 +29,7 @@ L:RegisterTranslations("enUS", function() return {
 	webWrap_desc = "Timer for when Maexxna will do her Web Wrap ability",
 
 	poison_cmd = "Poison",
-	poison_name = "Necrotic Poison Alert",
+	poison_name = "Necrotic Poison alert",
 	poison_desc = "Warn for Necrotic Poison",
 
 	spiderAdds_bar = "Spiders",	

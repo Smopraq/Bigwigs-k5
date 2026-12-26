@@ -9,15 +9,15 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Patchwerk",
 
 	enrage_cmd = "enrage",
-	enrage_name = "Enrage Alert",
+	enrage_name = "Enrage alert",
 	enrage_desc = "Warn for Enrage",
 	
 	frenzy_cmd = "frenzy",
-	frenzy_name = "Frenzy Alert",
+	frenzy_name = "Frenzy alert",
 	frenzy_desc = "Warn for low health Frenzy",
 	
 	hateful_cmd = "hateful",
-	hateful_name = "Hateful Strike Bar",
+	hateful_name = "Hateful Strike bar",
 	hateful_desc = "Show a timer for Hateful Strike",
 
 	hatefultrigger = "Hateful Strike",

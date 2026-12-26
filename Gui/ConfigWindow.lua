@@ -1311,7 +1311,7 @@ local PLUGIN_PAGES = {
 		{"BigWigsRange", "Combat log range"},
 		{"BigWigsBossRecords", "Boss records"},
 	}},
-	{id = "pvp", label = "Battlegrounds", desc = "Battleground timer bars: battle start, Warsong Gulch and Arathi Basin.", members = {
+	{id = "pvp", label = "Battlegrounds", desc = "Timer bars for the battle start, Warsong Gulch, Arathi Basin and Alterac Valley.", members = {
 		{"BigWigsBattlegrounds", "Battlegrounds"},
 	}},
 }
@@ -1478,6 +1478,12 @@ local function PageRows(node)
 	return CleanHeaders(list)
 end
 
+-- Shown names and tooltips of the AceDB-2.0 profile options, whose own names are "Choose" and "Other".
+local PROFILE_TEXT = {
+	choose = {"Profile in use", "The settings profile this character uses."},
+	other = {"New profile", "Type a name and press Enter. The new profile starts with the default settings."},
+}
+
 -- Rows at the top of the Profiles page: the AceDB-2.0 profile options of the root table.
 local function ProfileRows()
 	local list = {}
@@ -1486,7 +1492,11 @@ local function ProfileRows()
 		if root[i].key == "profile" then
 			table.insert(list, MakeNode({type = "header", name = "Settings profile"}, "profileheader", nil))
 			local kids = Children(root[i])
-			for j = 1, table.getn(kids) do table.insert(list, kids[j]) end
+			for j = 1, table.getn(kids) do
+				local text = PROFILE_TEXT[kids[j].key]
+				if text then kids[j].opt.guiName, kids[j].opt.desc = text[1], text[2] end
+				table.insert(list, kids[j])
+			end
 			table.insert(list, MakeNode({type = "header", name = "Export and import"}, "exportheader", nil))
 		end
 	end

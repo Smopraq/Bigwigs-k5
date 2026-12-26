@@ -9,27 +9,27 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Gluth",
 
 	fear_cmd = "fear",
-	fear_name = "Fear Alert",
+	fear_name = "Fear alert",
 	fear_desc = "Warn for fear",
 	
 	mortalWound_cmd = "mortalWound",
-	mortalWound_name = "Mortal Wound Timer",
-	mortalWound_desc = "Timer for Mortal Wound stakcs on tanks",
+	mortalWound_name = "Mortal Wound timer",
+	mortalWound_desc = "Timer for Mortal Wound stacks on tanks",
 
 	frenzy_cmd = "frenzy",
-	frenzy_name = "Frenzy Alert",
+	frenzy_name = "Frenzy alert",
 	frenzy_desc = "Warn for frenzy",
 
 	enrage_cmd = "enrage",
-	enrage_name = "Enrage Timer",
+	enrage_name = "Enrage timer",
 	enrage_desc = "Warn for Enrage",
 
 	decimate_cmd = "decimate",
-	decimate_name = "Decimate Alert",
+	decimate_name = "Decimate alert",
 	decimate_desc = "Warn for Decimate",
 	
 	zombie_cmd = "zombie",
-	zombie_name = "Zombie Spawn",
+	zombie_name = "Zombie spawn",
 	zombie_desc = "Shows timer for zombies",
 
 	fear_trigger = "by Terrifying Roar.",

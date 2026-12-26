@@ -10,7 +10,7 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Monstrosity",
 	
 	lightningtotem_cmd = "lightningtotem",
-	lightningtotem_name = "Lightning Totem Alert",
+	lightningtotem_name = "Lightning Totem alert",
 	lightningtotem_desc = "Warn for Lightning Totem summon",
 	
 	lightningtotem_trigger = "Living Monstrosity begins to cast Lightning Totem",

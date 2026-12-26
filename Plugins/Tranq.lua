@@ -17,7 +17,7 @@ L:RegisterTranslations("enUS", function() return {
 	["%s's Tranq failed!"] = true,
 	["Tranq"] = true,
 	["Options for the tranq module."] = true,
-	["Toggle tranq bars on or off."] = true,
+	["Show bars for Tranquilizing Shot."] = true,
 	["Bars"] = true,
 } end)
 
@@ -37,7 +37,7 @@ BigWigsTranq.consoleOptions = {
 		[L["Bars"]] = {
 			type = "toggle",
 			name = L["Bars"],
-			desc = L["Toggle tranq bars on or off."],
+			desc = L["Show bars for Tranquilizing Shot."],
 			get = function() return BigWigsTranq.db.profile.bars end,
 			set = function(v)
 				BigWigsTranq.db.profile.bars = v

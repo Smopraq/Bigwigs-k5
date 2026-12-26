@@ -8,7 +8,7 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Magmadar",
 
 	panic_cmd = "panic",
-	panic_name = "Warn for Panic",
+	panic_name = "Panic alert",
 	panic_desc = "Warn when Magmadar casts Panic",
 
 	frenzy_cmd = "frenzy",

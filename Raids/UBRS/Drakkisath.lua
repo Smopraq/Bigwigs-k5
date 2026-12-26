@@ -25,11 +25,11 @@ L:RegisterTranslations("enUS", function() return {
 	adds_desc = "Announces dead Chromatic Elite Guards",
 	
 	icon_cmd = "icon",
-	icon_name = "Raid icon on Conflag players",
+	icon_name = "Raid icon on Conflagration",
 	icon_desc = "Place a raid icon on the player afflicted by Conflagration\n\n(Requires assistant or higher)",
 	
 	bigicon_cmd = "bigicon",
-	bigicon_name = "Big icon warnings",
+	bigicon_name = "Big icon alerts",
 	bigicon_desc = "Big icon warning if taking Conflag friendly fire or standing in Flamestrike",
 	
 	conflagSelf_cmd = "conflagSelf",

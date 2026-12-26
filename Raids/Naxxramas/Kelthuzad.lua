@@ -12,11 +12,11 @@ L:RegisterTranslations("enUS", function() return {
 	KELTHUZADCHAMBERLOCALIZEDLOLHAX = "Kel'Thuzad Chamber",
 
 	phase_cmd = "phase",
-	phase_name = "Phase Warnings",
+	phase_name = "Phase alert",
 	phase_desc = "Warn for phases.",
 	
 	icon_cmd = "icon",
-	icon_name = "Raid Icon on Detonate",
+	icon_name = "Raid icon on Detonate",
 	icon_desc = "Place Raid Icon on the Detonate Mana target.",
 
 	mindControl_cmd = "mindControl",
@@ -32,24 +32,24 @@ L:RegisterTranslations("enUS", function() return {
 	frostblast_desc = "Alerts when people get Frost Blasted.",
 
 	frostbolt_cmd = "frostbolt",
-	frostbolt_name = "Frostbolt Alert",
+	frostbolt_name = "Frostbolt alert",
 	frostbolt_desc = "Alerts about incoming Frostbolts",
 
 	detonate_cmd = "detonate",
-	detonate_name = "Detonate Mana Warning",
+	detonate_name = "Detonate Mana warning",
 	detonate_desc = "Warns about Detonate Mana soon.",
 
 
 	guardians_cmd = "guardians",
-	guardians_name = "Guardian Spawns",
+	guardians_name = "Guardian spawns",
 	guardians_desc = "Warn for incoming Icecrown Guardians in phase 3.",
 
 	addcount_cmd = "addcount",
-	addcount_name = "P1 Add counter",
+	addcount_name = "Phase 1 dead adds counter",
 	addcount_desc = "Counts number of killed adds in P1",
 	
 	proximity_cmd = "proximity",
-	proximity_name = "Proximity Warning",
+	proximity_name = "Proximity warning",
 	proximity_desc = "Show Proximity Warning Frame",
 
 	you = "You",

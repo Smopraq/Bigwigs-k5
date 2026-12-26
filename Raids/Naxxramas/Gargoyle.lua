@@ -10,7 +10,7 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Gargoyle",
 
 	stoneskin_cmd = "stoneskin",
-	stoneskin_name = "Stoneskin Alert",
+	stoneskin_name = "Stoneskin alert",
 	stoneskin_desc = "Warn for Stoneskin",
 
 	stoneskin_trigger = "strange noise",

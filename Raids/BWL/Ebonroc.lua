@@ -21,7 +21,7 @@ L:RegisterTranslations("enUS", function() return {
 	curse_desc = "Shows a timer bar and announces who gets Shadow of Ebonroc.",
 
 	bigicon_cmd = "bigicons",
-	bigicon_name = "Taunt for WingBuffet big icon alert",
+	bigicon_name = "Taunt for Wing Buffet big icon alert",
 	bigicon_desc = "Shows a big icon when you should taunt",
 	
 	wingbuffet_trigger = "Ebonroc begins to cast Wing Buffet.",	

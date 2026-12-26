@@ -23,23 +23,23 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Twins",
 
 	bug_cmd = "bug",
-	bug_name = "Exploding Bug Alert",
+	bug_name = "Exploding bug alert",
 	bug_desc = "Warn for exploding bugs",
 
 	teleport_cmd = "teleport",
-	teleport_name = "Teleport Alert",
+	teleport_name = "Teleport alert",
 	teleport_desc = "Warn for Teleport",
 
 	enrage_cmd = "enrage",
-	enrage_name = "Enrage Alert",
+	enrage_name = "Enrage alert",
 	enrage_desc = "Warn for Enrage",
 
 	heal_cmd = "heal",
-	heal_name = "Heal Alert",
+	heal_name = "Heal alert",
 	heal_desc = "Warn for Twins Healing",
 
 	blizzard_cmd = "blizzard",
-	blizzard_name = "Blizzard Warning",
+	blizzard_name = "Blizzard big icon alert",
 	blizzard_desc = "Shows an Icon if you are standing in a Blizzard",
 
 	porttrigger = "gains Twin Teleport.",

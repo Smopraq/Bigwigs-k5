@@ -30,19 +30,19 @@ L:RegisterTranslations("enUS", function() return {
 	mana_desc = "Shows timers for Ignite Mana and announce to dispel it",
 
 	icon_cmd = "icon",
-	icon_name = "Raid Icon on bomb",
+	icon_name = "Raid icon on bomb",
 	icon_desc = "Put a Raid Icon on the person who's the bomb. (Requires assistant or higher)",
 
 	announce_cmd = "whispers",
-	announce_name = "Whisper to Bomb targets",
-	announce_desc = "Sends a whisper to players targetted by Living Bomb. (Requires assistant or higher)",
+	announce_name = "Whisper the bomb",
+	announce_desc = "Sends a whisper to players targeted by Living Bomb. (Requires assistant or higher)",
 	
 	bigicon_cmd = "Bigicon",
 	bigicon_name = "Bomb on you big icon alert",
 	bigicon_desc = "Shows a big icon when you are the bomb",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Bomb RunAway sound alert",
+	sounds_name = "Bomb on you sound alert",
 	sounds_desc = "Sound effect when you are the bomb",	
 		
 	inferno_trigger = "Baron Geddon is afflicted by Inferno",

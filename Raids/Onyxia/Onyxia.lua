@@ -22,8 +22,8 @@ L:RegisterTranslations("enUS", function() return {
 	knockAway_desc = "Warn for Knock Away.",
 	
 	icon_cmd = "icon",
-	icon_name = "Raid Icon on Onyxia's target",
-	icon_desc = "Place a raid icon on Onyxia's targetted player.\n\n(Requires assistant or higher)",
+	icon_name = "Raid icon on Onyxia's target",
+	icon_desc = "Place a raid icon on Onyxia's targeted player.\n\n(Requires assistant or higher)",
 	
 	phase_cmd = "phase",
 	phase_name = "Phase",

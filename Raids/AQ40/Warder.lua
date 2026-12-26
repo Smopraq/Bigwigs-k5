@@ -26,7 +26,7 @@ L:RegisterTranslations("enUS", function() return {
 	dust_desc = "Shows Dust Cloud cd",
 
 	warnings_cmd = "warnings",
-	warnings_name = "Warning messages ",
+	warnings_name = "Messages",
 	warnings_desc = "Warning messages showing which 2 abilities current mob has",
 
 	fearTrigger = "Anubisath Warder begins to cast Fear.",

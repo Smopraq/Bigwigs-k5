@@ -452,6 +452,7 @@ BigWigsBars.consoleOptions = {
 				move = {
 					type = "toggle",
 					name = L["Move"],
+					guiName = "Move to a second anchor",
 					desc = L["Move bars that are emphasized to a second anchor."],
 					get = function() return BigWigsBars.db.profile.emphasizeMove end,
 					set = function(v) BigWigsBars.db.profile.emphasizeMove = v end,
@@ -486,7 +487,7 @@ BigWigsBars.consoleOptions = {
 				glowColor = {
 					type = "color",
 					name = "Glow color",
-					desc = "Color of the pulsing halo on emphasized bars (flash style Glow).",
+					desc = "Color of the highlight on emphasized bars. Red flash does not use it.",
 					order = 7,
 					get = function() local c = BigWigsBars.db.profile.glowColor return c[1], c[2], c[3] end,
 					set = function(r, g, b) setStyleOption("glowColor", {r, g, b}) end,

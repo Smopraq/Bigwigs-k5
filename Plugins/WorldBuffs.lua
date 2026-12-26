@@ -23,7 +23,7 @@ local L = AceLibrary("AceLocale-2.2"):new("BigWigsWorldBuffs")
 L:RegisterTranslations("enUS", function() return {
 	["WorldBuffs"] = true,
 	["Options for the WorldBuffs module."] = true,
-	["Toggle WorldBuffs bars on or off."] = true,
+	["Show bars for world buffs."] = true,
 	["Bars"] = true,
 
 	onyBuffTrigger = "brood mother * Onyxia * slain",
@@ -63,7 +63,7 @@ BigWigsWorldBuffs.consoleOptions = {
 		[L["Bars"]] = {
 			type = "toggle",
 			name = L["Bars"],
-			desc = L["Toggle WorldBuffs bars on or off."],
+			desc = L["Show bars for world buffs."],
 			get = function() return BigWigsWorldBuffs.db.profile.bars end,
 			set = function(v)
 				BigWigsWorldBuffs.db.profile.bars = v

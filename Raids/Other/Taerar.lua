@@ -42,7 +42,7 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Taerar",
 
 	noxious_cmd = "noxious",
-	noxious_name = "Noxious breath alert",
+	noxious_name = "Noxious Breath alert",
 	noxious_desc = "Warn for noxious breath",
 
 	fear_cmd = "fear",

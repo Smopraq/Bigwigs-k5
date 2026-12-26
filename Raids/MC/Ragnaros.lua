@@ -33,11 +33,11 @@ L:RegisterTranslations("enUS", function() return {
 	aoeknock_desc = "Warn for Wrath of Ragnaros knockback",
 
 	bigicon_cmd = "bigicon",
-	bigicon_name = "Alerts with Big Icons",
+	bigicon_name = "Big icon alerts",
 	bigicon_desc = "Shows a big icon when you are standing in the fire or knockback soon or knockback happened",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Knockback soon and happened sound alert",
+	sounds_name = "Knockback sound alert",
 	sounds_desc = "Sound effect for knockback",
 	
 	lava_cmd = "Lava",

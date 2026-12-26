@@ -34,15 +34,15 @@ L:RegisterTranslations("enUS", function() return {
 	shock_desc  = "Warn for Shadow Shock",
 
 	icon_cmd = "icon",
-	icon_name = "MC icon",
+	icon_name = "Raid icon on Mind Control",
 	icon_desc = "Place raid icon on the MC'd person (requires promoted or higher)",
 	
 	bigicon_cmd = "bigicon",
-	bigicon_name = "Sheep! big icon alert",
+	bigicon_name = "Sheep big icon alert",
 	bigicon_desc = "Shows a big icon when you should sheep",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Sheep! sound alert",
+	sounds_name = "Sheep sound alert",
 	sounds_desc = "Sound effect when you should sheep",
 	
 	curse_trigger = "afflicted by Lucifron",

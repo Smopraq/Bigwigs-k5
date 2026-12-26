@@ -14,15 +14,15 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "CaptainKromcrush",
 
 	retaliation_cmd = "retaliation",
-	retaliation_name = "Retaliation warnings",
+	retaliation_name = "Retaliation alert",
 	retaliation_desc = "Announces for his Retaliation ability",
 	
 	adds_cmd = "adds",
-	adds_name = "Adds warnings",
+	adds_name = "Adds alert",
 	adds_desc = "Announces when adds are summoned",
 	
 	fear_cmd = "fear",
-	fear_name = "Fear warnings",
+	fear_name = "Fear alert",
 	fear_desc = "Fear timer bars",
 	
 	fearTrigger = "afflicted by Intimidating Shout",

@@ -73,7 +73,7 @@ L:RegisterTranslations("enUS", function() return {
 	announce_desc = "Whispers players that stand in the Poison Cloud.\n\n(Requires assistant or higher)",
 
 	deathspecials_cmd = "deathspecials",
-	deathspecials_name = "Death Specials",
+	deathspecials_name = "Abilities at boss death",
 	deathspecials_desc = "Lets people know which boss has been killed and what special abilities they do.",
 
 	enrage_cmd = "enrage",

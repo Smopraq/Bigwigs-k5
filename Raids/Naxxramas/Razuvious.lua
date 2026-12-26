@@ -11,19 +11,19 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Razuvious",
 
 	shout_cmd = "shout",
-	shout_name = "Shout Alert",
+	shout_name = "Shout alert",
 	shout_desc = "Warn for disrupting shout",
 	
 	mc_cmd = "mc",
-	mc_name = "MC timer bars",
+	mc_name = "Mind Control timer bars",
 	mc_desc = "Shows Mind Control timer bars",
 
 	unbalance_cmd = "unbalancing",
-	unbalance_name = "Unbalancing Strike Alert",
+	unbalance_name = "Unbalancing Strike alert",
 	unbalance_desc = "Warn for Unbalancing Strike",
 
 	shieldwall_cmd = "shieldwall",
-	shieldwall_name = "Shield Wall Timer",
+	shieldwall_name = "Shield Wall timer",
 	shieldwall_desc = "Show timer for Shield Wall",
 
 	starttrigger1 = "stand and fight",

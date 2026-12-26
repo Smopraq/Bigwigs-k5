@@ -10,7 +10,7 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Sentinel",
 	
 	abilities_cmd = "abilities",
-	abilities_name = "Abilities Alert",
+	abilities_name = "Abilities alert",
 	abilities_desc = "Warn for Abilities",
 	
 	hittrigger = "Anubisath Sentinel hits you",

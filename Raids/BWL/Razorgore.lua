@@ -43,7 +43,7 @@ L:RegisterTranslations("enUS", function() return {
 	polymorph_desc = "Tells you who got polymorphed by Grethok the Controller and starts a clickable bar for easy selection.",
 
 	icon_cmd = "icon",
-	icon_name = "Raid Icon on Mind Control",
+	icon_name = "Raid icon on Mind Control",
 	icon_desc = "Place a raid icon on the mind controlled player for the duration of the debuff.\n\n(Requires assistant or higher)",
 	
 	start_trigger = "intruders * breached",

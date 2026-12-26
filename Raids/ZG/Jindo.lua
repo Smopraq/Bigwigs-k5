@@ -9,31 +9,31 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Jindo",
 
 	taunt_cmd = "taunt",
-	taunt_name = "Taunt Alert",
+	taunt_name = "Taunt alert",
 	taunt_desc = "Warns to taunt on hex",
 	
 	bigicon_cmd = "bigicon",
-	bigicon_name = "BigIcons Alert",
+	bigicon_name = "Big icon alerts",
 	bigicon_desc = "Big icons for totems, dispel, curse",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Sound Alerts",
+	sounds_name = "Sound alerts",
 	sounds_desc = "Sound alert on totems, hex, curse",
 	
 	brainwash_cmd = "brainwash",
-	brainwash_name = "Brain Wash Totem Alert",
+	brainwash_name = "Brain Wash Totem alert",
 	brainwash_desc = "Warn when Jin'do summons Brain Wash Totems.",
 
 	healingward_cmd = "healingward",
-	healingward_name = "Healing Totem Alert",
+	healingward_name = "Healing Totem alert",
 	healingward_desc = "Warn when Jin'do summons Powerful Healing Wards.",
 
 	curse_cmd = "curse",
-	curse_name = "Curse Alert",
+	curse_name = "Curse alert",
 	curse_desc = "Warn when players get Delusions of Jin'do.",
 
 	hex_cmd = "hex",
-	hex_name = "Hex Alert",
+	hex_name = "Hex alert",
 	hex_desc = "Warn when players get Hex.",
 
 	icon_cmd = "icon",

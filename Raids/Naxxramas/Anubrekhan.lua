@@ -10,15 +10,15 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Anubrekhan",
 
 	locust_cmd = "locust",
-	locust_name = "Locust Swarm Alert",
+	locust_name = "Locust Swarm alert",
 	locust_desc = "Warn for Locust Swarm",
 
 	enrage_cmd = "enrage",
-	enrage_name = "Crypt Guard Enrage Alert",
+	enrage_name = "Crypt Guard Enrage alert",
 	enrage_desc = "Warn for Enrage",
 
 	impale_cmd = "impale",
-	impale_name = "Impale Alert",
+	impale_name = "Impale alert",
 	impale_desc = "Warns for Impale",
 	
 	corpseScarab_cmd = "corpseScarab",

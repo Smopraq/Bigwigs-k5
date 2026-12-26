@@ -61,7 +61,7 @@ L:RegisterTranslations("enUS", function() return {
 	whirlwind_desc = "Timers and bars for Whirlwinds.",
 	
 	knockback_cmd = "knockback",
-	knockback_name = "Knockback Alert",
+	knockback_name = "Knockback alert",
 	knockback_desc = "Warn for knockback",
 } end )
 

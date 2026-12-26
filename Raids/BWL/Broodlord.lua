@@ -38,8 +38,8 @@ L:RegisterTranslations("enUS", function() return {
 	bw_desc = "Shows a bar with the earliest and the latest moment of the next Blast Wave (13 to 27 seconds after the last one).",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Blastwave over sound alert",
-	sounds_desc = "Sound effect when blastwave happenned",
+	sounds_name = "Blast Wave over sound alert",
+	sounds_desc = "Sound effect after a Blast Wave",
 	
 	engage_trigger = "none of your kind * here",
 	

@@ -83,7 +83,7 @@ L:RegisterTranslations("enUS", function() return {
 	twisted_bar = "%s: Twisted Reflection",
 
 	supreme_cmd = "supreme",
-	supreme_name = "Supreme Alert",
+	supreme_name = "Supreme alert",
 	supreme_desc = "Warn for Supreme Mode.",
 
 	voidbolt_cmd = "voidbolt",
@@ -103,7 +103,7 @@ L:RegisterTranslations("enUS", function() return {
 	twistedreflection_desc = "Warn when people get the debuff that heals the boss for 25000 HP each time it hits them.",
 
 	puticon_cmd = "puticon",
-	puticon_name = "Raid Icon on Mark target",
+	puticon_name = "Raid icon on Mark of Kazzak",
 	puticon_desc = "Put a Raid Icon on the person who got Mark of Kazzak.\n\n(Requires assistant or higher)",
 } end )
 ------------------------------

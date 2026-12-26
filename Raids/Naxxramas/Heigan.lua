@@ -9,20 +9,20 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Heigan",
 
 	teleport_cmd = "teleport",
-	teleport_name = "Teleport Alert",
+	teleport_name = "Teleport alert",
 	teleport_desc = "Warn for Teleports.",
 
 
 	disease_cmd = "disease",
-	disease_name = "Decrepit Fever Alert",
+	disease_name = "Decrepit Fever alert",
 	disease_desc = "Warn for Decrepit Fever",
 
 	erruption_cmd = "erruption",
-	erruption_name = "Erruption Alert",
-	erruption_desc = "Warn for Erruption",
+	erruption_name = "Eruption alert",
+	erruption_desc = "Warn for Eruption",
 	
 	manaburn_cmd = "manaburn",
-	manaburn_name = "Mana Burn Alert",
+	manaburn_name = "Mana Burn alert",
 	manaburn_desc = "Warn for Mana Burn",
 
 	starttrigger = "you are mine now",

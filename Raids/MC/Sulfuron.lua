@@ -13,7 +13,7 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Sulfuron",
 
 	knockback_cmd = "knockback",
-	knockback_name = "Hand of Ragnaros announce",
+	knockback_name = "Hand of Ragnaros alert",
 	knockback_desc = "Show timer for knockbacks",
 
 	heal_cmd = "heal",

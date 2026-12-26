@@ -10,11 +10,11 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Guardian",
 
 	summon_cmd = "summon",
-	summon_name = "Summon Alert",
+	summon_name = "Summon alert",
 	summon_desc = "Warn for summoned adds",
 
 	reflect_cmd = "reflect",
-	reflect_name = "Spell reflect alert",
+	reflect_name = "Spell Reflect alert",
 	reflect_desc = "Shows bars for which reflect the Guardian has",
 	
 	plagueyou_cmd = "plagueyou",
@@ -26,27 +26,27 @@ L:RegisterTranslations("enUS", function() return {
 	plagueother_desc = "Warn for plague on others",
 	
 	thunderclap_cmd = "thunderclap",
-	thunderclap_name = "Thunderclap Alert",
+	thunderclap_name = "Thunderclap alert",
 	thunderclap_desc = "Warn for Thunderclap",
 	
 	shadowstorm_cmd = "shadowstorm",
-	shadowstorm_name = "Shadowstorm Alert",
+	shadowstorm_name = "Shadowstorm alert",
 	shadowstorm_desc = "Warn for Shadowstorm",
 	
 	icon_cmd = "icon",
-	icon_name = "Place icon",
+	icon_name = "Raid icon on plagued player",
 	icon_desc = "Place raid icon on the last plagued person (requires promoted or higher)",
 
 	explode_cmd = "explode",
-	explode_name = "Explode Alert",
+	explode_name = "Explosion alert",
 	explode_desc = "Warn for incoming explosion",
 
 	enrage_cmd = "enrage",
-	enrage_name = "Enrage Alert",
+	enrage_name = "Enrage alert",
 	enrage_desc = "Warn for enrage",
 	
 	meteor_cmd = "meteor",
-	meteor_name = "Meteor Alert",
+	meteor_name = "Meteor alert",
 	meteor_desc = "Warn for meteor",
 	
 	sharefwarn = "Shadow & Frost reflect",

@@ -153,6 +153,7 @@ BigWigsVersionQuery.consoleOptions = {
 		popup = {
 			type = "toggle",
 			name = L["Show popup"],
+			guiName = "Popup when outdated",
 			desc = L["Show popup warning on out of date version"],
 			order = 12,
 			get = function() return BigWigsVersionQuery.db.profile.popup end,

@@ -271,6 +271,7 @@ BigWigsBossBlock.consoleOptions = {
 			type = "toggle",
 			order = 101,
 			name = L["Suppress Raid Chat"],
+			guiName = "Suppress raid chat",
 			desc = L["Suppress messages in the raid channel."],
 			get = function() return BigWigsBossBlock.db.profile.hideraidchat end,
 			set = function(v) BigWigsBossBlock.db.profile.hideraidchat = v end,

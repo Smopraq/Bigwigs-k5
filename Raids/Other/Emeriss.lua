@@ -39,15 +39,15 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Emeriss",
 
 	noxious_cmd = "noxious",
-	noxious_name = "Noxious breath alert",
+	noxious_name = "Noxious Breath alert",
 	noxious_desc = "Warn for noxious breath",
 
 	volatileyou_cmd = "volatileyou",
-	volatileyou_name = "Voltile infection on you alert",
+	volatileyou_name = "Volatile Infection on you alert",
 	volatileyou_desc = "Warn for volatile infection on you",
 
 	volatileother_cmd = "volatileother",
-	volatileother_name = "Volatile infection on others alert",
+	volatileother_name = "Volatile Infection on others alert",
 	volatileother_desc = "Warn for volatile infection on others",
 
 	volatile_trigger = "^([^%s]+) ([^%s]+) afflicted by Volatile Infection",

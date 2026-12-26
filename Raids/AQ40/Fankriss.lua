@@ -18,7 +18,7 @@ L:RegisterTranslations("enUS", function() return {
 	worm_desc = "Warn for Incoming Worms",
 	
 	wound_cmd = "wound",
-	wound_name = "Wound 5 stacks alerts",
+	wound_name = "5 Wound stacks alert",
 	wound_desc = "Alert for 5 stacks of Wound",
 	
 	sounds_cmd = "sounds",
@@ -26,11 +26,11 @@ L:RegisterTranslations("enUS", function() return {
 	sounds_desc = "Sound effect when you have too many stacks",
 	
 	taunt_cmd = "taunt",
-	taunt_name = "Big icon for taunt alert",
+	taunt_name = "Taunt big icon alert",
 	taunt_desc = "Shows a big icon when you should taunt.",
 	
 	entangle_cmd = "entangle",
-	entangle_name = "Entangle Alert",
+	entangle_name = "Entangle alert",
 	entangle_desc = "Warn for Entangle and incoming Bugs",
 	
 	wound_trigger = "(.+) (.+) afflicted by Mortal Wound %(5%)",

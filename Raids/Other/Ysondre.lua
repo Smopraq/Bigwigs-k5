@@ -37,7 +37,7 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Ysondre",
 
 	noxious_cmd = "noxious",
-	noxious_name = "Noxious breath alert",
+	noxious_name = "Noxious Breath alert",
 	noxious_desc = "Warn for noxious breath",
 
 	engage_trigger = "strands of life * severed",

@@ -5,11 +5,11 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Gothik",
 
 	room_cmd = "room",
-	room_name = "Room Arrival Warnings",
+	room_name = "Room arrival warnings",
 	room_desc = "Warn for Gothik's arrival",
 
 	add_cmd = "add",
-	add_name = "Add Warnings",
+	add_name = "Adds alert",
 	add_desc = "Warn for adds",
 	
 	shackle_cmd = "shackle",
@@ -17,7 +17,7 @@ L:RegisterTranslations("enUS", function() return {
 	shackle_desc = "Timer bars for Shackle Undead on adds",
 
 	adddeath_cmd = "adddeath",
-	adddeath_name = "Add Death Alert",
+	adddeath_name = "Dead adds alert",
 	adddeath_desc = "Alerts when an add dies.",
 
 	disabletrigger = "i am undone",

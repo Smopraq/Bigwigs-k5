@@ -20,7 +20,7 @@ L:RegisterTranslations("enUS", function() return {
 	shadowflame_desc = "Warn for Shadow Flame",
 
 	fear_cmd = "fear",
-	fear_name = "Warn for Fear",
+	fear_name = "Fear alert",
 	fear_desc = "Warn when Nefarian casts AoE Fear",
 
 	volley_cmd = "volley",
@@ -28,7 +28,7 @@ L:RegisterTranslations("enUS", function() return {
 	volley_desc = "Phase 1: warn for Lord Victor Nefarius' Shadow Bolt Volley and show a bar for the next one (log data, 16.5 to 23.5 s).",
 
 	icon_cmd = "icon",
-	icon_name = "MC icon",
+	icon_name = "Raid icon on Mind Control",
 	icon_desc = "Place raid icon on the MC'd person (requires promoted or higher)",
 	
 	classcall_cmd = "classcall",
@@ -36,23 +36,23 @@ L:RegisterTranslations("enUS", function() return {
 	classcall_desc = "Warn for Class Calls",
 
 	otherwarn_cmd = "otherwarn",
-	otherwarn_name = "Other alerts",
+	otherwarn_name = "Landing and Zerg alerts",
 	otherwarn_desc = "Landing and Zerg warnings",
 
 	curse_cmd = "curse",
-	curse_name = "Veil Of Shadow",
+	curse_name = "Veil of Shadow",
 	curse_desc = "Shows a timer bar for Veil Of Shadow.",
 
 	mc_cmd = "mc",
-	mc_name = "Mind Control Alert",
+	mc_name = "Mind Control alert",
 	mc_desc = "Warn for Mind Control",
 	
 	bigicon_cmd = "bigicon",
-	bigicon_name = "BigIcon alert for Sheep on MC and Fear",
+	bigicon_name = "Big icon for Mind Control and Fear",
 	bigicon_desc = "Shows a big icon to Sheep on MC and when Fear is cast",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Sheep! sound alert",
+	sounds_name = "Sheep sound alert",
 	sounds_desc = "Sound effect when you should sheep",
 
 	engage_trigger = "let * games begin",

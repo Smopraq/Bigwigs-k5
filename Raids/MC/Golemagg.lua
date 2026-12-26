@@ -9,11 +9,11 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Golemagg",
 
 	enraged_cmd = "enraged",
-	enraged_name = "Announce boss Enrage",
+	enraged_name = "Enrage alert",
 	enraged_desc = "Lets you know when boss hits harder",
 
 	earthquake_cmd = "earthquake",
-	earthquake_name = "Earthquake announce",
+	earthquake_name = "Earthquake alert",
 	earthquake_desc = "Announces when it's time for melees to back off",
 
 	magma_cmd = "magma",

@@ -10,7 +10,7 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Champion",
 
 	fear_cmd = "fear",
-	fear_name = "Intimidating Shout Alert",
+	fear_name = "Intimidating Shout alert",
 	fear_desc = "Warn for Intimidating Shout",
 	
 	fear_trigger = "afflicted by Intimidating Shout",

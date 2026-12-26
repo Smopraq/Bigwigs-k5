@@ -126,6 +126,7 @@ BigWigsSound.consoleOptions = {
 			type = "toggle",
 			name = L["Sounds"],
 			desc = L["Toggle sounds on or off."],
+			order = 1,
 			get = function() return BigWigsSound.db.profile.sound end,
 			set = function(v)
 				BigWigsSound.db.profile.sound = v
@@ -135,7 +136,9 @@ BigWigsSound.consoleOptions = {
 		[L["default"]] = {
 			type = "toggle",
 			name = L["Default only"],
+			guiName = "Default sound only",
 			desc = L["Use only the default sound."],
+			order = 2,
 			get = function() return BigWigsSound.db.profile.defaultonly end,
 			set = function(v) BigWigsSound.db.profile.defaultonly = v end,
 		},
@@ -143,6 +146,7 @@ BigWigsSound.consoleOptions = {
 			type = "text",
 			name = L["Victory sound"],
 			desc = L["The sound played when a boss dies."],
+			order = 3,
 			validate = victorySounds,
 			get = function() return BigWigsSound.db.profile.victory end,
 			set = function(v) BigWigsSound.db.profile.victory = v end,

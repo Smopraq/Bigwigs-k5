@@ -9,11 +9,11 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Ossirian",
 	
 	bigicon_cmd = "bigicon",
-	bigicon_name = "Big icon warnings signs",
+	bigicon_name = "Big icon alerts",
 	bigicon_desc = "Big warning signs for Sandstorm, Weakness and Shaman's grounding totem",
 	
 	warstomp_cmd = "warstomp",
-	warstomp_name = "Warstomp bars",
+	warstomp_name = "War Stomp bars",
 	warstomp_desc = "Timers for Ossirian's Warstomp ability",
 	
 	cyclone_cmd = "cyclone",
@@ -21,7 +21,7 @@ L:RegisterTranslations("enUS", function() return {
 	cyclone_desc = "Timers for Ossirian's Cyclone ability",
 	
 	sandstorm_cmd = "sandstorm",
-	sandstorm_name = "Sand tornado damage warning",
+	sandstorm_name = "Sand tornado damage alert",
 	sandstorm_desc = "Warn if you are taking damage from a Sand tornado",
 	
 	crystal_cmd = "crystal",
@@ -29,7 +29,7 @@ L:RegisterTranslations("enUS", function() return {
 	crystal_desc = "Warns who clicked a crystal",
 	
 	supreme_cmd = "supreme",
-	supreme_name = "Supreme Alert",
+	supreme_name = "Supreme alert",
 	supreme_desc = "Warn for Supreme Mode",
 	
 	weakness_cmd = "weakness",

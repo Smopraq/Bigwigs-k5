@@ -9,27 +9,27 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Jeklik",
 
 	phase_cmd = "phase",
-	phase_name = "Phase Notification",
+	phase_name = "Phase alert",
 	phase_desc = "Announces the boss' phase transition",
 
 	heal_cmd = "heal",
-	heal_name = "Heal Alert",
+	heal_name = "Heal alert",
 	heal_desc = "Warn for healing",
 
 	flay_cmd = "flay",
-	flay_name = "Mind Flay Alert",
+	flay_name = "Mind Flay alert",
 	flay_desc = "Warn for casting Mind Flay",
 
 	fear_cmd = "fear",
-	fear_name = "Fear Alert",
+	fear_name = "Fear alert",
 	fear_desc = "Warn for boss' fear\n\n(Disclaimer: timers vary a lot, usually fear will happen within 10s after the fear bar ends)",
 
 	bomb_cmd = "bomb",
-	bomb_name = "Bomb Bat Alert",
+	bomb_name = "Bomb Bat alert",
 	bomb_desc = "Warn for Bomb Bats",
 
 	swarm_cmd = "swarm",
-	swarm_name = "Bat Swarm Alert",
+	swarm_name = "Bat Swarm alert",
 	swarm_desc = "Warn for Bat swarms",
 
 	bigicon_cmd = "bigicon",
@@ -37,11 +37,11 @@ L:RegisterTranslations("enUS", function() return {
 	bigicon_desc = "Shows a big icon when you are standing in the fire, need to interrupt or need to decurse",
 	
 	silence_cmd = "silence",
-	silence_name = "Timers for silence and silenced",
+	silence_name = "Silence timers",
 	silence_desc = "Shows timer bars for the boss' silence cooldown and for people silenced",
 	
 	curse_cmd = "curse",
-	curse_name = "Need to decurse alert",
+	curse_name = "Decurse alert",
 	curse_desc = "Warns you when you need to decurse",
 
 	fire_cmd = "fire",

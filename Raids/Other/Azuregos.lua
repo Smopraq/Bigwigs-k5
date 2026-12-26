@@ -32,11 +32,11 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Azuregos",
 
 	teleport_cmd = "teleport",
-	teleport_name = "Teleport Alert",
+	teleport_name = "Teleport alert",
 	teleport_desc = "Warn for teleport",
 
 	shield_cmd = "shield",
-	shield_name = "Shield Alert",
+	shield_name = "Shield alert",
 	shield_desc = "Warn for shield",
 
 	teleport_trigger = "come * little ones",

@@ -9,31 +9,31 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Ouro",
 
 	sweep_cmd = "sweep",
-	sweep_name = "Sweep Alert",
+	sweep_name = "Sweep alert",
 	sweep_desc = "Warn for Sweeps",
 	
 	popcorn_cmd = "popcorn",
-	popcorn_name = "Popcorn Alert",
+	popcorn_name = "Popcorn alert",
 	popcorn_desc = "Warns when you take damage from Popcorn",
 	
 	bigicon_cmd = "bigicon",
-	bigicon_name = "BigIcon Alerts",
-	bigicon_desc = "BigIcon Alert for Sweep, Submerge, Emerge, Popcorn",
+	bigicon_name = "Big icon alerts",
+	bigicon_desc = "Shows a big icon for Sweep, Submerge, Emerge, Popcorn",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Sound Alerts",
+	sounds_name = "Sound alerts",
 	sounds_desc = "Sound Alert for Sweep, Submerge, Emerge, Popcorn",
 
 	sandblast_cmd = "sandblast",
-	sandblast_name = "Sandblast Alert",
+	sandblast_name = "Sandblast alert",
 	sandblast_desc = "Warn for Sandblasts",
 
 	emerge_cmd = "emerge",
-	emerge_name = "Emerge Alert",
+	emerge_name = "Emerge alert",
 	emerge_desc = "Warn for Emerge",
 
 	submerge_cmd = "submerge",
-	submerge_name = "Submerge Alert",
+	submerge_name = "Submerge alert",
 	submerge_desc = "Warn for Submerge",
 
 	berserk_cmd = "berserk",

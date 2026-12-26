@@ -23,7 +23,7 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "SuppressionRoom",
 
 	respawn_cmd = "respawn",
-	respawn_name = "Respawn Timers",
+	respawn_name = "Respawn timers",
 	respawn_desc = "Shows a 10 minute bar for each Death Talon Hatcher and Blackwing Taskmaster you kill; they respawn until Broodlord Lashlayer is dead.",
 
 	rogue_cmd = "rogue",
@@ -31,7 +31,7 @@ L:RegisterTranslations("enUS", function() return {
 	rogue_desc = "Rogues only: shows an attention message when a Suppression Device is armed (the Suppression Aura hits 3 or more players).",
 
 	whisper_cmd = "whisper",
-	whisper_name = "Whisper Rogues",
+	whisper_name = "Whisper rogues",
 	whisper_desc = "When a Suppression Device is armed (the Suppression Aura hits 3 or more players), whispers every rogue in the raid once that a trap needs disarming.",
 
 	trigger_other = "^(.+) (.+) afflicted by Suppression Aura",

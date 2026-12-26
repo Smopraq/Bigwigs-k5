@@ -10,7 +10,7 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "deathknightCaptain",
 	
 	whirlwind_cmd = "whirlwind",
-	whirlwind_name = "Whirlwind Alert",
+	whirlwind_name = "Whirlwind alert",
 	whirlwind_desc = "Warn for Whirlwind",
 	
 	whirlwind_trigger = "Deathknight Captain gains Whirlwind.",

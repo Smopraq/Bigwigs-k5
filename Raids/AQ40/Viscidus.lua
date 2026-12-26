@@ -13,19 +13,19 @@ local module, L = BigWigs:ModuleDeclaration("Viscidus", "Ahn'Qiraj")
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Viscidus",
 	volley_cmd = "volley",
-	volley_name = "Poison Volley Alert",
+	volley_name = "Poison Volley alert",
 	volley_desc = "Warn for Poison Volley",
 
 	toxinyou_cmd = "toxinyou",
-	toxinyou_name = "Toxin Cloud on You Alert",
+	toxinyou_name = "Toxin Cloud on you alert",
 	toxinyou_desc = "Warn if you are standing in a toxin cloud",
 
 	toxinother_cmd = "toxinother",
-	toxinother_name = "Toxin Cloud on Others Alert",
+	toxinother_name = "Toxin Cloud on others alert",
 	toxinother_desc = "Warn if others are standing in a toxin cloud",
 
 	freeze_cmd = "freeze",
-	freeze_name = "Freezing States Alert",
+	freeze_name = "Freezing states alert",
 	freeze_desc = "Warn for the different frozen states",
 
 	slow_trigger 	= "begins to slow",

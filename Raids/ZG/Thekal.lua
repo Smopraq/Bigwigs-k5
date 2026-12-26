@@ -74,7 +74,7 @@ L:RegisterTranslations("enUS", function() return {
 	disarm_desc = "Warn for Zealot Lor'Khan's disarm.",
 
 	cleave_cmd = "cleave",
-	cleave_name = "Mortal Cleave notifications",
+	cleave_name = "Mortal Cleave alert",
 	cleave_desc = "Shows who has Mortal Strike-type debuff.",
 
 	punch_cmd = "punch",
@@ -86,7 +86,7 @@ L:RegisterTranslations("enUS", function() return {
 	tigers_desc = "Warn for incoming tigers.",
 
 	frenzy_cmd = "frenzy",
-	frenzy_name = "Frenzy announce",
+	frenzy_name = "Frenzy alert",
 	frenzy_desc = "Warn when High Priest Thekal goes into a frenzy.",
 
 	enraged_cmd = "enraged",
@@ -94,7 +94,7 @@ L:RegisterTranslations("enUS", function() return {
 	enraged_desc = "Lets you know when the boss is enraged.",
 
 	phase_cmd = "phase",
-	phase_name = "Phase notification",
+	phase_name = "Phase alert",
 	phase_desc = "Announces the boss' phase transitions.",
 	
 	star = "High Priest Thekal",

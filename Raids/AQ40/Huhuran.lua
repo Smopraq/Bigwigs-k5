@@ -9,19 +9,19 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Huhuran",
 
 	wyvern_cmd = "wyvern",
-	wyvern_name = "Wyvern Sting Alert",
+	wyvern_name = "Wyvern Sting alert",
 	wyvern_desc = "Warn for Wyvern Sting",
 
 	frenzy_cmd = "frenzy",
-	frenzy_name = "Frenzy Alert",
+	frenzy_name = "Frenzy alert",
 	frenzy_desc = "Warn for Frenzy",
 
 	berserk_cmd = "berserk",
-	berserk_name = "Berserk Alert",
+	berserk_name = "Berserk alert",
 	berserk_desc = "Warn for Berserk",
 	
 	noxious_cmd = "noxious",
-	noxious_name = "Noxious Poison Alert",
+	noxious_name = "Noxious Poison alert",
 	noxious_desc = "Warn for Noxious Poison",
 
 	frenzygain_trigger = "Princess Huhuran gains Frenzy.",

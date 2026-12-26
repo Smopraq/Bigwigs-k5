@@ -21,7 +21,7 @@ L:RegisterTranslations("enUS", function() return {
 	breath_desc = "Warn for Breaths.",
 
 	breathcd_cmd = "breathcd",
-	breathcd_name = "Breath Voice Countdown",
+	breathcd_name = "Breath voice countdown",
 	breathcd_desc = "Voice warning for the Breaths.",
 
 	vulnerability_cmd = "vulnerability",

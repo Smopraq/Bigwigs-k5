@@ -32,15 +32,15 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Skeram",
 
 	mc_cmd = "mc",
-	mc_name = "Mind Control Alert",
+	mc_name = "Mind Control alert",
 	mc_desc = "Warn for Mind Control",
 
 	blink_cmd = "blink",
-	blink_name = "Teleport (blink) Alert",
+	blink_name = "Teleport alert",
 	blink_desc = "Warn when Skeram teleports to another platform. Each teleport resets his threat.",
 
 	ae_cmd = "ae",
-	ae_name = "Arcane Explosion Alert",
+	ae_name = "Arcane Explosion alert",
 	ae_desc = "Warn when Skeram begins to cast Arcane Explosion",
 
 	split_cmd = "split",

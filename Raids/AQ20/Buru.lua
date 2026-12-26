@@ -18,7 +18,7 @@ L:RegisterTranslations("enUS", function() return {
 	other_desc = "Warn when others are being watched",
 
 	icon_cmd = "icon",
-	icon_name = "Place icon",
+	icon_name = "Raid icon on watched player",
 	icon_desc = "Place raid icon on watched person (requires promoted or higher)",
 
 	watchtrigger = "sets eyes on (.+)",

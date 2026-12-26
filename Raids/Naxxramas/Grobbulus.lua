@@ -9,31 +9,31 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Grobbulus",
 
 	enrage_cmd = "enrage",
-	enrage_name = "Enrage Alert",
+	enrage_name = "Enrage alert",
 	enrage_desc = "Warn for Enrage",
 	
 	cloudDmg_cmd = "cloudDmg",
-	cloudDmg_name = "Standing in Poison Cloud Alert",
+	cloudDmg_name = "Standing in Poison Cloud alert",
 	cloudDmg_desc = "Warns you if you stand in the Poison Cloud",
 	
 	bigicon_cmd = "bigicon",
-	bigicon_name = "BigIcon Alerts for Poison Cloud",
+	bigicon_name = "Poison Cloud big icon alert",
 	bigicon_desc = "Warns on Poison Cloud cast and standing in it",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Sound Alert for Poison Cloud",
+	sounds_name = "Poison Cloud sound alert",
 	sounds_desc = "Warns when standing in poison cloud",
 
 	youinjected_cmd = "youinjected",
-	youinjected_name = "You're injected Alert",
+	youinjected_name = "You're injected alert",
 	youinjected_desc = "Warn when you're injected",
 
 	otherinjected_cmd = "otherinjected",
-	otherinjected_name = "Others injected Alert",
+	otherinjected_name = "Others injected alert",
 	otherinjected_desc = "Warn when others are injected",
 
 	icon_cmd = "icon",
-	icon_name = "Place Icon",
+	icon_name = "Raid icon on injected player",
 	icon_desc = "Place a skull icon on an injected person. (Requires promoted or higher)",
 
 	cloud_cmd = "cloud",

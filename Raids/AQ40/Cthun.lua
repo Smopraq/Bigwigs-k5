@@ -18,17 +18,17 @@ L:RegisterTranslations("enUS", function() return {
 	Unknown = "Unknown", -- Eye Beam on Unknown
 
 	gnpp_cmd = "gnpp",
-	gnpp_name = "GNPP Alert",
+	gnpp_name = "Nature Protection Potion alert",
 	gnpp_desc = "Warns to use GNPP",
 	
 	tentacle_cmd = "tentacle",
-	tentacle_name = "Tentacle Alert",
+	tentacle_name = "Tentacle alert",
 	tentacle_desc = "Warn for Tentacles",
 	tentacle	= "Small Eyes - 5 sec",
 	barTentacle	= "Small Eyes!",
 
 	glare_cmd = "glare",
-	glare_name = "Dark Glare Alert",
+	glare_name = "Dark Glare alert",
 	glare_desc = "Warn for Dark Glare",
 	
 	glare		= "Dark Glare!",
@@ -42,7 +42,7 @@ L:RegisterTranslations("enUS", function() return {
 	playersInStomach = "Players in Stomach",
 
 	giant_cmd = "giant",
-	giant_name = "Giant Eye Alert",
+	giant_name = "Giant Eye alert",
 	giant_desc = "Warn for Giant Eyes",
 	barGiant	= "Giant Eye!",
 	barGiantC	= "Giant Claw!",
@@ -51,7 +51,7 @@ L:RegisterTranslations("enUS", function() return {
 	gcdownwarn = "Giant Claw down!",
 
 	weakened_cmd = "weakened",
-	weakened_name = "Weakened Alert",
+	weakened_name = "Weakened alert",
 	weakened_desc = "Warn for Weakened State",
 	weakenedtrigger = "weakened",
 	weakened	= "C'Thun is weakened for 45 sec",
@@ -66,7 +66,7 @@ L:RegisterTranslations("enUS", function() return {
 	msgDigestiveAcid = "5 Acid Stacks",
 
 	sound_cmd = "sound",
-	sound_name = "Sound",
+	sound_name = "Proximity sound",
 	sound_desc = "Play sound on proximity.",
 	
 	tentacleName = "Flesh Tentacle",

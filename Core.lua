@@ -42,7 +42,7 @@ L:RegisterTranslations("enUS", function() return {
 	["Bosses"] = true,
 	["Options for boss modules."] = true,
 	["Options for bosses in %s."] = true, -- "Options for bosses in <zone>"
-	["Options for %s (r%s)."] = true,     -- "Options for <boss> (<revision>)"
+	["Options for %s."] = true,           -- "Options for <boss>"
 	["plugin"] = true,
 	["Plugins"] = true,
 	["Options for plugins."] = true,
@@ -106,7 +106,7 @@ L:RegisterTranslations("deDE", function() return {
 	["Bosses"] = "Bosse",
 	["Options for boss modules."] = "Optionen für Boss Module.",
 	["Options for bosses in %s."] = "Optionen für Bosse in %s.", -- "Options for bosses in <zone>"
-	["Options for %s (r%s)."] = "Optionen für %s (r%s).",     -- "Options for <boss> (<revision>)"
+	["Options for %s."] = "Optionen für %s.", -- "Options for <boss>"
 	-- ["plugin"] = true,
 	["Plugins"] = "Plugins",
 	["Options for plugins."] = "Optionen für Plugins.",
@@ -1086,7 +1086,6 @@ function BigWigs:RegisterModule(name, module)
 	-- Set up AceConsole
 	if module:IsBossModule() then
 		local cons
-		local revision = type(module.revision) == "number" and module.revision or -1
 		--self:Print(name .. " " .. module.bossSync .. " " .. module:ToString())
 		local L2 = AceLibrary("AceLocale-2.2"):new("BigWigs"..name)
 		if module.toggleoptions then
@@ -1094,7 +1093,7 @@ function BigWigs:RegisterModule(name, module)
 			cons = {
 				type = "group",
 				name = name,
-				desc = string.format(L["Options for %s (r%s)."], name, revision),
+				desc = string.format(L["Options for %s."], name),
 				args = {
 					[L["toggle"]] = {
 						type = "toggle",

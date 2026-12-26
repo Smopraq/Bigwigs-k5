@@ -23,11 +23,11 @@ L:RegisterTranslations("enUS", function() return {
 	return_bar = "Return",
 
 	vanish_cmd = "vanish",
-	vanish_name = "Vanish announce",
+	vanish_name = "Vanish alert",
 	vanish_desc = "Shows warnings for boss' Vanish.",
 
 	enraged_cmd = "enraged",
-	enraged_name = "Announce boss Enrage",
+	enraged_name = "Enrage alert",
 	enraged_desc = "Lets you know when boss hits harder.",
 } end )
 

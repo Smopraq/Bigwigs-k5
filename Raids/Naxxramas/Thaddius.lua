@@ -11,27 +11,27 @@ L:RegisterTranslations("enUS", function() return {
 	cmd = "Thaddius",
 	
 	bigicon_cmd = "bigicon",
-	bigicon_name = "BigIcon Magnetic Pull Alert",
-	bigicon_desc = "Warns adds tanks to taunt for Magnetic Pull with a BigIcon",
+	bigicon_name = "Magnetic Pull big icon alert",
+	bigicon_desc = "Warns adds tanks to taunt for Magnetic Pull with a big icon",
 	
 	sounds_cmd = "sounds",
-	sounds_name = "Sound Alert for Magnetic Pull",
+	sounds_name = "Magnetic Pull sound alert",
 	sounds_desc = "Warns adds tanks to taunt for Magnetic Pull with sound",
 
 	enrage_cmd = "enrage",
-	enrage_name = "Enrage Alert",
+	enrage_name = "Enrage alert",
 	enrage_desc = "Warn for Enrage",
 
 	phase_cmd = "phase",
-	phase_name = "Phase Alerts",
+	phase_name = "Phase alert",
 	phase_desc = "Warn for Phase transitions",
 
 	polarity_cmd = "polarity",
-	polarity_name = "Polarity Shift Alert",
+	polarity_name = "Polarity Shift alert",
 	polarity_desc = "Warn for polarity shifts",
 
 	power_cmd = "power",
-	power_name = "Power Surge Alert",
+	power_name = "Power Surge alert",
 	power_desc = "Warn for Stalagg's power surge",
 
 	addDeath_cmd = "addDeath",
@@ -39,11 +39,11 @@ L:RegisterTranslations("enUS", function() return {
 	addDeath_desc = "Alerts when an add dies.",
 
 	charge_cmd = "charge",
-	charge_name = "Charge Alert",
+	charge_name = "Charge alert",
 	charge_desc = "Warn about Positive/Negative charge for yourself only.",
 
 	magneticPull_cmd = "magneticPull",
-	magneticPull_name = "Magnetic Pull Alerts",
+	magneticPull_name = "Magnetic Pull alerts",
 	magneticPull_desc = "Warn about tank platform swaps.",
 
 	feugen = "Feugen",

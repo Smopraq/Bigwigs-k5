@@ -186,6 +186,8 @@ BigWigsRaidIcon.consoleOptions = {
 		[L["place"]] = {
 			type = "toggle",
 			name = L["Place Raid Icons"],
+			guiName = "Raid icons on players",
+			order = 1,
 			desc = L["Toggle placing of Raid Icons on players."],
 			get = function() return BigWigsRaidIcon.db.profile.place end,
 			set = function(v) BigWigsRaidIcon.db.profile.place = v end,
@@ -193,6 +195,8 @@ BigWigsRaidIcon.consoleOptions = {
 		[L["icon"]] = {
 			type = "text",
 			name = L["Set Icon"],
+			guiName = "Icon to use",
+			order = 2,
 			desc = L["Set which icon to place on players."],
 			get = function() return BigWigsRaidIcon.db.profile.icon end,
 			set = function(v) BigWigsRaidIcon.db.profile.icon = v end,
