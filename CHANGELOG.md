@@ -1,5 +1,12 @@
 # Changelog
 
+## Next version
+
+### Raid icons
+- New: a Mark button on the raid target bar, for the raid leader and assistants. The bar shows the boss with adds or the trash pack you are at, and Mark puts raid icons on those mobs. It works with automatic marking off, and in combat.
+- It knows the trash packs from Molten Core to Naxxramas. Your own trash list counts too.
+- The number of players targeting a mob is now above its icon.
+
 ## 3.0.9
 
 ### Boss timers

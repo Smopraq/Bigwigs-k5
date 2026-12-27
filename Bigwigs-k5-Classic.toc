@@ -80,6 +80,7 @@ Plugins\Res.lua
 Plugins\HealSender.lua
 Plugins\Pulltimer.lua
 Plugins\RaidIcon.lua
+Plugins\TrashPacks.lua
 Plugins\AddMarks.lua
 Plugins\RaidTargets.lua
 Plugins\RaidWarn.lua
