@@ -97,8 +97,9 @@ T.consoleOptions = {
 			type = "toggle", order = 1,
 			name = "Show the threat meter",
 			desc = "Show the panel while you are in a party or raid. Right-click the panel for these options.",
-			get = function() return T.db.profile.enabled end,
-			set = function(v) T.db.profile.enabled = v T:Refresh() end,
+			-- off while the panel is closed with its X, so one click brings it back at once (the saved option stays on)
+			get = function() return T.db.profile.enabled and not T.panelHidden end,
+			set = function(v) T.db.profile.enabled = v T.panelHidden = false T:Refresh() end,
 		},
 		panelHeader = {type = "header", order = 0.5, name = "Panel"},
 		rows = {
@@ -1586,8 +1587,9 @@ function T:SetupFrames()
 		KtmBorder(self)
 	end
 	f:SetAccent(S.COLOR.accent[1], S.COLOR.accent[2], S.COLOR.accent[3])
-	-- the X hides the panel until the next fight; only the "Show the threat meter" option turns it off for good
-	f.close = S.CloseButton(f, function() T.panelHidden = true T:Refresh() end)
+	-- the X hides the panel until the next fight or until "Show the threat meter" is switched on again; only that
+	-- option turns it off for good. S:Refresh: an open options window shows the switch as it is now.
+	f.close = S.CloseButton(f, function() T.panelHidden = true T:Refresh() S:Refresh() end)
 	-- master target, shown to the raid leader and assistants only (Title): lit while the shown mob is the raid's
 	-- master target; a click sets your target as the master target, no target or the master target clears it.
 	-- The label is centred on its own, so Title can make the button as wide as the label.
@@ -2533,7 +2535,10 @@ end
 
 function T:PLAYER_REGEN_DISABLED()
 	active = true
-	self.panelHidden = false -- a new fight shows the panel again after its X (not saved; the option is the off switch)
+	if self.panelHidden then -- a new fight shows the panel again after its X (not saved; the option is the off switch)
+		self.panelHidden = false
+		BigWigsK5Config:Refresh()
+	end
 	Wipe(hurt)
 	lastHolder = nil
 	warned = false
