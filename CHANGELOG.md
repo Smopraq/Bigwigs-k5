@@ -38,6 +38,7 @@
 
 ### Options window
 - New look, and no more scrolling.
+- New: hold Ctrl and scroll the mouse wheel over the window to make it bigger or smaller. Big Wigs remembers the size.
 - A raid opens on a boss, with its other bosses in a list next to it.
 - Bars & colors shows sample bars that change along with your settings. The new Oldskool skin gives you the look of the original BigWigs.
 - "Raid tools" is split into Raid marks, Panels, Raid timers and Group checks. Threat options, colors and profiles each have their own place.

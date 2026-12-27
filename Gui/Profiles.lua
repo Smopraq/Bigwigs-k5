@@ -255,6 +255,15 @@ function P:Attach(parent)
 	scroll:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -28, 8)
 	scroll:Show()
 	BigWigsK5Config.FlatScrollBar("BigWigsK5ProfileScroll")
+	-- Ctrl + mouse wheel changes the window size here too; without Ctrl the text box scrolls as before.
+	local wheel = scroll:GetScript("OnMouseWheel")
+	scroll:SetScript("OnMouseWheel", function(a1, a2, a3)
+		if IsControlKeyDown() then
+			BigWigsK5Config:Wheel(a2 or arg1)
+		elseif wheel then
+			wheel(a1, a2, a3)
+		end
+	end)
 	-- Fixed width: the content area is 546 wide (Gui\ConfigWindow.lua CONTENT_W).
 	edit:SetWidth(500)
 	edit:SetScript("OnEscapePressed", function() edit:ClearFocus() end)
