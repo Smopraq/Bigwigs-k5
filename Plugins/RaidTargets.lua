@@ -33,7 +33,8 @@
 --
 -- The strip under the icons, for the raid leader and the assistants in a raid: the boss with adds or the trash pack
 -- the raid is at, the mobs that get an icon, and the Mark button that starts the marking by hand. What is detected and
--- the marking itself are in Plugins\AddMarks.lua (Detect, MarkNow). The button is a plain one: it works in combat.
+-- the marking itself are in Plugins\AddMarks.lua (Detect, Press). While it marks the button says "Marking", and a click
+-- stops it. The button is a plain one: it works in combat.
 -- Lua 5.0 syntax only (no "#", no "...", no "%" operator).
 
 local Compat = BigWigsK5Compat
@@ -676,26 +677,23 @@ function M:SetupStrip()
 	-- a fixed width and height keep each text on one line; the tooltip of the button has all the names
 	s.title = S.Text(s, GameFontHighlight)
 	s.title:SetPoint("TOPLEFT", s, "TOPLEFT", 8, -4)
-	s.title:SetWidth(8 * CELL_W + 7 * CELL_GAP - 76)
+	s.title:SetWidth(8 * CELL_W + 7 * CELL_GAP - 82)
 	s.title:SetHeight(14)
 	s.mobs = S.Text(s, GameFontHighlightSmall)
 	s.mobs:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", 8, 5)
-	s.mobs:SetWidth(8 * CELL_W + 7 * CELL_GAP - 76)
+	s.mobs:SetWidth(8 * CELL_W + 7 * CELL_GAP - 82)
 	s.mobs:SetHeight(12)
-	s.on = S.Text(s, GameFontHighlightSmall)
-	s.on:SetPoint("RIGHT", s, "RIGHT", -12, 0)
-	s.on:SetText("Marking")
 	local function Click()
 		if demo or not BigWigsAddMarks then return end
-		BigWigsAddMarks:MarkNow()
+		BigWigsAddMarks:Press()
 		M:Refresh()
 	end
-	s.button = S.WindowButton(s, 54, 24, "Mark", "accent")
+	s.button = S.WindowButton(s, 62, 24, "Mark", "accent")
 	s.button:SetPoint("RIGHT", s, "RIGHT", -6, 0)
 	s.button:SetScript("OnClick", Click)
 	-- Oldskool skin: the game's red button
 	s.oldbutton = CreateFrame("Button", "BigWigsRaidTargetsMark", s, "UIPanelButtonTemplate")
-	s.oldbutton:SetWidth(54)
+	s.oldbutton:SetWidth(62)
 	s.oldbutton:SetHeight(24)
 	s.oldbutton:SetPoint("RIGHT", s, "RIGHT", -6, 0)
 	s.oldbutton:SetText("Mark")
@@ -707,11 +705,11 @@ end
 function M:PaintStrip()
 	local S = BigWigsK5Config
 	local old = S.Oldskool()
-	local found, marking
+	local found, marking, stop
 	if demo then
 		found = {title = "Trash pack", list = {"Molten Giant", "Molten Destroyer"}}
 	elseif Compat:GetRaidCount() > 0 and CanMark() and BigWigsAddMarks and BigWigs:IsModuleActive(BigWigsAddMarks) then
-		found, marking = BigWigsAddMarks:Detect()
+		found, marking, stop = BigWigsAddMarks:Detect()
 	else
 		strip:Hide()
 		if strip.old then strip.old:Hide() end
@@ -725,28 +723,24 @@ function M:PaintStrip()
 	if old then
 		strip.title:SetTextColor(1, 0.8, 0, dim)
 		strip.mobs:SetTextColor(1, 1, 1, dim)
-		strip.on:SetTextColor(1, 0.8, 0)
 	else
 		strip.title:SetTextColor(title[1], title[2], title[3], dim)
 		strip.mobs:SetTextColor(mobs[1] + 0.1, mobs[2] + 0.1, mobs[3] + 0.1, dim)
-		strip.on:SetTextColor(S.COLOR.accent[1], S.COLOR.accent[2], S.COLOR.accent[3])
 	end
 	S.Solid(strip.bg, S.COLOR.bg[1], S.COLOR.bg[2], S.COLOR.bg[3], found and 0.8 or 0.45)
 	if marking and not old then strip.run:Show() else strip.run:Hide() end
-	if marking then strip.on:Show() else strip.on:Hide() end
 	local button, other = strip.button, strip.oldbutton
 	if old then button, other = other, button end
 	other:Hide()
-	if marking then
-		button.k5hover = false -- its tooltip goes too
-		button:Hide()
-	else
-		button:Show()
-	end
+	button:Show()
+	-- the button never goes away: while it marks a click stops it, or starts it afresh when the automatic marking runs
+	strip.button.text:SetText(marking and "Marking" or "Mark")
+	strip.oldbutton:SetText(marking and "Marking" or "Mark")
 	button:SetAlpha(found and 1 or 0.35)
 	button:EnableMouse(found and not demo and true or false)
 	strip.button.tipTitle = found and found.title or nil
-	strip.button.tipText = found and "Puts raid icons on: " .. names .. "." or nil
+	strip.button.tipText = found and "Puts raid icons on: " .. names .. "."
+		.. (stop and " Click to stop." or marking and " Click to start over." or "") or nil
 	strip:SetAlpha(demo and not self.db.profile.enabled and 0.35 or 1)
 	strip:Show()
 	if strip.old then
