@@ -4,7 +4,8 @@ local controller = AceLibrary("Babble-Boss-2.2")["Grethok the Controller"]
 
 module.revision = 20041
 module.enabletrigger = {module.translatedName, controller}
-module.markmobs = {controller, "Blackwing Guardsman"}
+-- the two groups at the start, and the waves of phase 1 (names as in the combat log)
+module.markmobs = {controller, "Blackwing Guardsman", "Blackwing Mage", "Blackwing Legionnaire", "Death Talon Dragonspawn"}
 module.toggleoptions = {"phase", "mobs", "eggs", "polymorph", "mc", "icon", "orb", "fireballvolley", "conflagration", "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
