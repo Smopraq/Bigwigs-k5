@@ -11,6 +11,7 @@
 -- pulls aggro on the server (110% of the holder's threat in melee, 130% at range).
 -- Three more alerts, each off until switched on: "Aggro in 4s" (when you will pull aggro within 5 seconds at
 -- the current gains), a failed Taunt or Growl, and a Salvation check on a ready check (Alliance groups).
+-- "Unnoticed pulls" (off until switched on), for the raid leader and assistants: Plugins\ThreatPull.lua.
 -- In a party or raid the panel stays on screen the whole time, also without a fight or numbers (T:Stays, T:Idle).
 -- The title bar shows the mob and, after it, a signal icon for the kind of numbers on the panel (Signal, SetSignal).
 -- A right-click on the panel opens the options window on the Threat page (T:OpenOptions).
@@ -31,6 +32,7 @@ T.defaultDB = {
 	countdown = false, -- "Aggro in 4s": when you pull aggro at the current rates of gain (new key, starts off)
 	tauntFail = false, -- a failed Taunt or Growl: yours, and a group member's on your target (new key, starts off)
 	salvation = false, -- ready check, Alliance with a paladin: Salvation on tanks, and who has none (new key, starts off)
+	pullMsg = false, -- "Molten Giant is on Bob": a mob the leader and assistants have not targeted (Plugins\ThreatPull.lua)
 	log = false, -- record every raid boss fight (Plugins\ThreatLog.lua)
 	warnSound = true,
 	allMobs = false, -- one row per player and mob, for every mob (OmenClassic Overview)
@@ -43,6 +45,7 @@ T.defaultDB = {
 local Compat = BigWigsK5Compat
 local C = BigWigsK5ThreatCount
 local W = BigWigsK5ThreatWatch
+local P = BigWigsK5ThreatPull
 local PAD = 10
 local TITLE_H = 30
 local ROW_H = 16
@@ -156,6 +159,14 @@ T.consoleOptions = {
 			desc = "On a ready check, in an Alliance group with a paladin: lists in your chat who has Blessing of Salvation while in Defensive Stance, Bear Form or Righteous Fury, and who has no Salvation. Only for you, never sent to the raid.",
 			get = function() return T.db.profile.salvation end,
 			set = function(v) T.db.profile.salvation = v end,
+		},
+		pullHeader = {type = "header", order = 8, name = "Unnoticed pulls"},
+		pullMsg = {
+			type = "toggle", order = 8.1,
+			name = "Unnoticed pull alert",
+			desc = "Show \"Molten Giant is on Bob\" when an elite or boss in a raid zone fights a raid member and neither the raid leader nor an assistant has it targeted. Once per mob. Only the raid leader and assistants see it, never sent to the raid. Also works with the threat meter hidden.",
+			get = function() return T.db.profile.pullMsg end,
+			set = function(v) T.db.profile.pullMsg = v end,
 		},
 		warnHeader = {type = "header", order = 4.5, name = "Warnings"},
 		log = {
@@ -1300,6 +1311,7 @@ function T:OnDeath(msg)
 	if not mob then _, _, mob = string.find(text, "^(.+) is slain by .+!$") end
 	if mob and not roster[mob] then
 		deaths[C.Key(mob)] = GetTime() + 0.5
+		P:Died(C.Key(mob))
 		-- the world boss master target died: tell the raid (KTM_Bosses.lua:221-228, 5 s cooldown in C:Event)
 		if masterBoss and mob == Master() then C:Event("bossdeath") end
 	end
@@ -1626,6 +1638,7 @@ function T:SetupFrames()
 		if accum >= REFRESH then
 			accum = 0
 			T:Tick()
+			P:Tick(GetTime()) -- not in T:Tick: that is at the Lua 5.0 limit of 32 upvalues
 			T:Refresh()
 		end
 	end)
@@ -2145,6 +2158,7 @@ local function TauntWatch(sub, sGUID, src, dGUID, dst, p1, p2, p3, p4, p5, p6, p
 		local id = C.Id(dGUID)
 		TauntFailed(src, C.En(p2), id and dst .. "#" .. id or dst, p4)
 	end
+	P.Log(sub, sGUID, src, dst)
 	W.Log(sub, sGUID, src, dGUID, dst, p1, p2, p3, p4, p5, p6, p7, p10)
 end
 
@@ -2406,6 +2420,7 @@ local function Line(ev, text)
 		T:OnDeath(text)
 	elseif route[ev] then
 		W:Text(ev, text)
+		P:Text(ev, text)
 		C:Text(ev, text)
 	end
 	if tauntParsers and tauntParsers[ev] and T.db.profile.tauntFail then C.Parse(tauntParsers[ev], TauntHandler, text) end
@@ -2475,10 +2490,12 @@ function T:OnEnable()
 	C:HookSunder()
 	C.active = true
 	W:Setup()
+	P:Setup()
 	TauntSetup()
 	for ev in pairs(C.events) do route["CHAT_MSG_" .. ev] = true end
 	if Compat.isVanilla then
 		for ev in pairs(W.events) do route["CHAT_MSG_" .. ev] = true end
+		for ev in pairs(P.events) do route["CHAT_MSG_" .. ev] = true end
 		if C.superwow then
 			self:RegisterEvent("RAW_COMBATLOG", "OnRaw")
 			self:RegisterEvent("UNIT_CASTEVENT", "OnCast")
@@ -2581,7 +2598,7 @@ C.AllReset = function(mult)
 		Wipe(e.on)
 	end
 end
-C.NewTexts = function() W:Setup() TauntSetup() end
+C.NewTexts = function() W:Setup() P:Setup() TauntSetup() end
 -- a boss phase yell names the master target on every client (KTM_MasterTarget.lua:23-35 automastertarget)
 C.AutoMaster = function(name)
 	if klhMaster ~= name then Note("The master target has been automatically set to " .. name .. ".") end
