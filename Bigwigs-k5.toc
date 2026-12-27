@@ -73,6 +73,7 @@ Plugins\Messages.lua
 Plugins\Proximity.lua
 Plugins\ThreatCount.lua
 Plugins\ThreatWatch.lua
+Plugins\ThreatPull.lua
 Plugins\Threat.lua
 Plugins\ThreatLog.lua
 Plugins\Res.lua
