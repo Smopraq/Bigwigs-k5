@@ -2184,7 +2184,7 @@ local function CreateRow(parent, i)
 		ShowTip(row, row.tipTitle, row.tipText)
 	end)
 	row:SetScript("OnLeave", function() row.hl:Hide() HideTip() end)
-	row:SetScript("OnMouseWheel", function(a1, a2) C:ScrollRows(a2 or arg1) end)
+	row:SetScript("OnMouseWheel", function(a1, a2) C:Wheel(a2 or arg1, true) end)
 	return row
 end
 
@@ -2403,7 +2403,7 @@ local function CreatePopup()
 	popup:SetFrameStrata("DIALOG")
 	popup:EnableMouse(true)
 	popup:EnableMouseWheel(true)
-	popup:SetScript("OnMouseWheel", function() end)
+	popup:SetScript("OnMouseWheel", function(a1, a2) C:Wheel(a2 or arg1) end)
 	popup.bg = Tex(popup, "BACKGROUND", {0.09, 0.098, 0.133}, 1)
 	popup.bg:SetAllPoints(popup)
 	Border(popup, COLOR.accent, 1)
@@ -2469,6 +2469,7 @@ OpenChoices = function(node, anchor)
 	local y = below
 	if y + h > HEIGHT - 6 then y = above - h end
 	if y < 4 then y = 4 end
+	popup:SetScale(frame:GetScale())
 	popup:ClearAllPoints()
 	popup:SetPoint("TOPRIGHT", frame, "TOPLEFT", anchor:GetRight() - frame:GetLeft(), -y)
 	popup:Show()
@@ -2832,6 +2833,15 @@ local function RenderRows()
 	RenderPager()
 end
 
+-- Mouse wheel over the window: with Ctrl the window size, otherwise another page of a long list (scroll).
+function C:Wheel(delta, scroll)
+	if IsControlKeyDown() then
+		C:Zoom(delta)
+	elseif scroll then
+		C:ScrollRows(delta)
+	end
+end
+
 -- Mouse wheel or the page buttons: another page of a long list.
 function C:ScrollRows(delta)
 	if not delta then return end
@@ -2937,16 +2947,59 @@ local function SavePosition()
 	local p = Profile()
 	p.configX = frame:GetLeft()
 	p.configY = frame:GetTop()
+	if p.configScale then p.configScale = frame:GetScale() end
 end
 
+-- The largest window scale that still fits on the screen.
+local function MaxZoom()
+	return math.min(C.SCALE_MAX, UIParent:GetWidth() / WIDTH, UIParent:GetHeight() / HEIGHT)
+end
+
+-- Puts the top left corner of the window at left, top (in the window's own scale), moved so the whole window is on screen.
+local function PlaceInside(left, top)
+	local s = frame:GetScale()
+	left = math.max(0, math.min(left, UIParent:GetWidth() / s - WIDTH))
+	top = math.min(UIParent:GetHeight() / s, math.max(top, HEIGHT))
+	frame:ClearAllPoints()
+	frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+end
+
+-- configX and configY are in the scale the window had when they were saved (configScale).
 local function RestorePosition()
 	local p = Profile()
+	local saved = p.configScale or 1
+	local scale = saved
+	if p.configScale then scale = math.min(saved, MaxZoom()) end
+	frame:SetScale(scale)
+	if p.configX and p.configY and scale < saved - 0.001 then
+		PlaceInside(p.configX * saved / scale, p.configY * saved / scale)
+		return
+	end
 	frame:ClearAllPoints()
 	if p.configX and p.configY then
 		frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", p.configX, p.configY)
 	else
 		frame:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
 	end
+end
+
+-- Ctrl + mouse wheel: 5 percent a step, from 50 percent up to 200 percent or the size of the screen. The spot under
+-- the cursor stays under the cursor, so the wheel keeps reaching the window while it gets smaller.
+function C:Zoom(delta)
+	if not delta or delta == 0 or frame.dragging then return end
+	local old = frame:GetScale()
+	local new = math.floor((old + (delta > 0 and C.SCALE_STEP or -C.SCALE_STEP)) * 100 + 0.5) / 100
+	new = math.min(math.max(new, C.SCALE_MIN), MaxZoom())
+	if math.abs(new - old) < 0.001 then return end
+	local cx, cy = GetCursorPosition()
+	local us = UIParent:GetEffectiveScale()
+	cx, cy = cx / us, cy / us
+	local dx, dy = cx / old - frame:GetLeft(), cy / old - frame:GetTop()
+	frame:SetScale(new)
+	if popup then popup:SetScale(new) end
+	PlaceInside(cx / new - dx, cy / new - dy)
+	Profile().configScale = new
+	SavePosition()
 end
 
 function C:UpdateDemoButton()
@@ -2970,7 +3023,7 @@ local function CreateContent(nav)
 	content:SetWidth(CONTENT_W) content:SetHeight(CONTENT_H)
 	content:SetPoint("TOPLEFT", nav, "TOPRIGHT", PAD, 0)
 	content:EnableMouseWheel(true)
-	content:SetScript("OnMouseWheel", function(a1, a2) C:ScrollRows(a2 or arg1) end)
+	content:SetScript("OnMouseWheel", function(a1, a2) C:Wheel(a2 or arg1, true) end)
 	frame.hookDrag(content)
 	frame.content = content
 
@@ -3047,7 +3100,7 @@ local function CreateWindow()
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
 	frame:EnableMouseWheel(true)
-	frame:SetScript("OnMouseWheel", function() end)
+	frame:SetScript("OnMouseWheel", function(a1, a2) C:Wheel(a2 or arg1) end)
 	frame:Hide()
 
 	-- shadow and body
@@ -3100,12 +3153,14 @@ local function CreateWindow()
 		dragCX, dragCY = cx, cy
 		dragWait = slop
 		dragMoved = nil
+		frame.dragging = true
 		header:SetScript("OnUpdate", DragUpdate)
 	end
 	-- dragMoved stays set until the next press, so a dragged row skips its click whether
 	-- the client fires OnClick before or after OnMouseUp.
 	local function DragStop()
 		if not dragX then return end
+		frame.dragging = nil
 		header:SetScript("OnUpdate", nil)
 		local moved = not dragWait
 		dragX, dragY, dragWait = nil, nil, nil
@@ -3203,7 +3258,6 @@ local function CreateWindow()
 	end)
 
 	table.insert(UISpecialFrames, "BigWigsK5ConfigFrame")
-	RestorePosition()
 end
 
 -- "v3.0.8" and what the other players' versions say about it (Plugins\Version.lua GetVersionState)
@@ -3223,6 +3277,7 @@ end
 
 function C:Open()
 	if not frame then CreateWindow() end
+	RestorePosition()
 	C:UpdateVersion()
 	BigWigsVersionQuery:AskVersion()
 	BigWigsK5Compat:CheckExactTargeting()
