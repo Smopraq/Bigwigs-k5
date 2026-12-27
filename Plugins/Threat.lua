@@ -79,6 +79,7 @@ local lastMob -- the target the holder belongs to
 local SYNC_AGE = 60 -- seconds a sent number stays valid (KTMClassic sends only changes)
 local HEARD_AGE = 600 -- a player who sent a number this recently has a threat meter
 local resetAt = -100 -- time of the last threat reset of the whole group
+local FIGHT_AGE = 10 -- seconds a number from a player out of sight shows that the group still fights
 local SHARE_AGE = 12 -- seconds a shared number of a silent player stays valid
 local anchor, rows
 local accum = 0
@@ -234,9 +235,14 @@ local function InGroup()
 	return Compat:GetRaidCount() > 0 or Compat:GetPartyCount() > 0
 end
 
--- a mob the panel can show: exists, can be attacked, is alive and is not a player (Omen.lua:1399-1424)
+local function Dead() return UnitIsDeadOrGhost("player") end
+
+-- a mob the panel can show: exists, can be attacked, is alive and is not a player (Omen.lua:1399-1424).
+-- Dead players attack nothing, so for them a mob that fights and is no friend counts too.
 local function Living(unit)
-	return UnitExists(unit) and UnitCanAttack("player", unit) and not UnitIsDead(unit) and not UnitIsPlayer(unit)
+	if not UnitExists(unit) or UnitIsDead(unit) or UnitIsPlayer(unit) then return false end
+	if UnitCanAttack("player", unit) then return true end
+	return Dead() and UnitAffectingCombat(unit) and not UnitIsFriend("player", unit) and true or false
 end
 
 local function Print(text)
@@ -307,11 +313,67 @@ end
 
 local function TargetKey() return KeyOf("target") end
 
+-- You leave combat when you die. The panel goes on as long as the group fights: a living member near you is in combat,
+-- or one out of sight (you released) sent a number in the last FIGHT_AGE seconds. In a fight numbers come every 4 s.
+local function Fighting()
+	if active then return true end
+	if not Dead() then return false end
+	local now = GetTime()
+	local name, unit
+	for name, unit in pairs(roster) do
+		if not UnitIsDeadOrGhost(unit) then
+			if UnitIsVisible(unit) then
+				if UnitAffectingCombat(unit) then return true end
+			else
+				local e = sync[name]
+				if e and now - e.t <= FIGHT_AGE and (e.v > 0 or next(e.on)) then return true end
+			end
+		end
+	end
+	lastMob = nil -- the fight is over
+	return false
+end
+
+-- For a dead player without a mob as target: the mob most living group members fight, a world boss before all others.
+-- The client does not know the target of a member who is out of sight; Big Wigs players send it with their number.
+-- Nobody shows a mob: the last one on the panel. Returns unit (nil when no unit shows it) and mob.
+local function GroupMob()
+	local now = GetTime()
+	local votes, units = {}, {}
+	local name, unit, mob, n
+	for name, unit in pairs(roster) do
+		if not UnitIsDeadOrGhost(unit) then
+			local u, e = unit .. "target", sync[name]
+			mob = nil
+			if Living(u) and UnitAffectingCombat(u) then
+				mob = KeyOf(u)
+				units[mob] = u
+				n = UnitClassification(u) == "worldboss" and 100 or 1
+			elseif e and e.mob and now - e.t <= FIGHT_AGE and (e.on[e.mob] or 0) > 0 then
+				mob, n = e.mob, 1
+				if C.Name(mob) == mob then
+					local count, one = C.Count(mob)
+					if count == 1 then mob = one end
+				end
+			end
+			if mob then votes[mob] = (votes[mob] or 0) + n end
+		end
+	end
+	local best, most = nil, 0
+	for mob, n in pairs(votes) do
+		if mob == lastMob then n = n + 0.5 end -- as many on both: stay
+		if n > most or n == most and mob < best then best, most = mob, n end
+	end
+	if best then return units[best], best end
+	return nil, lastMob
+end
+
 -- The mob the panel shows, one per refresh, and its unit (nil when nobody in the group targets it).
 -- 1. The master target, as KTM shows only it (KTM_Combat.lua:121, 282, 428): your target, your target's target, or
 --    any group member's target with its name (KTM_MasterTarget.lua:296-310). Nobody targets it: its key, no unit.
 -- 2. Your target, 3. your target's target (the healer case): a living mob that can be attacked (ThreatClassic2
 --    core.lua:718-746, Omen.lua:1399-1424).
+-- 4. You are dead: the mob the group fights (GroupMob).
 local function Shown()
 	local master = Master()
 	if master then
@@ -329,6 +391,7 @@ local function Shown()
 	end
 	if Living("target") then return "target", KeyOf("target") end
 	if Living("targettarget") then return "targettarget", KeyOf("targettarget") end
+	if Dead() then return GroupMob() end
 	return nil, nil
 end
 
@@ -405,6 +468,8 @@ end
 -- What the combat log says about a player whose own number is missing or is not only for this mob.
 -- Returns nil when the player's own number (have) is as good as it gets, else the number and true for an estimate.
 local function Counted(name, mob, now)
+	-- you released and this player is out of sight: the combat log says nothing, so only the player's own number counts
+	if Dead() and not UnitIsVisible(roster[name]) then return nil end
 	local e = sync[name]
 	if e and e.exact then return nil end
 	local have, loose = Synced(name, mob, now)
@@ -450,7 +515,8 @@ local function Known(name, mob, now, mobUnit)
 		if HasPeers() then
 			-- one Big Wigs player per mob sends this list, so all panels agree
 			local s = shared[mob]
-			if s and now - s.t <= SHARE_AGE then v, est = s.v[name], s.est[name] end
+			if s and now - s.t <= SHARE_AGE then v, est = s.v[name], s.est[name]
+			elseif Dead() then v, est = Counted(name, mob, now) end -- you sent the list and nobody alive can
 		else
 			v, est = Counted(name, mob, now)
 			if W.late and (est or not v) and not e and name ~= UnitName("player") then v, est = mobUnit and Engine(roster[name], mobUnit) or v, true end
@@ -653,7 +719,7 @@ local function MayTarget(name)
 end
 
 local function Foe(unit)
-	if not UnitExists(unit) or not UnitCanAttack("player", unit) or UnitIsDead(unit) or UnitIsPlayer(unit) then return nil end
+	if not Living(unit) then return nil end
 	return C.UnitKey(unit)
 end
 
@@ -664,6 +730,7 @@ local function ForgetMob(mob)
 	hurt[mob], shared[mob], told[mob], shareAt[mob], shareSent[mob] = nil, nil, nil, nil, nil
 	local name, e
 	for name, e in pairs(sync) do e.on[mob] = nil end
+	if lastMob == mob then lastMob = nil end
 	-- a dead master target that is no world boss goes; a world boss goes with the "bossdeath" event (C.MasterDied)
 	if klhMaster == C.Name(mob) and C.Count(klhMaster) == 0 and not masterBoss then klhMaster = nil end
 end
@@ -2301,10 +2368,10 @@ function T:Refresh()
 		return
 	end
 	-- on: the option is on, the X was not clicked and you are in a group. Numbers and alerts come as before, only
-	-- while you fight (active). Where the panel had nothing to show it now stays, without rows (T:Stays, T:Idle).
+	-- while you fight, or while the group fights when you are dead (Fighting). Where the panel had nothing to show it now stays, without rows (T:Stays, T:Idle).
 	local on = self.db.profile.enabled and not self.panelHidden and InGroup()
 	local unit, mobKey
-	if on and active then unit, mobKey = Shown() end
+	if on and Fighting() then unit, mobKey = Shown() end
 	if not mobKey then
 		warned = false
 		if cdMob then CountdownReset() end
