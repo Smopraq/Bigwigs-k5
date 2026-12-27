@@ -1,12 +1,5 @@
 # Changelog
 
-## Next version
-
-### Raid icons
-- New: a Mark button on the raid target bar, for the raid leader and assistants. The bar shows the boss with adds or the trash pack you are at, and Mark puts raid icons on those mobs. It works with automatic marking off, and in combat.
-- It knows the trash packs from Molten Core to Naxxramas. Your own trash list counts too.
-- The number of players targeting a mob is now above its icon.
-
 ## 3.0.9
 
 ### Boss timers
@@ -25,14 +18,17 @@
 
 ### Raid icons
 - New: the Automarker puts raid icons on boss adds for you. You choose the icons, their order, how many mobs get one and for which bosses. You can also add your own list of trash mobs.
-- New: the raid target bar shows which raid icons are in use and how many players target each mob. Left-click to target the mob, right-click to put that icon on your target.
+- New: the raid target bar shows which raid icons are in use. The number above an icon is how many players target that mob. Left-click to target the mob, right-click to put that icon on your target.
+- New: a Mark button on the raid target bar, for the raid leader and assistants. The bar shows the boss with adds or the trash pack you are at, and Mark puts raid icons on those mobs. It also works in combat, and with automatic marking off.
+- Big Wigs knows the trash packs from Molten Core to Naxxramas. Your own trash list counts too.
 - New: mark the enemy under your mouse, always or only while you hold Ctrl, Alt or Shift.
-- All three are off by default. Turn them on under Raid marks. Setting icons only works for the raid leader and assistants.
+- All of this is off by default. Turn it on under Raid marks. Setting icons only works for the raid leader and assistants.
 - Optional, only for 1.14.2: with the proxy patch (a separate download, in the folder `proxy-patch`) a click on the raid target bar always targets the exact mob, and the Automarker also marks adds nobody targets. Raid marks shows whether the patch is active.
 
 ### Threat meter
 - The panel now stays on screen while you are in a party or raid.
 - Right-click the panel to open its options.
+- New, for the raid leader and assistants: the unnoticed pull alert. It shows "Molten Giant is on Bob" when an elite or boss in a raid fights a raid member and neither the raid leader nor an assistant targets it. It is never sent to the raid. It is off by default: turn it on under Threat.
 - A small signal icon on the panel shows how exact the numbers are: more bars is better.
 - Druids: threat in Cat Form, in Bear Form and from Tranquility is now correct.
 - Paladins: threat with Righteous Fury is now correct, also for your heals.
