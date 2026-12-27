@@ -53,9 +53,11 @@
 -- one trash pack, also while the option is off. Detect says what the raid is at: a boss with adds that is fought, else
 -- what the own target is, else what most raid members target, else the mob under the mouse. The trash packs are in
 -- Plugins\TrashPacks.lua, and a mob on the trash list counts too. A name can be in several packs: of those the ones
--- count that hold the most of the names seen in the last few seconds. MarkNow starts the marking. It ends when the
--- boss module turns off (the boss died) or restarts (a wipe), when no mob of the pack is left, when the raid was in
--- combat with it and is out of combat, when the zone changes, or when this player is no longer leader or assistant.
+-- count that hold the most of the names seen in the last few seconds. MarkNow starts the marking, and Press, the click
+-- on the button, starts or stops it. It also ends when the boss module turns off (the boss died) or restarts (a wipe),
+-- when no mob of the pack is left, when the raid was in combat with it and is out of combat (for a minute while the boss
+-- module still runs the fight: on Razorgore the raid can drop combat between the waves), when the zone changes, or when
+-- this player is no longer leader or assistant.
 -- Lua 5.0 syntax only (no "#", no "...", no "%" operator).
 
 local Compat = BigWigsK5Compat
@@ -231,6 +233,7 @@ local SLOT = 2       -- the boss slot of this addon (EnemyFramesKronos uses 1)
 local FORGET = 300   -- seconds until an icon on a mob that is no boss add is forgotten when nothing was seen of it
 local KILLED = 3     -- 1.12.1: a death line belongs to a marked trash mob seen this many seconds ago at most
 local OUT = 5        -- the Mark button: seconds the raid is out of combat after a fight until the marking ends
+local CALM = 60      -- the same while the boss module still runs the fight, as Raids\BWL\Razorgore.lua waits
 local GONE = 3       -- the Mark button: seconds without a mob of the pack, after its marked mobs died, until it ends
 local RECENT = 5     -- seconds a seen trash name helps to tell the pack
 local HOLD = 10      -- seconds a detected boss or pack stays when nobody has it as target any more
@@ -650,12 +653,13 @@ end
 -- Is what the Mark button marks over?
 local function ManualOver(now)
 	local m = S.manual
-	if m.boss and m.boss.engaged then m.fought = true end
+	local engaged = m.boss and m.boss.engaged
+	if engaged then m.fought = true end
 	if RaidInCombat() then
 		m.out = nil
 	elseif m.fought then
 		if not m.out then m.out = now end
-		if now - m.out >= OUT then return true end
+		if now - m.out >= (engaged and CALM or OUT) then return true end
 	end
 	if m.boss then return false end -- the boss module tells (Modules, Reboot)
 	local i
@@ -1144,7 +1148,8 @@ local function Automatic(found)
 	return true
 end
 
--- For the raid target bar: the boss or trash pack ({title, list}) or nil, and whether it is being marked.
+-- For the raid target bar: the boss or trash pack ({title, list}) or nil, whether it is being marked, and whether
+-- a click on the button stops it.
 function M:Detect()
 	local zone = GetRealZoneText()
 	if zone ~= D.zone then NewZone(zone) end
@@ -1156,15 +1161,15 @@ function M:Detect()
 	local found, manual = D.found, S.manual
 	if manual and (not found or (found.boss and found.boss == manual.boss)
 		or (not found.boss and not manual.boss and manual.names[found.mob])) then
-		return manual, true
+		return manual, true, not Automatic(manual)
 	end
 	if not found then return nil, false end
-	return found, Automatic(found)
+	return found, Automatic(found), false
 end
 
 -- The Mark button: marks what was detected.
 function M:MarkNow()
-	local found = D.found
+	local found = D.found or S.manual
 	if not found or Compat:GetRaidCount() == 0 or not Compat:IsRaidLeaderOrOfficer() or not BigWigs:IsModuleActive(self) then return end
 	S.manual = {
 		boss = found.boss, title = found.title, list = found.list, names = found.names,
@@ -1178,6 +1183,19 @@ function M:MarkNow()
 		self:Scan()
 	else
 		self:Start()
+	end
+end
+
+-- A click on the button. While it marks by hand: stop, and what was marked stays detected, so the next click starts
+-- again. Else, also while the automatic marking takes care of these mobs: start, with nothing remembered of icons and
+-- mobs from before.
+function M:Press()
+	local found, _, stop = self:Detect()
+	if stop then
+		self:EndManual()
+		D.found, D.at = found, GetTime()
+	else
+		self:MarkNow()
 	end
 end
 
