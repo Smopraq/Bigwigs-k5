@@ -1239,6 +1239,21 @@ function BigWigs:EnableModule(moduleName, nosync)
 	end
 end
 
+-- An event has one handler per module. A module that registers a death or combat event in OnEnable keeps its own handler
+-- here: both run, the core check first. (A registration in OnSetup comes later and replaces the core check.)
+local function RegisterCheck(m, event, check)
+	local _, own = m:IsEventRegistered(event)
+	if type(own) == "function" then return end -- already both, the module is set up again after a wipe
+	if own and own ~= check then
+		m:RegisterEvent(event, function(msg)
+			m[check](m, msg)
+			m[own](m, msg)
+		end)
+	else
+		m:RegisterEvent(event, check)
+	end
+end
+
 -- registers generic events
 function BigWigs:SetupModule(moduleName)
 	--local name = BB:HasTranslation(moduleName) and BB[moduleName] or moduleName
@@ -1249,10 +1264,10 @@ function BigWigs:SetupModule(moduleName)
 		--self:Print("bossSync: " .. string.gsub(BB:GetReverseTranslation(moduleName), "%s", ""))
 		--m.bossSync = string.gsub(BB:GetReverseTranslation(moduleName), "%s", "") -- untranslated, unique string without spaces
 
-		m:RegisterEvent("PLAYER_REGEN_DISABLED", "CheckForEngage") -- addition
-		m:RegisterEvent("PLAYER_REGEN_ENABLED", "CheckForWipe")
-		m:RegisterEvent("CHAT_MSG_COMBAT_FRIENDLY_DEATH", "CheckForWipe")
-		m:RegisterEvent("CHAT_MSG_COMBAT_HOSTILE_DEATH", "CheckForBossDeath") -- addition
+		RegisterCheck(m, "PLAYER_REGEN_DISABLED", "CheckForEngage") -- addition
+		RegisterCheck(m, "PLAYER_REGEN_ENABLED", "CheckForWipe")
+		RegisterCheck(m, "CHAT_MSG_COMBAT_FRIENDLY_DEATH", "CheckForWipe")
+		RegisterCheck(m, "CHAT_MSG_COMBAT_HOSTILE_DEATH", "CheckForBossDeath") -- addition
 
 		m:RegisterEvent("BigWigs_RecvSync")
 
