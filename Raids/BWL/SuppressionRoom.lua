@@ -17,6 +17,7 @@ module.enabletrigger = {taskmaster, hatcher, lashlayer}
 module.toggleoptions = {"respawn", "rogue", "whisper"}
 module.optionDefaults = {rogue = true, whisper = false} -- the on-screen alert is on, the whisper is opt-in
 module.trashMod = true
+module.markmobs = {hatcher, taskmaster} -- the whelps get no icon: they are no elites and come back every 30 seconds
 module.persistBars = true -- the 10 minute bars must outlive the fight (out of combat does not clear them)
 
 L:RegisterTranslations("enUS", function() return {
