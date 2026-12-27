@@ -30,6 +30,8 @@ R.defaultDB = {
 	posy = nil,
 }
 
+local hidden = false -- the panel's X: hidden until the next fight starts (not saved; the option is the off switch)
+
 R.consoleOptions = {
 	type = "group",
 	name = "Res panel",
@@ -39,8 +41,9 @@ R.consoleOptions = {
 			type = "toggle", order = 1,
 			name = "Show the res panel",
 			desc = "Show the panel in a group while a group member is dead.",
-			get = function() return R.db.profile.enabled end,
-			set = function(v) R.db.profile.enabled = v R:Refresh() end,
+			-- off while the panel is closed with its X, so one click brings it back at once (the saved option stays on)
+			get = function() return R.db.profile.enabled and not hidden end,
+			set = function(v) R.db.profile.enabled = v hidden = false R:Refresh() end,
 		},
 	},
 }
@@ -72,7 +75,6 @@ local RANK = {SHAMAN = 1, PALADIN = 1, PRIEST = 2, DRUID = 3}
 local anchor, rows
 local accum = 0
 local demo = false
-local hidden = false -- the panel's X: hidden until the next fight starts (not saved; the option is the off switch)
 local me
 local ressers = {}  -- [caster] = {target, at}
 local waiting = {}  -- [name] = time the waiting res runs out
@@ -570,8 +572,9 @@ function R:SetupFrames()
 		R:SavePosition()
 	end)
 	f.title = S.Panel(f, "Res")
-	-- the X hides the panel until the next fight; only the "Show the res panel" option turns it off for good
-	f.close = S.CloseButton(f, function() hidden = true R:Refresh() end)
+	-- the X hides the panel until the next fight or until "Show the res panel" is switched on again; only that
+	-- option turns it off for good. S:Refresh: an open options window shows the switch as it is now.
+	f.close = S.CloseButton(f, function() hidden = true R:Refresh() S:Refresh() end)
 	f.note = S.Text(f, GameFontHighlightSmall)
 	f.note:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -10)
 	f.note:SetJustifyH("RIGHT")
@@ -882,7 +885,10 @@ function R:SetDemo(on)
 end
 
 function R:PLAYER_REGEN_DISABLED()
-	hidden = false -- a new fight shows the panel again after its X
+	if hidden then -- a new fight shows the panel again after its X
+		hidden = false
+		BigWigsK5Config:Refresh()
+	end
 end
 
 function R:OnEnable()
