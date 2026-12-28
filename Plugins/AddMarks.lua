@@ -1,11 +1,14 @@
 -- Bigwigs-k5: the adds of a boss get their raid icons automatically, with the selector of EnemyFramesKronos.
 --
--- Option "Mark boss adds and trash automatically", off by default. While it is off this file registers, sends and
--- sets nothing, except while the Mark button runs (see "The Mark button" below). While it is on and a boss module
--- with an add list runs (module.markmobs, Core.lua), every add of that boss gets its own raid icon: skull first, then
+-- Option "Mark boss adds and trash automatically", off by default. While it is off this file sends and sets nothing,
+-- except while the Mark button runs (see "The Mark button" below) or a boss module with its own switch (see below).
+-- While it is on and a boss module with an add list runs (module.markmobs, Core.lua), every add of that boss gets its own raid icon: skull first, then
 -- cross, square, moon, triangle, diamond, circle, star (8 down to 1, the order of the game's own menu, 1.14.2
 -- unitpopup.lua:231). An add that has an icon keeps it, and an icon that is on a living mob or on a player is never
 -- taken away.
+--
+-- A boss module with its own switch for this (module.markswitch, Core.lua: "Place icon" of Ayamiss) follows that switch:
+-- its adds are marked while the switch is on and the module runs, also while the option here is off.
 --
 -- Settings: the order of the icons and which of them are used (profile.icons, M.ReadIcons), how many mobs have an
 -- icon at most (profile.max: while that many mobs have one, whoever set it, no other mob is marked), bosses whose
@@ -101,6 +104,21 @@ function M.ReadIcons(text)
 	return list
 end
 
+-- Are the adds of this boss not to be marked? A module with its own switch keeps it there, else profile.bossoff has it.
+local function BossOff(module)
+	if module.markswitch then return not module.db.profile[module.markswitch] end
+	return M.db.profile.bossoff and M.db.profile.bossoff[module.bossSync]
+end
+
+-- Does a boss module run that marks its adds by its own switch?
+local function OwnSwitch()
+	local name, module
+	for name, module in BigWigs:IterateModules() do
+		if module.markswitch and module.markmobs and BigWigs:IsModuleActive(module) and not BossOff(module) then return true end
+	end
+	return false
+end
+
 -- The rows of the page with the bosses: a switch for each boss with adds, under the name of its raid.
 local function BossRows()
 	local rows = {}
@@ -108,6 +126,7 @@ local function BossRows()
 	for name, module in BigWigs:IterateModules() do
 		if module.markmobs and module:IsBossModule() and not module.trashMod then
 			local key = module.bossSync
+			local boss = module
 			local mobs = module.markmobs
 			if type(mobs) == "string" then mobs = {mobs} end
 			local rank = BigWigsK5Config.BossRank(key) or 100000
@@ -116,11 +135,15 @@ local function BossRows()
 				type = "toggle", order = rank,
 				name = module.translatedName or key,
 				desc = "Marks: " .. table.concat(mobs, ", ") .. ".",
-				get = function() return not (M.db.profile.bossoff and M.db.profile.bossoff[key]) end,
+				get = function() return not BossOff(boss) end,
 				set = function(v)
-					if not M.db.profile.bossoff then M.db.profile.bossoff = {} end
-					M.db.profile.bossoff[key] = not v and true or nil
-					M:Modules()
+					if boss.markswitch then
+						boss.db.profile[boss.markswitch] = v and true or false
+					else
+						if not M.db.profile.bossoff then M.db.profile.bossoff = {} end
+						M.db.profile.bossoff[key] = not v and true or nil
+					end
+					M:Toggled()
 				end,
 			}
 			if type(module.zonename) == "string" then
@@ -257,13 +280,14 @@ end
 
 -- Everything this file remembers, in one table (a Lua 5.0 function reaches 32 outer locals at most).
 local S = {
-	started = false,  -- the option is on, or the Mark button runs
+	started = false,  -- the option is on, a boss module marks by its own switch, or the Mark button runs
 	manual = nil,     -- what the Mark button marks: {boss, active, title, list, names, zone, seen, had, fought, out, stay}
 	watching = false, -- a boss module with an add list runs in this zone
 	act = false,      -- and this player is in a raid as leader or assistant
 	names = {},       -- [mob name] = true: the adds to mark, and the trash mobs of the list that were seen
 	trash = nil,      -- [mob name in small letters] = true: the trash list, nil when it is empty
 	fromTrash = {},   -- [mob name] = true: this name in names is trash, not a boss add
+	gone = {},        -- [mob name] = seconds without a sign of the mob until its icon is free again (module.markgone)
 	auto = {},        -- [mob name] = true: trash that the automatic marking takes from a trash module (markmobs)
 	zone = nil,       -- the zone of the last look at the boss modules
 	deathText = {},   -- 1.12.1: [death line of the combat log] = mob name
@@ -700,7 +724,7 @@ function M:Scan()
 		local i
 		for i = 1, 8 do
 			local h = S.held[i]
-			if h and now - h.seen > FORGET and (S.fromTrash[h.name] or not S.names[h.name]) then S.held[i] = nil end
+			if h and now - h.seen > (S.gone[h.name] or FORGET) and (S.fromTrash[h.name] or not S.names[h.name]) then S.held[i] = nil end
 		end
 	end
 
@@ -876,8 +900,8 @@ else
 	table.insert(WATCH_EVENTS, "INSTANCE_ENCOUNTER_ENGAGE_UNIT")
 	table.insert(WATCH_HANDLERS, "Soon")
 end
-local START_EVENTS = {"BigWigs_RecvSync", "BigWigs_CoreEnabled", "BigWigs_RebootModule", "Ace2_AddonEnabled", "Ace2_AddonDisabled", "ZONE_CHANGED_NEW_AREA"}
-local START_HANDLERS = {"BigWigs_RecvSync", "Throttles", "Reboot", "Modules", "Modules", "Modules"}
+local START_EVENTS = {"BigWigs_RecvSync", "BigWigs_CoreEnabled", "BigWigs_RebootModule", "ZONE_CHANGED_NEW_AREA"}
+local START_HANDLERS = {"BigWigs_RecvSync", "Throttles", "Reboot", "Modules"}
 if not vanilla then
 	table.insert(START_EVENTS, "PLAYER_REGEN_ENABLED")
 	table.insert(START_HANDLERS, "Selector")
@@ -913,7 +937,7 @@ function M:Modules()
 	local zone = GetRealZoneText()
 	if S.trash and zone ~= S.zone then Forget() end
 	S.zone = zone
-	S.names, S.deathText, S.fromTrash, S.auto, S.trash = {}, {}, {}, {}, nil
+	S.names, S.deathText, S.fromTrash, S.gone, S.auto, S.trash = {}, {}, {}, {}, {}, nil
 	local manual = S.manual
 	if manual then
 		local active = manual.boss and BigWigs:IsModuleActive(manual.boss)
@@ -924,17 +948,17 @@ function M:Modules()
 		if active then manual.active = true end
 	end
 	local auto = self.db.profile.enabled
-	local off = self.db.profile.bossoff or {}
 	local any = false
 	local name, module
 	for name, module in BigWigs:IterateModules() do
 		local mobs = module.markmobs
-		if auto and mobs and module:IsBossModule() and not off[module.bossSync] and BigWigs:IsModuleActive(module)
+		if mobs and (auto or module.markswitch) and module:IsBossModule() and BigWigs:IsModuleActive(module) and not BossOff(module)
 			and BigWigs:ZoneIsTrigger(module, zone) then
 			if type(mobs) == "string" then mobs = {mobs} end
 			for _, mob in pairs(mobs) do
 				AddName(mob)
 				if module.trashMod then S.fromTrash[mob], S.auto[mob] = true, true end
+				if module.markgone then S.fromTrash[mob], S.gone[mob] = true, module.markgone end
 				any = true
 			end
 		end
@@ -1028,10 +1052,6 @@ local function Listed(name)
 		if string.lower(trash[i]) == string.lower(name) then return true end
 	end
 	return false
-end
-
-local function BossOff(module)
-	return M.db.profile.bossoff and M.db.profile.bossoff[module.bossSync]
 end
 
 local function Adds(module)
@@ -1145,8 +1165,11 @@ end
 
 -- True: the automatic marking already takes care of these mobs.
 local function Automatic(found)
-	if not S.act or not M.db.profile.enabled then return false end
-	if found.boss then return BigWigs:IsModuleActive(found.boss) and true or false end
+	if not S.act then return false end
+	if found.boss then
+		return (M.db.profile.enabled or found.boss.markswitch) and BigWigs:IsModuleActive(found.boss) and true or false
+	end
+	if not M.db.profile.enabled then return false end
 	local i
 	for i = 1, table.getn(found.list) do
 		if not Listed(found.list[i]) and not S.auto[found.list[i]] then return false end
@@ -1208,12 +1231,8 @@ end
 -- What the Mark button marked is over: back to the automatic marking, or off.
 function M:EndManual()
 	S.manual, D.found = nil, nil
-	if self.db.profile.enabled then
-		Forget()
-		self:Modules()
-	else
-		self:Stop()
-	end
+	Forget()
+	self:Toggled()
 end
 
 function M:Start()
@@ -1244,12 +1263,12 @@ function M:Stop()
 	self:CancelScheduledEvent("BigWigsAddMarksClaim")
 	self:CancelScheduledEvent("BigWigsAddMarksSelector")
 	S.started, S.selector, S.owner, S.claimed, S.asked = false, false, nil, 0, nil
-	S.names, S.deathText, S.fromTrash, S.auto, S.trash, S.zone = {}, {}, {}, {}, nil, nil
+	S.names, S.deathText, S.fromTrash, S.gone, S.auto, S.trash, S.zone = {}, {}, {}, {}, {}, nil, nil
 end
 
--- the option changed
+-- the option or the own switch of a boss module changed, or a module started or stopped
 function M:Toggled()
-	if (self.db.profile.enabled or S.manual) and BigWigs:IsModuleActive(self) then
+	if (self.db.profile.enabled or S.manual or OwnSwitch()) and BigWigs:IsModuleActive(self) then
 		if S.started then self:Modules() else self:Start() end
 	else
 		self:Stop()
@@ -1257,7 +1276,9 @@ function M:Toggled()
 end
 
 function M:OnEnable()
-	if self.db.profile.enabled then self:Start() end
+	self:RegisterEvent("Ace2_AddonEnabled", "Toggled")
+	self:RegisterEvent("Ace2_AddonDisabled", "Toggled")
+	if self.db.profile.enabled or OwnSwitch() then self:Start() end
 end
 
 function M:OnDisable()

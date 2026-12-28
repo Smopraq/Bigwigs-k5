@@ -3,7 +3,13 @@ local module, L = BigWigs:ModuleDeclaration("Ayamiss the Hunter", "Ruins of Ahn'
 
 module.revision = 20042
 module.enabletrigger = module.translatedName
-module.toggleoptions = {"bigicon", "sounds", "sacrifice", "bosskill"}
+module.toggleoptions = {"bigicon", "sounds", "icon", "sacrifice", "bosskill"}
+-- The larva gets its raid icon from the automarker (Plugins\AddMarks.lua), with the switch "Place icon", also while the
+-- automarker is off. A larva that is not killed is gone 15 seconds after it came (vmangos boss_ayamiss.cpp) and no death
+-- line tells that, so its icon is free again after 5 seconds without a sign of it, in time for the next larva.
+module.markmobs = {"Hive'Zara Larva"}
+module.markswitch = "icon"
+module.markgone = 5
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Ayamiss",
@@ -11,6 +17,10 @@ L:RegisterTranslations("enUS", function() return {
 	sacrifice_cmd = "sacrifice",
 	sacrifice_name = "Sacrifice Alert",
 	sacrifice_desc = "Warn for Sacrifice",
+
+	icon_cmd = "icon",
+	icon_name = "Place icon",
+	icon_desc = "Place raid icon on larva (requires promoted or higher)",
 
 	bigicon_cmd = "bigicons",
 	bigicon_name = "Kill the larva icon alert",
