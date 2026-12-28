@@ -54,7 +54,8 @@
 -- what the own target is, else what most raid members target, else the mob under the mouse. The trash packs are in
 -- Plugins\TrashPacks.lua, and a mob on the trash list counts too. A name can be in several packs: of those the ones
 -- count that hold the most of the names seen in the last few seconds. MarkNow starts the marking, and Press, the click
--- on the button, starts or stops it. It also ends when the boss module turns off (the boss died) or restarts (a wipe),
+-- on the button, starts it, and turns it off while marking runs, whatever the target is. It also ends when the boss
+-- module turns off (the boss died) or restarts (a wipe),
 -- when no mob of the pack is left, when the raid was in combat with it and is out of combat (for a minute while the boss
 -- module still runs the fight: on Razorgore the raid can drop combat between the waves), when the zone changes, or when
 -- this player is no longer leader or assistant. A pack with stay (Plugins\TrashPacks.lua: the Suppression Room) does not end
@@ -1154,8 +1155,9 @@ local function Automatic(found)
 	return true
 end
 
--- For the raid target bar: the boss or trash pack ({title, list}) or nil, whether it is being marked, and whether
--- a click on the button stops it.
+-- For the raid target bar: the boss or trash pack ({title, list}) or nil, whether marking runs, and whether a click on
+-- the button also turns the automatic marking off. While the Mark button's marking runs, it is what that marks, also
+-- when the raid is at something else.
 function M:Detect()
 	local zone = GetRealZoneText()
 	if zone ~= D.zone then NewZone(zone) end
@@ -1165,12 +1167,9 @@ function M:Detect()
 		Read(now)
 	end
 	local found, manual = D.found, S.manual
-	if manual and (not found or (found.boss and found.boss == manual.boss)
-		or (not found.boss and not manual.boss and manual.names[found.mob])) then
-		return manual, true, not Automatic(manual)
-	end
-	if not found then return nil, false end
-	return found, Automatic(found), false
+	local auto = found and Automatic(found) or manual and Automatic(manual) or false
+	if manual then return manual, true, auto end
+	return found, auto, auto
 end
 
 -- The Mark button: marks what was detected.
@@ -1192,17 +1191,19 @@ function M:MarkNow()
 	end
 end
 
--- A click on the button. While it marks by hand: stop, and what was marked stays detected, so the next click starts
--- again. Else, also while the automatic marking takes care of these mobs: start, with nothing remembered of icons and
--- mobs from before.
+-- A click on the button. While marking runs: off. When the automatic marking takes care of these mobs its option goes
+-- off too, else it would go on with them at once. What the raid is at stays detected, so the next click can start.
 function M:Press()
-	local found, _, stop = self:Detect()
-	if stop then
-		self:EndManual()
-		D.found, D.at = found, GetTime()
-	else
+	local found, marking, auto = self:Detect()
+	if not marking then
 		self:MarkNow()
+		return
 	end
+	found = D.found or found
+	if auto then self.db.profile.enabled = false end
+	if S.manual then self:EndManual() else self:Toggled() end
+	D.found, D.at = found, GetTime()
+	if auto and BigWigsK5Config and BigWigsK5Config.Refresh then BigWigsK5Config:Refresh() end
 end
 
 -- What the Mark button marked is over: back to the automatic marking, or off.
