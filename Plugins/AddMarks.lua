@@ -57,7 +57,9 @@
 -- on the button, starts or stops it. It also ends when the boss module turns off (the boss died) or restarts (a wipe),
 -- when no mob of the pack is left, when the raid was in combat with it and is out of combat (for a minute while the boss
 -- module still runs the fight: on Razorgore the raid can drop combat between the waves), when the zone changes, or when
--- this player is no longer leader or assistant.
+-- this player is no longer leader or assistant. A pack with stay (Plugins\TrashPacks.lua: the Suppression Room) does not end
+-- when its mobs are gone or the raid is out of combat, however long: the next ones come later. A click ends it, the zone,
+-- or the loss of leader or assistant.
 -- Lua 5.0 syntax only (no "#", no "...", no "%" operator).
 
 local Compat = BigWigsK5Compat
@@ -104,7 +106,7 @@ local function BossRows()
 	local rows = {}
 	local name, module
 	for name, module in BigWigs:IterateModules() do
-		if module.markmobs and module:IsBossModule() then
+		if module.markmobs and module:IsBossModule() and not module.trashMod then
 			local key = module.bossSync
 			local mobs = module.markmobs
 			if type(mobs) == "string" then mobs = {mobs} end
@@ -178,7 +180,7 @@ M.consoleOptions = {
 		enabled = {
 			type = "toggle", order = 1,
 			name = "Mark boss adds and trash automatically",
-			desc = "Puts a raid icon on every add of a boss, for the bosses with adds from Molten Core to Naxxramas, and on the trash mobs on your list. You must be raid leader or assistant. When several players have this on, one of them marks. On 1.14.2 with the optional proxy patch the selector also marks adds that nobody targets.",
+			desc = "Puts a raid icon on every add of a boss, for the bosses with adds from Molten Core to Naxxramas, and on the trash mobs on your list and the elites in the Suppression Room. You must be raid leader or assistant. When several players have this on, one of them marks. On 1.14.2 with the optional proxy patch the selector also marks adds that nobody targets.",
 			get = function() return M.db.profile.enabled end,
 			set = function(v) M.db.profile.enabled = v M:Toggled() end,
 		},
@@ -256,12 +258,13 @@ end
 -- Everything this file remembers, in one table (a Lua 5.0 function reaches 32 outer locals at most).
 local S = {
 	started = false,  -- the option is on, or the Mark button runs
-	manual = nil,     -- what the Mark button marks: {boss, active, title, list, names, zone, seen, had, fought, out}
+	manual = nil,     -- what the Mark button marks: {boss, active, title, list, names, zone, seen, had, fought, out, stay}
 	watching = false, -- a boss module with an add list runs in this zone
 	act = false,      -- and this player is in a raid as leader or assistant
 	names = {},       -- [mob name] = true: the adds to mark, and the trash mobs of the list that were seen
 	trash = nil,      -- [mob name in small letters] = true: the trash list, nil when it is empty
-	fromTrash = {},   -- [mob name] = true: this name in names is from the trash list
+	fromTrash = {},   -- [mob name] = true: this name in names is trash, not a boss add
+	auto = {},        -- [mob name] = true: trash that the automatic marking takes from a trash module (markmobs)
 	zone = nil,       -- the zone of the last look at the boss modules
 	deathText = {},   -- 1.12.1: [death line of the combat log] = mob name
 	held = {},        -- [icon] = {id, name, at, seen}: who has the icon. id: the GUID on 1.14.2; on 1.12.1 the
@@ -653,6 +656,7 @@ end
 -- Is what the Mark button marks over?
 local function ManualOver(now)
 	local m = S.manual
+	if m.stay then return false end
 	local engaged = m.boss and m.boss.engaged
 	if engaged then m.fought = true end
 	if RaidInCombat() then
@@ -691,7 +695,7 @@ function M:Scan()
 	if S.lib and not S.selector and S.lib.IsReady() then self:Selector() end
 
 	local unit, name, id = LookAll(now)
-	if S.trash or S.manual then
+	if next(S.fromTrash) or S.trash or S.manual then
 		-- the trash list works all night: an icon on a mob that went away must not stay in use
 		local i
 		for i = 1, 8 do
@@ -909,7 +913,7 @@ function M:Modules()
 	local zone = GetRealZoneText()
 	if S.trash and zone ~= S.zone then Forget() end
 	S.zone = zone
-	S.names, S.deathText, S.fromTrash, S.trash = {}, {}, {}, nil
+	S.names, S.deathText, S.fromTrash, S.auto, S.trash = {}, {}, {}, {}, nil
 	local manual = S.manual
 	if manual then
 		local active = manual.boss and BigWigs:IsModuleActive(manual.boss)
@@ -930,6 +934,7 @@ function M:Modules()
 			if type(mobs) == "string" then mobs = {mobs} end
 			for _, mob in pairs(mobs) do
 				AddName(mob)
+				if module.trashMod then S.fromTrash[mob], S.auto[mob] = true, true end
 				any = true
 			end
 		end
@@ -1000,7 +1005,7 @@ local function NewZone(zone)
 	D.zone, D.found, D.seen, D.bosses, D.packs = zone, nil, {}, {}, {}
 	local name, module
 	for name, module in BigWigs:IterateModules() do
-		if module.markmobs and module:IsBossModule() and BigWigs:ZoneIsTrigger(module, zone) then
+		if module.markmobs and module:IsBossModule() and not module.trashMod and BigWigs:ZoneIsTrigger(module, zone) then
 			table.insert(D.bosses, module)
 		end
 	end
@@ -1092,6 +1097,7 @@ local function FoundTrash(name, now)
 	for i = 1, table.getn(packs) do
 		if score[i] == best then
 			for k = 1, table.getn(packs[i]) do AddTo(found, packs[i][k]) end
+			if packs[i].stay then found.stay = true end
 		end
 	end
 	for mob, at in pairs(D.seen) do
@@ -1143,7 +1149,7 @@ local function Automatic(found)
 	if found.boss then return BigWigs:IsModuleActive(found.boss) and true or false end
 	local i
 	for i = 1, table.getn(found.list) do
-		if not Listed(found.list[i]) then return false end
+		if not Listed(found.list[i]) and not S.auto[found.list[i]] then return false end
 	end
 	return true
 end
@@ -1173,7 +1179,7 @@ function M:MarkNow()
 	if not found or Compat:GetRaidCount() == 0 or not Compat:IsRaidLeaderOrOfficer() or not BigWigs:IsModuleActive(self) then return end
 	S.manual = {
 		boss = found.boss, title = found.title, list = found.list, names = found.names,
-		zone = GetRealZoneText(), seen = GetTime(),
+		zone = GetRealZoneText(), seen = GetTime(), stay = found.stay,
 	}
 	if S.owner ~= S.me then S.owner = nil end -- who presses the button marks: claim at the first mob
 	S.asked = nil
@@ -1238,7 +1244,7 @@ function M:Stop()
 	self:CancelScheduledEvent("BigWigsAddMarksClaim")
 	self:CancelScheduledEvent("BigWigsAddMarksSelector")
 	S.started, S.selector, S.owner, S.claimed, S.asked = false, false, nil, 0, nil
-	S.names, S.deathText, S.fromTrash, S.trash, S.zone = {}, {}, {}, nil, nil
+	S.names, S.deathText, S.fromTrash, S.auto, S.trash, S.zone = {}, {}, {}, {}, nil, nil
 end
 
 -- the option changed
