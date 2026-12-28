@@ -8,7 +8,8 @@
 -- taken away.
 --
 -- A boss module with its own switch for this (module.markswitch, Core.lua: "Place icon" of Ayamiss) follows that switch:
--- its adds are marked while the switch is on and the module runs, also while the option here is off.
+-- its adds are marked while the switch is on and the module runs, also while the option here is off. With the switch
+-- off the Mark button can still mark them by hand.
 --
 -- Settings: the order of the icons and which of them are used (profile.icons, M.ReadIcons), how many mobs have an
 -- icon at most (profile.max: while that many mobs have one, whoever set it, no other mob is marked), bosses whose
@@ -977,6 +978,7 @@ function M:Modules()
 			if not S.names[mob] then
 				AddName(mob)
 				if not manual.boss then S.fromTrash[mob] = true end
+				if manual.boss and manual.boss.markgone then S.fromTrash[mob], S.gone[mob] = true, manual.boss.markgone end
 			end
 		end
 		any = true
@@ -1055,6 +1057,12 @@ local function Listed(name)
 	return false
 end
 
+-- Does the Mark button leave this boss alone? Not for its own switch: a click on "Active" turns that off, and the next
+-- click must be able to start again.
+local function Hidden(module)
+	return not module.markswitch and BossOff(module)
+end
+
 local function Adds(module)
 	local mobs = module.markmobs
 	if type(mobs) == "string" then mobs = {mobs} end
@@ -1068,7 +1076,7 @@ local function Spot(unit, now)
 	if not name then return nil end
 	local i
 	for i = 1, table.getn(D.bosses) do
-		if not BossOff(D.bosses[i]) and BigWigs:MobIsTrigger(D.bosses[i], name) then return D.bosses[i] end
+		if not Hidden(D.bosses[i]) and BigWigs:MobIsTrigger(D.bosses[i], name) then return D.bosses[i] end
 	end
 	if not UnitCanAttack("player", unit) then return nil end
 	if D.packs[name] or Listed(name) then
@@ -1076,7 +1084,7 @@ local function Spot(unit, now)
 		return name
 	end
 	for i = 1, table.getn(D.bosses) do
-		if not BossOff(D.bosses[i]) then
+		if not Hidden(D.bosses[i]) then
 			for _, mob in pairs(Adds(D.bosses[i])) do
 				if mob == name then return D.bosses[i] end
 			end
@@ -1142,7 +1150,7 @@ local function Read(now)
 	local what
 	for i = 1, table.getn(D.bosses) do
 		local module = D.bosses[i]
-		if not what and module.engaged and not BossOff(module) and BigWigs:IsModuleActive(module) then what = module end
+		if not what and module.engaged and not Hidden(module) and BigWigs:IsModuleActive(module) then what = module end
 	end
 	local target = Spot("target", now)
 	local most, votes = nil, {}
@@ -1168,7 +1176,8 @@ end
 local function Automatic(found)
 	if not S.act then return false end
 	if found.boss then
-		return (M.db.profile.enabled or found.boss.markswitch) and BigWigs:IsModuleActive(found.boss) and true or false
+		return (M.db.profile.enabled or found.boss.markswitch) and not BossOff(found.boss) and BigWigs:IsModuleActive(found.boss)
+			and true or false
 	end
 	if not M.db.profile.enabled then return false end
 	local i
@@ -1176,6 +1185,12 @@ local function Automatic(found)
 		if not Listed(found.list[i]) and not S.auto[found.list[i]] then return false end
 	end
 	return true
+end
+
+-- The own switch of this boss module off, when what was found is a boss that has one.
+local function SwitchOff(found)
+	local boss = found and found.boss
+	if boss and boss.markswitch then boss.db.profile[boss.markswitch] = false end
 end
 
 -- For the raid target bar: the boss or trash pack ({title, list}) or nil, whether marking runs, and whether a click on
@@ -1215,7 +1230,8 @@ function M:MarkNow()
 end
 
 -- A click on the button. While marking runs: off. When the automatic marking takes care of these mobs its option goes
--- off too, else it would go on with them at once. What the raid is at stays detected, so the next click can start.
+-- off too, and the own switch of the boss ("Place icon" of Ayamiss), else it would go on with them at once.
+-- What the raid is at stays detected, so the next click can start.
 function M:Press()
 	local found, marking, auto = self:Detect()
 	if not marking then
@@ -1223,7 +1239,11 @@ function M:Press()
 		return
 	end
 	found = D.found or found
-	if auto then self.db.profile.enabled = false end
+	if auto then
+		self.db.profile.enabled = false
+		SwitchOff(found)
+		SwitchOff(S.manual)
+	end
 	if S.manual then self:EndManual() else self:Toggled() end
 	D.found, D.at = found, GetTime()
 	if auto and BigWigsK5Config and BigWigsK5Config.Refresh then BigWigsK5Config:Refresh() end
