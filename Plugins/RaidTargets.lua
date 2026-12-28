@@ -33,8 +33,8 @@
 --
 -- The strip under the icons, for the raid leader and the assistants in a raid: the boss with adds or the trash pack
 -- the raid is at, the mobs that get an icon, and the Mark button that starts the marking by hand. What is detected and
--- the marking itself are in Plugins\AddMarks.lua (Detect, Press). While it marks the button says "Marking", and a click
--- stops it. The button is a plain one: it works in combat.
+-- the marking itself are in Plugins\AddMarks.lua (Detect, Press). The button says "Mark", and "Active" while marking
+-- runs: a click then turns it off. The button is a plain one: it works in combat.
 -- Lua 5.0 syntax only (no "#", no "...", no "%" operator).
 
 local Compat = BigWigsK5Compat
@@ -705,11 +705,11 @@ end
 function M:PaintStrip()
 	local S = BigWigsK5Config
 	local old = S.Oldskool()
-	local found, marking, stop
+	local found, marking, auto
 	if demo then
 		found = {title = "Trash pack", list = {"Molten Giant", "Molten Destroyer"}}
 	elseif Compat:GetRaidCount() > 0 and CanMark() and BigWigsAddMarks and BigWigs:IsModuleActive(BigWigsAddMarks) then
-		found, marking, stop = BigWigsAddMarks:Detect()
+		found, marking, auto = BigWigsAddMarks:Detect()
 	else
 		strip:Hide()
 		if strip.old then strip.old:Hide() end
@@ -733,14 +733,14 @@ function M:PaintStrip()
 	if old then button, other = other, button end
 	other:Hide()
 	button:Show()
-	-- the button never goes away: while it marks a click stops it, or starts it afresh when the automatic marking runs
-	strip.button.text:SetText(marking and "Marking" or "Mark")
-	strip.oldbutton:SetText(marking and "Marking" or "Mark")
+	-- the button never goes away: "Mark" starts the marking, "Active" turns it off
+	strip.button.text:SetText(marking and "Active" or "Mark")
+	strip.oldbutton:SetText(marking and "Active" or "Mark")
 	button:SetAlpha(found and 1 or 0.35)
 	button:EnableMouse(found and not demo and true or false)
 	strip.button.tipTitle = found and found.title or nil
 	strip.button.tipText = found and "Puts raid icons on: " .. names .. "."
-		.. (stop and " Click to stop." or marking and " Click to start over." or "") or nil
+		.. (auto and " Click to turn it off, and automatic marking too." or marking and " Click to turn it off." or "") or nil
 	strip:SetAlpha(demo and not self.db.profile.enabled and 0.35 or 1)
 	strip:Show()
 	if strip.old then
