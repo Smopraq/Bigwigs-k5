@@ -247,6 +247,8 @@ BigWigs.modulePrototype.zonename = nil -- AceLibrary("Babble-Zone-2.2")["Ahn'Qir
 BigWigs.modulePrototype.enabletrigger = nil -- boss
 BigWigs.modulePrototype.wipemobs = nil -- adds that will be considered in CheckForEngage
 BigWigs.modulePrototype.markmobs = nil -- {"Firesworn"}: adds that get a raid icon automatically (Plugins\AddMarks.lua)
+BigWigs.modulePrototype.markswitch = nil -- "icon": the module's own switch for that, it also works while the automarker is off
+BigWigs.modulePrototype.markgone = nil -- 5: an icon of these adds is free again after this many seconds without a sign of the mob
 BigWigs.modulePrototype.toggleoptions = nil -- {"sweep", "sandblast", "scarab", -1, "emerge", "submerge", -1, "berserk", "bosskill"}
 BigWigs.modulePrototype.proximityCheck = nil -- function(unit) return CheckInteractDistance(unit, 2) end
 BigWigs.modulePrototype.proximitySilent = nil -- false
@@ -1167,7 +1169,10 @@ function BigWigs:RegisterModule(name, module)
 							name = l[v.."_name"],
 							desc = l[v.."_desc"],
 							get = function() return m.db.profile[val] end,
-							set = function(v) m.db.profile[val] = v end,
+							set = function(v)
+								m.db.profile[val] = v
+								if val == m.markswitch and BigWigsAddMarks then BigWigsAddMarks:Toggled() end
+							end,
 						}
 					end
 				end

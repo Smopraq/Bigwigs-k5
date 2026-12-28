@@ -5,7 +5,7 @@ module.revision = 20045
 local eyeofcthun = AceLibrary("Babble-Boss-2.2")["Eye of C'Thun"]
 local cthun = AceLibrary("Babble-Boss-2.2")["C'Thun"]
 module.enabletrigger = {eyeofcthun, cthun}
-module.toggleoptions = {"gnpp", -1, "tentacle", "glare", -1, "giant", "acid", "weakened", "sound", -1, "bosskill"}
+module.toggleoptions = {"gnpp", -1, "tentacle", "glare", "group", -1, "giant", "acid", "weakened", "sound", -1, "bosskill"}
 
 L:RegisterTranslations("enUS", function() return {
 	cmd = "Cthun",
@@ -36,6 +36,15 @@ L:RegisterTranslations("enUS", function() return {
 	barGlareEnds = "Dark Glare ends",
 	barGlareCasting = "Casting Dark Glare",
 
+	group_cmd = "group",
+	group_name = "Dark Glare Group Warning",
+	group_desc = "Warn for Dark Glare on Group X",
+	groupwarning = "Dark Glare on group %s!",
+	glare_hit_trigger = "Dark Glare hits/crits (.+) for",
+	glare_miss_trigger = "Dark Glare was/is resisted/absorbed by (.+)",
+	glare_immune_trigger = "Dark Glare fail* (.+) is/are immune",
+	glare_resistself_trigger = "Dark Glare was resisted$",
+	glare_absorbself_trigger = "You absorb * Dark Glare$",
 
 	phase2starting	= "The Eye is dead! Body incoming!",
 
@@ -109,6 +118,8 @@ local timer = {
     --p1Glare = 84, --interval between glares, was 85.5
     p1GlareCasting = 4,
     p1GlareDuration = 36,
+    p1GlareSame = 42, -- a glare lasts 38 s and two are 86 s apart (vmangos boss_cthun.cpp): a group hit again sooner is the same glare
+    p1GlareSync = 1,  -- the syncs of the raid are spread over this time
 
 	p2Tentacle = 30, 
 	p2ETentacle = 60,
@@ -157,7 +168,10 @@ local syncName = {
 	giantEyeDown = "CThunGEdown"..module.revision,
 	giantEyeSpawn = "GiantEyeSpawn"..module.revision,
 	darkGlare = "CThunDarkGlare"..module.revision,
+	glareGroup = "CThunGlareGroup"..module.revision.."-", -- and the number of the group: one sync name for each group
 }
+local glareGroups = {} -- [sync] = group
+for i = 1, 8 do glareGroups[syncName.glareGroup..i] = i end
 
 local giantclaw = "Giant Claw Tentacle"
 local gianteye = "Giant Eye Tentacle"
@@ -177,9 +191,12 @@ local lastplayed = 0
 local playername = nil
 local tentacleDead = false
 local tentacleHP = 0
+local glareSeen = {} -- [group] = when Dark Glare was first on this group
+local glareNew = {}  -- the groups the next warning names
 
 function module:OnEnable()
 	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_SELF_DAMAGE", "Event")
+	self:RegisterEvent("CHAT_MSG_SPELL_CREATURE_VS_PARTY_DAMAGE", "Event")
 	self:RegisterEvent("CHAT_MSG_SPELL_PERIODIC_SELF_DAMAGE", "Event")
 	self:RegisterEvent("CHAT_MSG_MONSTER_EMOTE", "Emote")
 	self:RegisterEvent("CHAT_MSG_RAID_BOSS_EMOTE", "Emote")
@@ -196,6 +213,7 @@ function module:OnEnable()
 	self:ThrottleSync(25, syncName.giantEyeSpawn)
 	self:ThrottleSync(25, syncName.tentacleSpawn)
 	self:ThrottleSync(25, syncName.darkGlare)
+	for sync in pairs(glareGroups) do self:ThrottleSync(timer.p1GlareSame, sync) end
 end
 
 function module:OnSetup()
@@ -213,6 +231,7 @@ function module:OnSetup()
 	playername = UnitName("player")
 	tentacleDead = false
 	tentacleHP = "|cff777777??"
+	glareSeen, glareNew = {}, {}
 end
 
 function module:OnEngage()
@@ -256,6 +275,7 @@ function module:Event(msg)
 			encounterstart = false
 		end
 	end
+	self:GlareLine(msg)
 	if BigWigs:Reads(msg, L["eye_beam_trigger"]) then
 		self:DebugMessage("Eye Beam trigger")
 		self:Sync(syncName.eyeBeam)
@@ -333,6 +353,8 @@ function module:BigWigs_RecvSync(sync, rest, nick)
 		end
 	elseif sync == syncName.darkGlare and self.db.profile.glare then
 		self:DarkGlare()
+	elseif glareGroups[sync] then
+		self:GlareOnGroup(glareGroups[sync])
 	end
 end
 
@@ -392,6 +414,53 @@ function module:glareTimerOff()
 	glareTimerOn = false
 end
 
+-- Which group the Dark Glare is on. The eye turns to a random player when it starts the 3 second cast, but nothing tells
+-- a client who: the server clears the eye's target in that moment and sends only the direction it faces, which addons
+-- cannot read, and left or right is picked at random after the cast (vmangos boss_cthun.cpp EnterDarkGlarePhase and
+-- SpellEffects.cpp 26137, cmangos boss_cthun.cpp). From then on the glare strikes once a second, and every strike names
+-- the players it is on. So the group comes from the combat log, from the first strike on.
+function module:GlareLine(msg)
+	local _, _, name = BigWigs:Reads(msg, L["glare_hit_trigger"])
+	if not name then _, _, name = BigWigs:Reads(msg, L["glare_miss_trigger"]) end
+	if not name then _, _, name = BigWigs:Reads(msg, L["glare_immune_trigger"]) end
+	if not name and (BigWigs:Reads(msg, L["glare_resistself_trigger"]) or BigWigs:Reads(msg, L["glare_absorbself_trigger"])) then
+		name = "you"
+	end
+	if not name then return end
+	if string.lower(name) == "you" then name = UnitName("player") end
+	local group
+	for i = 1, BigWigsK5Compat:GetRaidCount() do
+		local member, _, subgroup = GetRaidRosterInfo(i)
+		if member == name then group = subgroup end
+	end
+	if not group or not self:GlareOnGroup(group) then return end
+	-- For raid members too far away to see the line. The clock differs on every computer, so its remainder spreads the
+	-- senders, and the first sync keeps the others quiet.
+	local now = GetTime() / timer.p1GlareSync
+	self:DelayedSync((now - math.floor(now)) * timer.p1GlareSync, syncName.glareGroup..group)
+end
+
+-- True: the glare is new on this group. A strike can be on more groups at once: they come in one warning.
+function module:GlareOnGroup(group)
+	local now = GetTime()
+	if glareSeen[group] and now - glareSeen[group] < timer.p1GlareSame then return false end
+	glareSeen[group] = now
+	if self.db.profile.group then
+		table.insert(glareNew, group)
+		if not self:IsEventScheduled("CThunGlareGroups") then
+			self:ScheduleEvent("CThunGlareGroups", self.GlareWarning, 0.1, self)
+		end
+	end
+	return true
+end
+
+function module:GlareWarning()
+	if table.getn(glareNew) == 0 then return end
+	table.sort(glareNew)
+	self:Message(string.format(L["groupwarning"], table.concat(glareNew, ", ")), "Important")
+	glareNew = {}
+end
+
 function module:CThunP2Start()
 	if not phase2started then
 		phase2started = true
@@ -414,6 +483,8 @@ function module:CThunP2Start()
 		self:CancelDelayedMessage(L["tentacle"])
 		self:CancelDelayedSync(syncName.tentacleSpawn)
 		-- cancel dark glare group warning
+		self:CancelScheduledEvent("CThunGlareGroups")
+		glareNew = {}
 		self:CancelScheduledEvent("bwcthuntarget")
 		self:RemoveBar(L["barStartRandomBeams"] )
 		-- start P2 events
