@@ -6,7 +6,8 @@
 -- Left out: groups with a boss, the adds of Razorgore and Faerlina, friendly mobs, critters, mobs that are no elite and are in
 -- no group, and a pack that is part of a bigger one.
 -- Made from the database, not by hand. One change by hand: in the Suppression Room the Blackwing Taskmasters and the
--- Death Talon Hatchers stand in one room and come together, so they are one pack.
+-- Death Talon Hatchers stand in one room and come together, so they are one pack. stay: its marking goes on
+-- when they are dead or the raid is out of combat, because the next ones come later.
 
 BigWigsK5TrashPacks = {
 	["Molten Core"] = {
@@ -24,7 +25,7 @@ BigWigsK5TrashPacks = {
 	},
 	["Blackwing Lair"] = {
 		{"Blackwing Spellbinder", "Blackwing Technician", "Blackwing Warlock", "Death Talon Overseer"},
-		{"Blackwing Taskmaster", "Death Talon Hatcher"},
+		{"Blackwing Taskmaster", "Death Talon Hatcher", stay = true},
 		{"Death Talon Captain", "Death Talon Flamescale", "Death Talon Seether", "Death Talon Wyrmkin"},
 		{"Death Talon Overseer", "Death Talon Wyrmguard"},
 		{"Death Talon Wyrmguard", "Master Elemental Shaper Krixix"},

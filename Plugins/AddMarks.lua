@@ -55,11 +55,11 @@
 -- Plugins\TrashPacks.lua, and a mob on the trash list counts too. A name can be in several packs: of those the ones
 -- count that hold the most of the names seen in the last few seconds. MarkNow starts the marking, and Press, the click
 -- on the button, starts or stops it. It also ends when the boss module turns off (the boss died) or restarts (a wipe),
--- when the raid was in combat with it and is out of combat for a minute (a boss whose module runs no fight: 5 seconds),
--- when no mob of the pack was seen for FORGET seconds, when the zone changes, or when this player is no longer leader or
--- assistant. A minute, because the next mobs come later: the waves of Razorgore, and in the Suppression Room the raid
--- stood up to 35 seconds between two groups. For the same reason other trash joins: while the marking of a trash pack
--- runs, the pack of every trash mob that this player or a raid member targets is marked too (Join).
+-- when no mob of the pack is left, when the raid was in combat with it and is out of combat (for a minute while the boss
+-- module still runs the fight: on Razorgore the raid can drop combat between the waves), when the zone changes, or when
+-- this player is no longer leader or assistant. A pack with stay (Plugins\TrashPacks.lua: the Suppression Room) does not end
+-- when its mobs are gone or the raid is out of combat, however long: the next ones come later. A click ends it, the zone,
+-- or the loss of leader or assistant.
 -- Lua 5.0 syntax only (no "#", no "...", no "%" operator).
 
 local Compat = BigWigsK5Compat
@@ -234,9 +234,9 @@ local RETRY = 5     -- seconds until the selector tries a mob again that it did 
 local SLOT = 2       -- the boss slot of this addon (EnemyFramesKronos uses 1)
 local FORGET = 300   -- seconds until an icon on a mob that is no boss add is forgotten when nothing was seen of it
 local KILLED = 3     -- 1.12.1: a death line belongs to a marked trash mob seen this many seconds ago at most
-local CALM = 60      -- the Mark button: seconds the raid is out of combat after a fight until the marking ends, as
-                     -- Raids\BWL\Razorgore.lua waits
-local OUT = 5        -- the same for a boss whose module does not run the fight
+local OUT = 5        -- the Mark button: seconds the raid is out of combat after a fight until the marking ends
+local CALM = 60      -- the same while the boss module still runs the fight, as Raids\BWL\Razorgore.lua waits
+local GONE = 3       -- the Mark button: seconds without a mob of the pack, after its marked mobs died, until it ends
 local RECENT = 5     -- seconds a seen trash name helps to tell the pack
 local HOLD = 10      -- seconds a detected boss or pack stays when nobody has it as target any more
 local SYNC_CLAIM = "BWK5AddMarks"
@@ -258,7 +258,7 @@ end
 -- Everything this file remembers, in one table (a Lua 5.0 function reaches 32 outer locals at most).
 local S = {
 	started = false,  -- the option is on, or the Mark button runs
-	manual = nil,     -- what the Mark button marks: {boss, active, title, list, names, zone, seen, fought, out}
+	manual = nil,     -- what the Mark button marks: {boss, active, title, list, names, zone, seen, had, fought, out, stay}
 	watching = false, -- a boss module with an add list runs in this zone
 	act = false,      -- and this player is in a raid as leader or assistant
 	names = {},       -- [mob name] = true: the adds to mark, and the trash mobs of the list that were seen
@@ -656,16 +656,25 @@ end
 -- Is what the Mark button marks over?
 local function ManualOver(now)
 	local m = S.manual
+	if m.stay then return false end
 	local engaged = m.boss and m.boss.engaged
 	if engaged then m.fought = true end
 	if RaidInCombat() then
 		m.out = nil
 	elseif m.fought then
 		if not m.out then m.out = now end
-		if now - m.out >= (m.boss and not engaged and OUT or CALM) then return true end
+		if now - m.out >= (engaged and CALM or OUT) then return true end
 	end
-	-- a boss: the boss module tells (Modules, Reboot)
-	return not m.boss and now - m.seen >= FORGET
+	if m.boss then return false end -- the boss module tells (Modules, Reboot)
+	local i
+	for i = 1, 8 do
+		local h = S.held[i]
+		if h and OnMob(h) and m.names[h.name] then
+			m.had = true
+			return false
+		end
+	end
+	return now - m.seen >= (m.had and GONE or FORGET)
 end
 
 function M:Scan()
@@ -685,7 +694,6 @@ function M:Scan()
 	end
 	if S.lib and not S.selector and S.lib.IsReady() then self:Selector() end
 
-	if S.manual and not S.manual.boss then self:Join(now) end
 	local unit, name, id = LookAll(now)
 	if next(S.fromTrash) or S.trash or S.manual then
 		-- the trash list works all night: an icon on a mob that went away must not stay in use
@@ -899,18 +907,6 @@ function M:Watch(on)
 	end
 end
 
-local function ManualNames()
-	local manual = S.manual
-	local i
-	for i = 1, table.getn(manual.list) do
-		local mob = manual.list[i]
-		if not S.names[mob] then
-			AddName(mob)
-			if not manual.boss then S.fromTrash[mob] = true end
-		end
-	end
-end
-
 -- The mobs to mark: the add lists of the running boss modules of this zone, and the trash list.
 function M:Modules()
 	if not S.started then return end
@@ -951,7 +947,13 @@ function M:Modules()
 		any = true
 	end
 	if manual then
-		ManualNames()
+		for i = 1, table.getn(manual.list) do
+			local mob = manual.list[i]
+			if not S.names[mob] then
+				AddName(mob)
+				if not manual.boss then S.fromTrash[mob] = true end
+			end
+		end
 		any = true
 	end
 	self:Watch(any)
@@ -1095,6 +1097,7 @@ local function FoundTrash(name, now)
 	for i = 1, table.getn(packs) do
 		if score[i] == best then
 			for k = 1, table.getn(packs[i]) do AddTo(found, packs[i][k]) end
+			if packs[i].stay then found.stay = true end
 		end
 	end
 	for mob, at in pairs(D.seen) do
@@ -1140,23 +1143,6 @@ local function Read(now)
 	end
 end
 
--- While the marking of a trash pack runs: the pack of a trash mob that this player or a raid member targets joins it.
--- Without this the marking stops at the mobs of the first pack, while other packs come to the same place.
-function M:Join(now)
-	local manual = S.manual
-	local new = false
-	local i, k
-	for i = 0, Compat:GetRaidCount() do
-		local mob = Spot(i == 0 and "target" or RAIDTARGET[i], now)
-		if type(mob) == "string" and not manual.names[mob] then
-			local list = FoundTrash(mob, now).list
-			for k = 1, table.getn(list) do AddTo(manual, list[k]) end
-			new = true
-		end
-	end
-	if new then ManualNames() end
-end
-
 -- True: the automatic marking already takes care of these mobs.
 local function Automatic(found)
 	if not S.act or not M.db.profile.enabled then return false end
@@ -1193,7 +1179,7 @@ function M:MarkNow()
 	if not found or Compat:GetRaidCount() == 0 or not Compat:IsRaidLeaderOrOfficer() or not BigWigs:IsModuleActive(self) then return end
 	S.manual = {
 		boss = found.boss, title = found.title, list = found.list, names = found.names,
-		zone = GetRealZoneText(), seen = GetTime(),
+		zone = GetRealZoneText(), seen = GetTime(), stay = found.stay,
 	}
 	if S.owner ~= S.me then S.owner = nil end -- who presses the button marks: claim at the first mob
 	S.asked = nil
