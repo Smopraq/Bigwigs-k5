@@ -4,6 +4,7 @@
 
 ### Raid target bar
 - New: the raid target bar and its marking can also work when you are not in a group. This is off by default. Turn it on under Raid marks with "Also without a group".
+- On 1.12, marking without a group works with SuperWoW. Everything else works without it.
 
 ## 3.1.0
 
