@@ -76,7 +76,7 @@ Click a raid icon and get that exact mob, even in combat and among mobs with the
 
 **Playing on 1.12.1? Skip this.** Clicking the raid target bar already works in combat there.
 
-On 1.14.2, Big Wigs K5 works without it too. Exact targeting needs the [proxy patch](proxy-patch), a small Windows installer that adds a patched jimsproxy 5.2.5-beta.1 to your game. It was made for Enemy Frames, but you don't need Enemy Frames to use it.
+On 1.14.2, Big Wigs K5 works without it too. Exact targeting needs the [proxy patch](proxy-patch), a small Windows installer that adds a patched jimsproxy 5.2.6-beta.1 to your game. Enemy Frames uses the same patch, but you don't need Enemy Frames to use it.
 
 | On 1.14.2 | With the patch | Without the patch |
 |---|---|---|
@@ -84,18 +84,21 @@ On 1.14.2, Big Wigs K5 works without it too. Exact targeting needs the [proxy pa
 | **Mark boss adds and trash automatically** and the **Mark** button (the enemy selector) | Also marks mobs nobody targets, if they have a nameplate or show up in the combat log. | Marks mobs that you or a raid member target, or that are under your mouse. |
 
 **Install**
-1. Download [EnemyFrames-ProxyPatch-5.2.5-beta.1.zip](../../raw/main/proxy-patch/EnemyFrames-ProxyPatch-5.2.5-beta.1.zip) and unzip it. It is not part of `Bigwigs-k5.zip`.
-2. Close the game, the launcher and the proxy.
-3. Run `Enemy Frames Proxy Patch.exe` and click OK.
-4. If you use the launcher, open its proxy list. "Enemy Frames Proxy Patch" is a new entry next to your other proxies, and it must be the selected one. The installer selects it for you.
+1. You need jimsproxy 5.2.6-beta.1. If yours is older, update it in the launcher first.
+2. Download [jimsproxypatch_BossSlots-5.2.6-beta.1.zip](../../raw/main/proxy-patch/jimsproxypatch_BossSlots-5.2.6-beta.1.zip) and unzip it. It is not part of `Bigwigs-k5.zip`.
+3. Close the game, the launcher and the proxy.
+4. Run `jimsproxypatch_BossSlots.exe` and click OK.
+5. If you use the launcher, open its proxy list. "jimsproxypatch_BossSlots" is a new entry next to your other proxies, and it must be the selected one. The installer selects it for you.
 
-**Check:** type `/bw` in the game and open Raid marks. It says "Exact targeting: active" in green. If it says "not active", select "Enemy Frames Proxy Patch" in the launcher and restart the game.
+**Update from an older patch:** do the same steps. The installer finds the older patch, also under its old name "Enemy Frames Proxy Patch", and asks to update it. Click OK once and the new patch replaces it.
+
+**Check:** type `/bw` in the game and open Raid marks. It says "Exact targeting: active" in green. If it says "not active", select "jimsproxypatch_BossSlots" in the launcher and restart the game.
 
 **Turn off:** select another proxy in the launcher.
 
-**Remove:** close the game, the launcher and the proxy, run the installer again and click OK. Your original proxy is put back.
+**Remove:** close the game, the launcher and the proxy, run `jimsproxypatch_BossSlots.exe` again and click OK. Your original proxy is put back.
 
-**After a jimsproxy update:** the launcher keeps the patched proxy, and it stays on 5.2.5-beta.1. To play on the newer jimsproxy, select that one instead; exact targeting is then off.
+**After a jimsproxy update:** the launcher keeps the patched proxy, and it stays on 5.2.6-beta.1. If there is a newer patch, run it once to update. To play on the newer jimsproxy without a patch, select that one instead; exact targeting is then off.
 
 jimsproxy is made by Jimothy and based on HermesProxy. This is an unofficial patched version. The license (GPL v3) and source changes are in the [proxy-patch](proxy-patch) folder.
 

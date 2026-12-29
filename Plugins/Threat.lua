@@ -95,14 +95,14 @@ T.consoleOptions = {
 	desc = "Threat of the group on your target and a warning before you pull aggro. Every player sends their own number, also to and from KLH Threat Meter users.",
 	args = {
 		enabled = {
-			type = "toggle", order = 1,
+			type = "toggle", order = 1.5,
 			name = "Show the threat meter",
 			desc = "Show the panel while you are in a party or raid. Right-click the panel for these options.",
 			-- off while the panel is closed with its X, so one click brings it back at once (the saved option stays on)
 			get = function() return T.db.profile.enabled and not T.panelHidden end,
 			set = function(v) T.db.profile.enabled = v T.panelHidden = false T:Refresh() end,
 		},
-		panelHeader = {type = "header", order = 0.5, name = "Panel"},
+		panelHeader = {type = "header", order = 1, name = "Panel"},
 		rows = {
 			type = "range", order = 2,
 			name = "Rows",
