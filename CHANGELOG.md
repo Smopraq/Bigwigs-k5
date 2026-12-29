@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.1.0
+
+### Raid icons
+- The Mark button now has two states: Mark starts the marking, Active means it is running. Click Active to stop it. The button no longer disappears or gets stuck.
+- If automatic marking is on for those mobs, a click on Active turns that option off too. Turn it on again under Raid marks.
+- Razorgore: the mages, legionnaires and dragonspawn of every wave now get icons.
+- Suppression Room: marking keeps going for all Death Talon Hatchers and Blackwing Taskmasters until you stop it or leave. Automatic marking marks them too.
+- Ayamiss: "Place icon" is back and puts a raid icon on the larva. You must be raid leader or assistant.
+
+### Boss alerts
+- Suppression Room: the respawn bars for Death Talon Hatchers and Blackwing Taskmasters work again.
+- C'Thun: "Dark Glare Group Warning" is back and shows which group the glare is hitting.
+- Lucifron and Nefarian: the Mind Control bar stops when that player dies.
+
+### Threat meter
+- When you are dead, the threat meter keeps showing the group's threat until the fight ends.
+- Closed the threat meter or the res panel with its X? One click on its option brings it back at once.
+
+### Proxy patch (optional, 1.14.2 only)
+- New version for jimsproxy 5.2.6-beta.1. It is now called "jimsproxypatch_BossSlots".
+- Update jimsproxy in the launcher first, then run the new patch once. It replaces the old "Enemy Frames Proxy Patch".
+
+### Small fixes
+- The error message '"order" must be a non-zero number or nil' is gone.
+
 ## 3.0.9
 
 ### Boss timers

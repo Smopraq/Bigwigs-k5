@@ -1,16 +1,16 @@
-Exact targeting for JimsProxy. "Exact Targeting.exe" contains JimsProxy with the changes below.
+Exact targeting for JimsProxy. "jimsproxypatch_BossSlots.exe" contains JimsProxy with the changes below.
 
-Official source: https://github.com/jameopotato/jimsproxy/tree/v5.2.5-beta.1
-                 (commit 8df3ac1d71e40bac36cfde90cca61e5672a4aeca)
-Changed:         22 December 2026
+Official source: https://github.com/jameopotato/jimsproxy/tree/v5.2.6-beta.1
+                 (commit 4ba2052c099cbe9310af6488bdcff10b950d5dd8)
+Changed:         29 December 2026
 License:         GNU GPL version 3, see LICENSE.txt
 
 Build it with the .NET 10 SDK:
 
   git clone https://github.com/jameopotato/jimsproxy.git
   cd jimsproxy
-  git switch -c exact-targeting v5.2.5-beta.1
-  git apply <path to>/exact-targeting.patch
+  git switch -c exact-targeting v5.2.6-beta.1
+  git apply <path to>/jimsproxypatch_BossSlots-5.2.6-beta.1.patch
   dotnet publish HermesProxy -c Release -r win-x64 -p:UsePublishBuildSettings=true
 
 diff --git a/HermesProxy.Tests/World/BossSlotsTests.cs b/HermesProxy.Tests/World/BossSlotsTests.cs
@@ -268,11 +268,24 @@ index 0000000..7646de5
 +        Assert.True(mob.IsEmpty());
 +    }
 +}
+diff --git a/HermesProxy.Tests/World/PacketConnectionTableTests.cs b/HermesProxy.Tests/World/PacketConnectionTableTests.cs
+index 11150a2..4ab09f0 100644
+--- a/HermesProxy.Tests/World/PacketConnectionTableTests.cs
++++ b/HermesProxy.Tests/World/PacketConnectionTableTests.cs
+@@ -170,6 +170,8 @@ public class PacketConnectionTableTests
+         [typeof(InspectHonorStatsResultTBC)] = ConnectionType.Realm,               // SMSG_INSPECT_HONOR_STATS
+         [typeof(InspectPvP)] = ConnectionType.Realm,                               // SMSG_INSPECT_PVP
+         [typeof(InspectResult)] = ConnectionType.Instance,                         // SMSG_INSPECT_RESULT
++        [typeof(InstanceEncounterDisengageUnit)] = ConnectionType.Instance,        // SMSG_INSTANCE_ENCOUNTER_DISENGAGE_UNIT
++        [typeof(InstanceEncounterEngageUnit)] = ConnectionType.Instance,           // SMSG_INSTANCE_ENCOUNTER_ENGAGE_UNIT
+         [typeof(InstanceReset)] = ConnectionType.Realm,                            // SMSG_INSTANCE_RESET
+         [typeof(InstanceResetFailed)] = ConnectionType.Realm,                      // SMSG_INSTANCE_RESET_FAILED
+         [typeof(InstanceSaveCreated)] = ConnectionType.Realm,                      // SMSG_INSTANCE_SAVE_CREATED
 diff --git a/HermesProxy/GlobalSessionData.cs b/HermesProxy/GlobalSessionData.cs
-index d70b462..eabe871 100644
+index 08dd60b..3871461 100644
 --- a/HermesProxy/GlobalSessionData.cs
 +++ b/HermesProxy/GlobalSessionData.cs
-@@ -839,6 +839,7 @@ public sealed class GameSessionData
+@@ -837,6 +837,7 @@ public sealed class GameSessionData
      public long LastPetSpellsTick;
      public readonly Lock PetBarLock = new();
      public WowGuid128 CurrentSelection;
