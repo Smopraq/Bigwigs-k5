@@ -60,7 +60,7 @@ M.defaultDB = {
 	posy = nil,
 }
 
--- 1.12.1 can mark without a group only with SuperWoW.
+-- 1.12.1 can mark without a group only with SuperWoW. Without it the option is not shown, and no text names a mod.
 local soloWorks = not vanilla or SUPERWOW_VERSION ~= nil
 
 M.consoleOptions = {
@@ -77,12 +77,12 @@ M.consoleOptions = {
 		},
 		solo = {
 			type = "toggle", order = 1.5,
-			name = soloWorks and "Also without a group" or "Also without a group (needs SuperWoW)",
-			desc = soloWorks and "Shows the bar and lets you mark enemies with it when you are not in a party or raid."
-				or "Marking enemies when you are not in a party or raid needs SuperWoW on this client.",
-			get = function() return soloWorks and M.db.profile.solo end,
+			name = "Also without a group",
+			desc = "Shows the bar and lets you mark enemies with it when you are not in a party or raid.",
+			hidden = not soloWorks,
+			get = function() return M.db.profile.solo end,
 			set = function(v) M.db.profile.solo = v M:Refresh() end,
-			disabled = function() return not soloWorks or not M.db.profile.enabled end,
+			disabled = function() return not M.db.profile.enabled end,
 		},
 		showall = {
 			type = "toggle", order = 2,
