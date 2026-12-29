@@ -7,6 +7,10 @@
 -- only while a key is held. The order of the icons, which are used and how many mobs get one are the settings of the
 -- automarker (Plugins\AddMarks.lua Icons).
 --
+-- A third option, off by default, shows the bar and lets it mark without a group too. 1.14.2 marks the normal way
+-- there. 1.12.1 needs SuperWoW: its SetRaidTarget has a third argument that puts the icon on the own client only
+-- (SuperWoW wiki, Features). The Mark button stays raid only.
+--
 -- How the bar knows who has an icon: the game has no function for it, only GetRaidTargetIndex(unit). So it reads
 -- the own target, the unit under the mouse and the target of every group member; on 1.14.2 also the nameplates and
 -- the raid flags of the combat log (COMBATLOG_OBJECT_RAIDTARGET1-8 = 1, 2, 4 ... 128). A mob that was seen with an
@@ -47,6 +51,7 @@ M.consoleCmd = "raidtargets"
 
 M.defaultDB = {
 	enabled = false,
+	solo = false, -- also without a group
 	showall = true,
 	mouseover = false,
 	mousekey = "None", -- "Ctrl", "Alt", "Shift": mark under the mouse only while this key is held
@@ -54,6 +59,9 @@ M.defaultDB = {
 	posx = nil,
 	posy = nil,
 }
+
+-- 1.12.1 can mark without a group only with SuperWoW.
+local soloWorks = not vanilla or SUPERWOW_VERSION ~= nil
 
 M.consoleOptions = {
 	type = "group",
@@ -66,6 +74,15 @@ M.consoleOptions = {
 			desc = "In a group: shows each raid icon that is on a mob and how many group members target that mob. Left-click targets it. Right-click puts that icon on your target (raid leader and assistants). Under the icons, the raid leader and assistants see the boss with adds or the trash pack the raid is at. Mark puts icons on those mobs, also with automatic marking off.",
 			get = function() return M.db.profile.enabled end,
 			set = function(v) M.db.profile.enabled = v M:Toggled() end,
+		},
+		solo = {
+			type = "toggle", order = 1.5,
+			name = soloWorks and "Also without a group" or "Also without a group (needs SuperWoW)",
+			desc = soloWorks and "Shows the bar and lets you mark enemies with it when you are not in a party or raid."
+				or "Marking enemies when you are not in a party or raid needs SuperWoW on this client.",
+			get = function() return soloWorks and M.db.profile.solo end,
+			set = function(v) M.db.profile.solo = v M:Refresh() end,
+			disabled = function() return not soloWorks or not M.db.profile.enabled end,
 		},
 		showall = {
 			type = "toggle", order = 2,
@@ -121,6 +138,7 @@ local pending = nil  -- the mark given with the mouse that waits: {icon, id, nam
 local all = false    -- the bar shows all 8 icons
 local demo = false
 local started = false
+local grouped = false -- in a group at the last look
 local anchor, cells
 local strip          -- the row under the icons with the Mark button
 local header, buttons -- 1.14.2: the secure frame and its eight buttons
@@ -136,9 +154,12 @@ end
 
 local function InGroup() return Compat:GetRaidCount() > 0 or Compat:GetPartyCount() > 0 end
 
+-- Without a group, and the option for that is on.
+local function Solo() return soloWorks and M.db.profile.solo and not InGroup() and true or false end
+
 local function CanMark()
 	if Compat:GetRaidCount() > 0 then return Compat:IsRaidLeaderOrOfficer() and true or false end
-	if Compat:GetPartyCount() == 0 then return false end
+	if Compat:GetPartyCount() == 0 then return Solo() end
 	if vanilla then return IsPartyLeader() and true or false end
 	return UnitIsGroupLeader("player") and true or false
 end
@@ -422,11 +443,19 @@ end
 --      Marking             --
 ------------------------------
 
+local function SetIcon(unit, icon)
+	if vanilla and not InGroup() then
+		SetRaidTarget(unit, icon, true) -- SuperWoW: on the own client only
+	else
+		SetRaidTarget(unit, icon)
+	end
+end
+
 -- Right click: this icon on the own target.
 function M:Mark(k)
 	local icon = place[k]
 	if demo or not icon or not CanMark() or not UnitExists("target") then return end
-	SetRaidTarget("target", icon)
+	SetIcon("target", icon)
 end
 
 -- The key of the option "Mark under the mouse only while held" is held, or there is none.
@@ -441,7 +470,7 @@ end
 -- The enemy under the mouse gets the next free icon. One mark at a time: the next one goes when the server's answer
 -- came, so the same mob never gets two.
 function M:MouseOver()
-	if not started or not self.db.profile.mouseover or pending or not KeyHeld() or not InGroup() or not CanMark() then return end
+	if not started or not self.db.profile.mouseover or pending or not KeyHeld() or not CanMark() then return end
 	if not UnitExists("mouseover") or UnitIsPlayer("mouseover") or UnitPlayerControlled("mouseover") then return end
 	if UnitIsDead("mouseover") or not UnitIsEnemy("player", "mouseover") or not UnitCanAttack("player", "mouseover") then return end
 	local icon = GetRaidTargetIndex("mouseover")
@@ -463,7 +492,13 @@ function M:MouseOver()
 		local free = list[i]
 		if not held[free] then
 			pending = {icon = free, id = not vanilla and UnitGUID("mouseover") or false, name = name, at = now}
-			SetRaidTarget("mouseover", free)
+			SetIcon("mouseover", free)
+			-- without a group the icon can be there at once: then there is no answer to wait for
+			if pending and Solo() and GetRaidTargetIndex("mouseover") == free then
+				Put(free, pending.id, name, false, now)
+				pending = nil
+				self:Refresh()
+			end
 			return
 		end
 	end
@@ -532,7 +567,7 @@ local function Logged(id, name, flags, now)
 end
 
 function M:COMBAT_LOG_EVENT_UNFILTERED()
-	if not InGroup() then return end
+	if not InGroup() and not Solo() then return end
 	local _, sub, _, sGUID, sName, _, sRaidFlags, dGUID, dName, _, dRaidFlags = CombatLogGetCurrentEventInfo()
 	if sub == "UNIT_DIED" or sub == "UNIT_DESTROYED" or sub == "UNIT_DISSIPATES" then
 		if dGUID and not string.find(dGUID, "^Player%-") then Drop(dGUID) end
@@ -905,12 +940,12 @@ end
 function M:Refresh(fight)
 	if not anchor then return end
 	local group = InGroup()
-	local on = started and group
+	local on = started and (group or Solo())
 	local now = GetTime()
 	if pending and now - pending.at > WAIT then pending = nil end
-	if not group then
-		held, pending = {}, nil
-	elseif on then
+	if not on or group ~= grouped then held, pending = {}, nil end -- the icons of a group are not those without one
+	grouped = group
+	if on then
 		CheckProxy()
 		Scan(now)
 	end
